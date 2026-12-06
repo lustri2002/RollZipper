@@ -39,7 +39,7 @@
 - Lo stack della §7.1 è confermato.
 - La promessa "metadati identici" regge interamente con API pubbliche, senza perdite dichiarate su data, fuso, GPS e testi.
 - `fileSize` dell'asset è letto via KVC non documentata (`OriginalDownloader.fileSizeIfKnown`): va sostituito prima del rilascio, per esempio con la dimensione del file scaricato.
-- La sandbox dell'App Store non è ancora stata provata: lo spike gira senza sandbox. Va verificata all'inizio della fase 1.
+- Distribuzione su GitHub, non sul Mac App Store: la sandbox non è obbligatoria e lo spike, che gira senza, rappresenta già l'ambiente reale.
 
 ## Pulizia
 

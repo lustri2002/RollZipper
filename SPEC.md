@@ -100,7 +100,7 @@ Avvio → Permessi → Analisi → Piano → Prova → Compressione → Revision
 
 ### 6.4 Compressione
 
-- **RF-7:** encoder **HEVC hardware** (VideoToolbox) tramite `AVAssetReader`/`AVAssetWriter`, con bitrate obiettivo per risoluzione e fps (§7.2).
+- **RF-7:** encoder **HEVC hardware** (VideoToolbox) tramite `AVAssetReader`/`AVAssetWriter`, in **qualità costante** con valore cercato per singolo video (§7.2). Solo framework Apple: niente ffmpeg, x265 o altre dipendenze (decisione del 6/12/2026, vedi [docs/ricerca-codec.md](docs/ricerca-codec.md)).
 - **RF-8:** preservare:
   - **frame rate variabile**: timestamp originali dei fotogrammi, mai forzati a frame rate costante (altrimenti l'audio si sfasa nei video lunghi);
   - **orientamento**: la matrice di rotazione, oppure i fotogrammi ruotati con matrice identità, senza mai applicare la rotazione due volte;
@@ -110,7 +110,8 @@ Avvio → Permessi → Analisi → Piano → Prova → Compressione → Revision
 - **RF-9:** controllo qualità automatico per ogni video:
   - durata video e audio uguale all'originale entro 50 ms;
   - numero di fotogrammi uguale;
-  - SSIM su 3 fotogrammi campione ≥ soglia (default 0,93). Se il controllo fallisce, si ritenta con un bitrate più alto; dopo il secondo fallimento il video viene lasciato com'è.
+  - qualità misurata **allineando i fotogrammi per indice**, mai per timestamp: confrontare per tempo accoppia fotogrammi sfasati e dà falsi negativi (lezione del benchmark). La metrica è PSNR/MSE per fotogramma, calcolata dall'encoder stesso (`kVTCompressionPropertyKey_CalculateMeanSquaredError`) o con Accelerate/Metal, con soglie tarate offline sul VMAF (§7.2);
+  - se il controllo fallisce, si ritenta con qualità più alta; dopo il secondo fallimento il video viene lasciato com'è.
 - **RF-10:** se il file compresso non è almeno il 15% più piccolo, scartarlo e lasciare l'originale.
 
 ### 6.5 Metadati (requisito critico)
@@ -142,7 +143,7 @@ Avvio → Permessi → Analisi → Piano → Prova → Compressione → Revision
 - **RF-15 — Eliminazione automatica (default):**
   - **Cosa si elimina:** un originale è eliminabile **solo** se la sua copia compressa ha superato tutti i controlli RF-9 (qualità) e RF-11 (metadati riletti da Foto), ed è registrata nel log come `verified`. Con un controllo fallito, nessuna eliminazione.
   - **Come:** con `PHAssetChangeRequest.deleteAssets`, in **un'unica richiesta per tutti gli originali verificati**. Gli originali finiscono in "Eliminati di recente" e restano recuperabili per 30 giorni.
-  - **Vincolo di macOS:** ogni `deleteAssets` mostra una conferma di sistema che nessuna app può saltare (né dovrebbe: è anche ciò che rende l'app accettabile per App Review). Per renderla di fatto automatica:
+  - **Vincolo di macOS:** ogni `deleteAssets` mostra una conferma di sistema che nessuna app può saltare (né dovrebbe: è una garanzia per l'utente). Per renderla di fatto automatica:
     1. **un solo clic per lavoro:** gli originali verificati si accumulano e la conferma compare **una sola volta**, a fine lavoro, con il totale ("Eliminare 2.742 video? Verranno spostati in Eliminati di recente");
     2. **lavoro notturno:** se l'utente non è al Mac, la richiesta resta in attesa senza bloccare nulla; al ritorno trova un unico dialogo, con una notifica che lo avvisa;
     3. **lotti di sicurezza:** opzionalmente, una conferma ogni N GB (es. 20 GB), così lo spazio si libera progressivamente;
@@ -165,8 +166,8 @@ Avvio → Permessi → Analisi → Piano → Prova → Compressione → Revision
 | Componente | Scelta | Motivo |
 |---|---|---|
 | Linguaggio/UI | Swift + SwiftUI, macOS 14+ | nativo, Apple Silicon |
-| Accesso libreria | **PhotoKit** | supportato in sandbox e sull'App Store; permette di creare asset, gestire album ed eliminare con conferma |
-| Encoder | **AVFoundation + VideoToolbox** (HEVC HW) | veloce, nessuna licenza GPL/LGPL (al contrario di ffmpeg/x265) |
+| Accesso libreria | **PhotoKit** | API pubblica e stabile; permette di creare asset, gestire album ed eliminare con conferma |
+| Encoder | **AVFoundation + VideoToolbox** (HEVC HW) | veloce, zero dipendenze esterne: l'app è un singolo `.app` senza binari da distribuire (ffmpeg/x265 aggiungerebbero peso e vincoli di licenza GPL) |
 | Metriche qualità | SSIM implementato con Accelerate/Metal su fotogrammi campione | niente dipendenze esterne |
 | Persistenza | SQLite (GRDB) o SwiftData | registro dei job e ripresa |
 
@@ -176,18 +177,28 @@ Avvio → Permessi → Analisi → Piano → Prova → Compressione → Revision
 > - ffmpeg con x265 ha problemi di licenza;
 > - osxphotos legge il database interno di Foto, che non è un'API pubblica.
 
-### 7.2 Bitrate obiettivo (preset "Bilanciata", validato nel prototipo)
+### 7.2 Controllo della qualità (VideoToolbox, qualità costante)
 
-| Lato corto | 30 fps | 60 fps (×1,4) |
-|---|---|---|
-| ≥ 2000 px (4K) | 18 Mbps | 25 Mbps |
-| ≥ 1000 px (1080p) | 6,5 Mbps | 9 Mbps |
-| ≥ 700 px (720p) | 3,5 Mbps | 4,9 Mbps |
-| < 700 px | 1,8 Mbps | 2,5 Mbps |
+Decisione: **solo VideoToolbox**. x265 risparmierebbe un altro 13–30 % e AV1 un altro 30–50 %, ma richiedono dipendenze esterne (x265 è GPL) e AV1 non è riproducibile su tutti i dispositivi Apple. Dati in [docs/ricerca-codec.md](docs/ricerca-codec.md).
 
-- **"Massima":** ×1,4. **"Massimo risparmio":** ×0,7.
-- Maxrate = 2 × target.
-- Profilo Main10 se la sorgente è a 10 bit, altrimenti Main.
+- **Modalità:** qualità costante (`kVTCompressionPropertyKey_Quality`, 0–1), mai bitrate fisso. Il bitrate fisso è risultato il peggiore: 40 % dello spazio per VMAF 91 su 1080p60, minimo 61 nelle scene difficili.
+- **Ricerca per video:** la scala di `Quality` cambia molto tra sorgenti. Con lo stesso valore 0,55 si ha VMAF 89,5 su 1080p60 H.264 e 97,3 su 1440p30; sul 4K HDR 0,55 produce un file più grande dell'originale. Quindi:
+  1. si codifica un campione (es. 3 tratti da 5 s) con un valore iniziale per classe di sorgente;
+  2. si misura la qualità (RF-9) e si aggiusta il valore con una ricerca binaria, al massimo 3 passate (VideoToolbox è 4–6× tempo reale, quindi il costo è basso);
+  3. si codifica il video intero con il valore trovato.
+- **Obiettivo:** qualità "visivamente trasparente", equivalente a VMAF ≈ 93 (preset *Bilanciata*). *Massima* corrisponde a ≈ 96, *Massimo risparmio* a ≈ 90.
+- **Valori iniziali per classe** (dal benchmark, da affinare):
+
+| Classe | Valore iniziale `Quality` |
+|---|---|
+| SDR 1080p/1440p, 30 o 60 fps | 0,58 |
+| SDR ≤ 720p | 0,60 |
+| HDR 10 bit (HLG / Dolby Vision) | 0,40 |
+
+- **Uscita:**
+  - profilo Main10 + HLG + `HDRMetadataInsertionMode = Auto` per sorgenti HDR, Main per SDR;
+  - da provare `kVTCompressionPreset_ConsistentQuality` (macOS 27), che potrebbe sostituire la ricerca manuale.
+- **Soglia di convenienza (RF-10):** se dopo la ricerca il file supera l'85 % dell'originale, si lascia l'originale.
 
 ### 7.3 Pipeline per singolo video
 
@@ -224,22 +235,45 @@ selezione → download originale → probe (fps, rotazione, HDR, range)
 
 ---
 
-## 9. Distribuzione e modello di business
+## 9. Distribuzione: open source su GitHub
 
-### Canali
+L'app **non** va sul Mac App Store: è un progetto **open source pubblicato su GitHub**.
 
-- **Mac App Store**, preferibile per fiducia e pagamenti. PhotoKit funziona in sandbox.
-- In alternativa o in parallelo: **download diretto** notarizzato con Sparkle per gli aggiornamenti.
+### Repository
 
-### Modello (proposta)
+- **Codice:** pubblico, licenza **MIT** (da confermare, §13).
+- **README:**
+  - cosa fa e quanto si risparmia, con i numeri della fase 0;
+  - GIF dimostrativa;
+  - garanzie sui metadati;
+  - FAQ ("perché serve l'accesso completo a Foto", "cosa succede se si interrompe", "come annullare").
+- **Issue template:** per segnalare un video saltato o un metadato perso, chiedendo solo dati tecnici (codec, risoluzione, fps, HDR), mai i video.
+- **CONTRIBUTING** e **CHANGELOG**.
 
-- **Gratis:** analisi completa e compressione fino a **5 GB recuperati** (abbastanza per vedere il risultato).
-- **Pro:** acquisto una tantum (es. 19,99 €), senza limiti. In alternativa un "pass" da 7 giorni (es. 4,99 €), perché la maggior parte degli utenti lo usa una volta.
-- **Messaggio chiave:** *"Recupera 50 GB in una notte. Senza limiti di 20 video. Tutto sul tuo Mac."*
+### Rilascio
 
-### Sito
+- **GitHub Releases:** `.dmg` (o `.zip`) per ogni versione, con le note di rilascio.
+- **Build automatica:** GitHub Actions su runner macOS. Compila, esegue i test e allega l'artefatto alla release quando si crea un tag `vX.Y.Z`.
+- **Firma e notarizzazione:**
+  - **con Developer ID** (Apple Developer Program, 99 €/anno), *consigliato*:
+    - l'app si apre con un doppio clic;
+    - il permesso di accesso a Foto resta valido tra un aggiornamento e l'altro. macOS lega il permesso all'identità della firma; con la firma ad-hoc ogni nuova versione è "un'app diversa" e il permesso va ridato;
+  - **senza account**, firma ad-hoc:
+    - gratis, ma Gatekeeper blocca la prima apertura (tasto destro → Apri, oppure `xattr -dr com.apple.quarantine`);
+    - il permesso a Foto va riconcesso a ogni aggiornamento;
+    - va spiegato chiaramente nel README.
+- **Homebrew:** cask `brew install --cask osxphotocompressor`, prima in un tap personale e poi, con abbastanza utenti, in `homebrew/cask`.
+- **Aggiornamenti:** controllo all'avvio dell'ultima release via API GitHub, con un avviso "nuova versione disponibile". In seguito si può passare a Sparkle con un appcast generato dalla CI.
 
-- Landing page con stima del risparmio ("Quanti video hai? Quanto paghi iCloud?"), FAQ sulla sicurezza dei metadati e confronto con le alternative.
+### Sostenibilità
+
+- **Gratis**, senza limiti e senza versione Pro.
+- Eventuali **GitHub Sponsors** o donazioni, citati nel README e nella schermata finale ("Hai recuperato 51 GB").
+
+### Promozione
+
+- Pagina GitHub Pages con stima del risparmio e confronto con le alternative.
+- Post su Reddit (r/macapps, r/iCloud), Hacker News (Show HN), Product Hunt.
 
 ---
 
@@ -249,25 +283,25 @@ selezione → download originale → probe (fps, rotazione, HDR, range)
 |---|---|
 | Video compressi senza errori di metadati | ≥ 99,9% (verificati automaticamente) |
 | Video saltati per errore | < 2% |
-| Conversione gratis → Pro | ≥ 8% |
-| Recensioni sull'App Store | ≥ 4,5 |
-| Ticket "ho perso dati" | 0 |
+| Issue "ho perso dati" | 0 |
+| Download dalle release / installazioni Homebrew | da monitorare (API GitHub) |
+| Stelle GitHub | 500 nel primo anno (indicativo) |
 
 ---
 
 ## 11. Rischi e punti da validare (spike tecnici prima dello sviluppo)
 
-| # | Rischio | Evidenza dal prototipo | Mitigazione / spike |
-|---|---|---|---|
 > **Aggiornamento 6/12/2026 — fase 0 completata:** R1, R2, R3 risolti e R4 migliorato con API pubbliche. Dettagli in [docs/fase0-risultati.md](docs/fase0-risultati.md).
 
+| # | Rischio | Evidenza dal prototipo | Mitigazione / spike |
+|---|---|---|---|
 | R1 | **Fuso orario**: Foto ha assegnato al video importato il fuso del Mac invece di quello originale, pur con `CreationDate` con offset nel file | osservato; corretto con `osxphotos timewarp`, che scrive nel DB interno | Spike: verificare quali metadati QuickTime fanno sì che PhotoKit legga il fuso corretto (`com.apple.quicktime.creationdate` con offset, `location.ISO6709`, ordine dei metadati). Se non c'è soluzione con API pubbliche, la data resta corretta come istante (l'ordinamento non cambia) ma l'ora mostrata può differire: va dichiarato. |
 | R2 | Titolo/didascalia/parole chiave non hanno setter pubblici in PhotoKit su macOS | da verificare | Spike: scriverli nel file (XMP/QuickTime) prima dell'import e verificare che Foto li legga. |
 | R3 | GPS non letto subito da Foto dopo l'import | osservato (riapplicato via script) | Impostare sempre `creationRequest.location` esplicitamente. |
 | R4 | Download da iCloud lento o fallito senza errore | 2 video su 5 non scaricati al primo tentativo; 1 mai | PhotoKit + retry + registro dei saltati; con molti fallimenti suggerire di attivare "Scarica originali" in Foto. |
 | R5 | Frame rate variabile → audio fuori sync | osservato con ffmpeg di default | Requisito RF-8; test automatico su video lunghi. |
 | R6 | Altre app di compressione attive in contemporanea | osservati 2 video aggiunti da un'altra app durante il test | RF-17. |
-| R7 | Rifiuto App Review (app che "elimina foto") | — | Conferma di sistema obbligatoria, testi chiari, modalità prova. |
+| R7 | Fiducia: un'app scaricata da GitHub che chiede accesso completo a Foto ed elimina video | — | Codice aperto e verificabile, build riproducibili dalla CI, firma e notarizzazione Developer ID, nessuna connessione di rete salvo il controllo aggiornamenti (dichiarato), modalità prova. |
 | R10 | Eliminazione "completamente automatica" impossibile senza alcun clic: PhotoKit mostra sempre la conferma di sistema; AppleScript non può eliminare; scrivere nel DB di Foto è fuori discussione | AppleScript non elimina (verificato nel prototipo) | Una sola conferma aggregata a fine lavoro (RF-15). Comunicarlo onestamente come "un clic alla fine". |
 | R8 | Lo spazio iCloud non cala subito | per design di Apple | Spiegarlo nella UI di pulizia, con un link che apre "Eliminati di recente". |
 | R9 | Libreria molto grande (100k+) o disco quasi pieno | — | Lotti e soglia temporanei (RF-6); verifica dello spazio prima di iniziare. |
@@ -280,8 +314,8 @@ selezione → download originale → probe (fps, rotazione, HDR, range)
 |---|---|
 | **0 — Spike** (1–2 settimane) | R1, R2, R3 con PhotoKit; encoder AVAssetWriter con VFR, HDR e rotazione |
 | **1 — MVP** | analisi, prova, compressione, registro, eliminazione automatica degli originali verificati (conferma unica), modalità revisione manuale |
-| **2 — Beta** (TestFlight) | 20–50 utenti con librerie reali; misurare errori e saltati |
-| **3 — Lancio 1.0** | App Store, sito, monetizzazione |
+| **2 — Beta** (pre-release GitHub) | 20–50 utenti con librerie reali; segnalazioni via issue; misurare errori e saltati |
+| **3 — Lancio 1.0** | release GitHub firmata e notarizzata, cask Homebrew, README e pagina GitHub Pages, annuncio |
 | **v1.x** | slow-motion/time-lapse, video modificati (preservando la modifica), pianificazione notturna |
 | **v2** | foto JPEG → HEIC, rilevamento duplicati e foto simili, app iPhone come "telecomando" |
 
@@ -290,9 +324,9 @@ selezione → download originale → probe (fps, rotazione, HDR, range)
 ## 13. Domande aperte
 
 1. Nome definitivo e verifica del marchio.
-2. Solo Mac App Store o anche download diretto?
-3. Prezzo: una tantum, pass a tempo o abbonamento?
-4. Includere già nella v1 una modalità "solo analisi" gratuita senza limiti?
+2. Licenza: MIT (massima libertà) o GPL-3.0 (le versioni derivate restano aperte)? Con solo framework Apple nessuna delle due è imposta.
+3. Iscriversi all'Apple Developer Program (99 €/anno) per firma e notarizzazione, o partire con firma ad-hoc?
+4. Repository personale o organizzazione GitHub dedicata?
 5. Requisito minimo: macOS 14 o 15?
 
 ---
