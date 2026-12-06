@@ -1,0 +1,235 @@
+import AVFoundation
+import Foundation
+import VideoToolbox
+
+/// Caratteristiche del video sorgente rilevanti per la ricompressione.
+public struct SourceVideoInfo: Codable {
+    public var width: Int            // dimensioni dei fotogrammi codificati (prima della rotazione)
+    public var height: Int
+    public var nominalFPS: Double
+    public var durationSeconds: Double
+    public var fileSize: Int64
+    public var codec: String
+    public var tenBit: Bool
+    public var fullRange: Bool
+    public var colorPrimaries: String?
+    public var transferFunction: String?
+    public var yCbCrMatrix: String?
+    public var rotationDegrees: Int
+    public var audioTrackCount: Int
+
+    public var currentBitrate: Double { durationSeconds > 0 ? Double(fileSize) * 8 / durationSeconds : 0 }
+    public var isHDR: Bool {
+        transferFunction == (kCVImageBufferTransferFunction_ITU_R_2100_HLG as String)
+            || transferFunction == (kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String)
+    }
+}
+
+public enum TranscodeError: Error, CustomStringConvertible {
+    case noVideoTrack
+    case readerFailed(Error?)
+    case writerFailed(Error?)
+    case cannotAddInput(String)
+
+    public var description: String {
+        switch self {
+        case .noVideoTrack: return "nessuna traccia video"
+        case .readerFailed(let e): return "lettura fallita: \(e?.localizedDescription ?? "?")"
+        case .writerFailed(let e): return "scrittura fallita: \(e?.localizedDescription ?? "?")"
+        case .cannotAddInput(let s): return "impossibile aggiungere input \(s)"
+        }
+    }
+}
+
+/// Ricompressione HEVC con l'encoder hardware (VideoToolbox) via AVAssetReader/AVAssetWriter.
+/// Preserva (SPEC RF-8): timestamp originali (VFR), rotazione (matrice), HDR/10 bit, colore,
+/// audio senza ricodifica, metadati QuickTime (data con fuso, GPS, make/model).
+public enum VideoTranscoder {
+
+    public static func probe(url: URL) async throws -> SourceVideoInfo {
+        let asset = AVURLAsset(url: url)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw TranscodeError.noVideoTrack }
+        let (size, fps, transform, formats) = try await track.load(.naturalSize, .nominalFrameRate, .preferredTransform, .formatDescriptions)
+        let duration = try await asset.load(.duration).seconds
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        let fileSize = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
+
+        var info = SourceVideoInfo(
+            width: Int(size.width), height: Int(size.height), nominalFPS: Double(fps),
+            durationSeconds: duration, fileSize: fileSize ?? 0, codec: "?",
+            tenBit: false, fullRange: false, colorPrimaries: nil, transferFunction: nil, yCbCrMatrix: nil,
+            rotationDegrees: Int(round(atan2(transform.b, transform.a) * 180 / .pi)),
+            audioTrackCount: audio.count)
+
+        if let fd = formats.first {
+            let sub = CMFormatDescriptionGetMediaSubType(fd)
+            info.codec = fourCC(sub)
+            let ext = CMFormatDescriptionGetExtensions(fd) as? [String: Any] ?? [:]
+            info.colorPrimaries = ext[kCMFormatDescriptionExtension_ColorPrimaries as String] as? String
+            info.transferFunction = ext[kCMFormatDescriptionExtension_TransferFunction as String] as? String
+            info.yCbCrMatrix = ext[kCMFormatDescriptionExtension_YCbCrMatrix as String] as? String
+            info.fullRange = (ext[kCMFormatDescriptionExtension_FullRangeVideo as String] as? Bool) ?? false
+            let bpc = ext[kCMFormatDescriptionExtension_BitsPerComponent as String] as? Int
+            info.tenBit = (bpc ?? 8) > 8 || info.isHDR
+        }
+        return info
+    }
+
+    /// Ricomprime `source` in `destination` (HEVC, .mov).
+    /// - Parameter extraMetadata: metadati QuickTime aggiuntivi (es. marcatura "elaborato da").
+    public static func transcode(
+        source: URL,
+        destination: URL,
+        bitrate: Int,
+        extraMetadata: [AVMetadataItem] = [],
+        progress: ((Double) -> Void)? = nil
+    ) async throws {
+        let info = try await probe(url: source)
+        let asset = AVURLAsset(url: source)
+        guard let vTrack = try await asset.loadTracks(withMediaType: .video).first else { throw TranscodeError.noVideoTrack }
+        let aTracks = try await asset.loadTracks(withMediaType: .audio)
+        let transform = try await vTrack.load(.preferredTransform)
+        let duration = try await asset.load(.duration)
+
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        let reader = try AVAssetReader(asset: asset)
+        let writer = try AVAssetWriter(outputURL: destination, fileType: .mov)
+        writer.shouldOptimizeForNetworkUse = true
+
+        // --- video: decodifica in pixel buffer nel formato nativo (8/10 bit, full/video range)
+        let pixelFormat: OSType = info.tenBit
+            ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+            : (info.fullRange ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+        let vOut = AVAssetReaderTrackOutput(track: vTrack, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
+        ])
+        vOut.alwaysCopiesSampleData = false
+        guard reader.canAdd(vOut) else { throw TranscodeError.cannotAddInput("video reader") }
+        reader.add(vOut)
+
+        // Nota: AVAssetWriter accetta solo un sottoinsieme delle chiavi VideoToolbox (DataRateLimits non è tra queste).
+        let compression: [String: Any] = [
+            AVVideoAverageBitRateKey: bitrate,
+            AVVideoExpectedSourceFrameRateKey: max(1, Int(info.nominalFPS.rounded())),
+            AVVideoMaxKeyFrameIntervalDurationKey: 2,
+            AVVideoAllowFrameReorderingKey: true,
+            AVVideoProfileLevelKey: info.tenBit
+                ? (kVTProfileLevel_HEVC_Main10_AutoLevel as String)
+                : (kVTProfileLevel_HEVC_Main_AutoLevel as String),
+        ]
+        var vSettings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.hevc,
+            AVVideoWidthKey: info.width,
+            AVVideoHeightKey: info.height,
+            AVVideoCompressionPropertiesKey: compression,
+        ]
+        if let p = info.colorPrimaries, let t = info.transferFunction, let m = info.yCbCrMatrix {
+            vSettings[AVVideoColorPropertiesKey] = [
+                AVVideoColorPrimariesKey: p, AVVideoTransferFunctionKey: t, AVVideoYCbCrMatrixKey: m,
+            ]
+        }
+        let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
+        vIn.expectsMediaDataInRealTime = false
+        vIn.transform = transform            // rotazione come matrice, mai applicata ai pixel
+        guard writer.canAdd(vIn) else { throw TranscodeError.cannotAddInput("video writer") }
+        writer.add(vIn)
+
+        // --- audio: passthrough di tutte le tracce
+        var audioPairs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
+        for at in aTracks {
+            let out = AVAssetReaderTrackOutput(track: at, outputSettings: nil)
+            out.alwaysCopiesSampleData = false
+            let hint = try await at.load(.formatDescriptions).first
+            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: hint)
+            input.expectsMediaDataInRealTime = false
+            if reader.canAdd(out), writer.canAdd(input) {
+                reader.add(out); writer.add(input); audioPairs.append((out, input))
+            }
+        }
+
+        // --- metadati del contenitore: tutti quelli QuickTime dell'originale + extra
+        let sourceMetadata = try await asset.load(.metadata)
+        writer.metadata = sourceMetadata + extraMetadata
+
+        guard writer.startWriting() else { throw TranscodeError.writerFailed(writer.error) }
+        guard reader.startReading() else { throw TranscodeError.readerFailed(reader.error) }
+        writer.startSession(atSourceTime: .zero)
+
+        let total = duration.seconds
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                await pump(output: vOut, input: vIn, queue: DispatchQueue(label: "transcode.video")) { pts in
+                    if total > 0 { progress?(min(1, pts.seconds / total)) }
+                }
+            }
+            for (i, pair) in audioPairs.enumerated() {
+                group.addTask {
+                    await pump(output: pair.0, input: pair.1, queue: DispatchQueue(label: "transcode.audio.\(i)"), onSample: nil)
+                }
+            }
+        }
+
+        if reader.status == .failed {
+            writer.cancelWriting()
+            throw TranscodeError.readerFailed(reader.error)
+        }
+        await writer.finishWriting()
+        if writer.status != .completed { throw TranscodeError.writerFailed(writer.error) }
+
+        // data di modifica del file = originale (utile per il Finder; Foto usa i metadati QuickTime)
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: source.path),
+           let mdate = attrs[.modificationDate] as? Date {
+            try? FileManager.default.setAttributes([.modificationDate: mdate], ofItemAtPath: destination.path)
+        }
+    }
+
+    /// Copia i campioni da un output a un input. I timestamp NON vengono toccati (frame rate variabile preservato).
+    private static func pump(
+        output: AVAssetReaderOutput,
+        input: AVAssetWriterInput,
+        queue: DispatchQueue,
+        onSample: ((CMTime) -> Void)?
+    ) async {
+        final class Once: @unchecked Sendable { var done = false }
+        let once = Once()
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            input.requestMediaDataWhenReady(on: queue) {
+                guard !once.done else { return }
+                while input.isReadyForMoreMediaData {
+                    guard let sample = output.copyNextSampleBuffer() else {
+                        input.markAsFinished(); once.done = true; cont.resume(); return
+                    }
+                    onSample?(CMSampleBufferGetPresentationTimeStamp(sample))
+                    if !input.append(sample) {
+                        input.markAsFinished(); once.done = true; cont.resume(); return
+                    }
+                }
+            }
+        }
+    }
+
+    /// Metadato QuickTime generico (chiave in spazio mdta).
+    public static func metadataItem(key: String, value: String) -> AVMetadataItem {
+        let item = AVMutableMetadataItem()
+        item.keySpace = .quickTimeMetadata
+        item.key = key as NSString
+        item.value = value as NSString
+        item.dataType = kCMMetadataBaseDataType_UTF8 as String
+        return item
+    }
+
+    public static func metadataItem(identifier: AVMetadataIdentifier, value: String) -> AVMetadataItem {
+        let item = AVMutableMetadataItem()
+        item.identifier = identifier
+        item.value = value as NSString
+        item.dataType = kCMMetadataBaseDataType_UTF8 as String
+        return item
+    }
+
+    private static func fourCC(_ v: FourCharCode) -> String {
+        let bytes = [UInt8((v >> 24) & 0xff), UInt8((v >> 16) & 0xff), UInt8((v >> 8) & 0xff), UInt8(v & 0xff)]
+        return String(bytes: bytes, encoding: .ascii) ?? "\(v)"
+    }
+}

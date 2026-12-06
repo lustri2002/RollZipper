@@ -1,0 +1,44 @@
+name: OSxPhotoCompressor
+options:
+  bundleIdPrefix: com.osxphotocompressor
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  OSxPhotoCompressor:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/App
+      - Sources/Core
+    info:
+      path: Sources/App/Info.plist
+      properties:
+        CFBundleDisplayName: OSxPhotoCompressor
+        LSApplicationCategoryType: public.app-category.photography
+        NSPhotoLibraryUsageDescription: "OSxPhotoCompressor analizza e comprime i video della tua libreria Foto. Tutto avviene sul tuo Mac."
+        NSPhotoLibraryAddUsageDescription: "OSxPhotoCompressor aggiunge alla libreria le versioni compresse dei tuoi video."
+
+  # Fase 0 (SPEC §11/§12): app di verifica tecnica per R1/R2/R3 ed encoder nativo.
+  PhotoKitSpike:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/Spike
+      - Sources/Core
+    info:
+      path: Sources/Spike/Info.plist
+      properties:
+        CFBundleDisplayName: PhotoKitSpike
+        NSPhotoLibraryUsageDescription: "Spike: legge e scarica i video di test dalla libreria Foto."
+        NSPhotoLibraryAddUsageDescription: "Spike: importa i video compressi di test."
