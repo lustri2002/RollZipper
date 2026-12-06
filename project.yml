@@ -42,3 +42,22 @@ targets:
         CFBundleDisplayName: PhotoKitSpike
         NSPhotoLibraryUsageDescription: "Spike: legge e scarica i video di test dalla libreria Foto."
         NSPhotoLibraryAddUsageDescription: "Spike: importa i video compressi di test."
+
+  OSxPhotoCompressorTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Sources/Core
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  OSxPhotoCompressor:
+    build:
+      targets:
+        OSxPhotoCompressor: all
+    test:
+      targets:
+        - OSxPhotoCompressorTests

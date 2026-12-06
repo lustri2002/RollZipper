@@ -68,7 +68,7 @@ Avvio → Permessi → Analisi → Piano → Prova → Compressione → Revision
 4. **Prova (consigliata, attiva di default).** L'app comprime 3–5 video rappresentativi (il più lungo, uno 4K/HDR, uno 30 fps, uno con GPS) e li mette in un album "Prova". Mostra un **confronto affiancato** con un cursore prima/dopo e le dimensioni.
 5. **Compressione.** Lavoro in background a lotti, con barra di avanzamento, spazio risparmiato in tempo reale e tempo stimato. L'utente può mettere in pausa e riprendere, e il lavoro riprende anche dopo un riavvio o un crash.
 6. **Revisione.** Elenco dei video sostituiti con miniature, dimensioni prima/dopo ed eventuali errori o video saltati con il motivo.
-7. **Pulizia (automatica).** In modalità Automatico gli originali verificati vengono eliminati senza altri passaggi (dettagli e unico clic di sistema in §6.6). A fine lavoro l'app mostra il riepilogo e spiega che lo spazio iCloud si libera svuotando "Eliminati di recente" (oppure da solo dopo 30 giorni). Un pulsante apre direttamente quella vista in Foto.
+7. **Pulizia (automatica).** In modalità Automatico gli originali verificati vengono eliminati senza altri passaggi (dettagli e unico clic di sistema in §6.6). A fine lavoro l'app mostra il riepilogo e spiega che su iCloud gli elementi in "Eliminati di recente" non contano più sulla quota (vedi docs/ricerca-codec.md §7), mentre lo spazio locale si libera svuotando "Eliminati di recente" (oppure da solo dopo 30 giorni). Un pulsante apre Foto.
 
 ---
 
@@ -184,9 +184,10 @@ Decisione: **solo VideoToolbox**. x265 risparmierebbe un altro 13–30 % e AV1 u
 - **Modalità:** qualità costante (`kVTCompressionPropertyKey_Quality`, 0–1), mai bitrate fisso. Il bitrate fisso è risultato il peggiore: 40 % dello spazio per VMAF 91 su 1080p60, minimo 61 nelle scene difficili.
 - **Ricerca per video:** la scala di `Quality` cambia molto tra sorgenti. Con lo stesso valore 0,55 si ha VMAF 89,5 su 1080p60 H.264 e 97,3 su 1440p30; sul 4K HDR 0,55 produce un file più grande dell'originale. Quindi:
   1. si codifica un campione (es. 3 tratti da 5 s) con un valore iniziale per classe di sorgente;
-  2. si misura la qualità (RF-9) e si aggiusta il valore con una ricerca binaria, al massimo 3 passate (VideoToolbox è 4–6× tempo reale, quindi il costo è basso);
+  2. si misura la qualità (RF-9) e si aggiusta il valore con una ricerca binaria, al massimo 4 passate (VideoToolbox è 4–6× tempo reale, quindi il costo è basso);
   3. si codifica il video intero con il valore trovato.
 - **Obiettivo:** qualità "visivamente trasparente", equivalente a VMAF ≈ 93 (preset *Bilanciata*). *Massima* corrisponde a ≈ 96, *Massimo risparmio* a ≈ 90.
+- **Pavimento di qualità per preset (taratura del 6/12/2026):** il PSNR da solo non segue il VMAF su tutte le sorgenti (su un 1080p60 38 dB valgono VMAF ~84), quindi la ricerca parte da un pavimento (*Bilanciata*: SDR 0,58, HDR 0,40) e sale solo se il PSNR è sotto soglia (SDR 38 dB, HDR 36,5 dB). Tabella completa in [docs/ricerca-codec.md](docs/ricerca-codec.md#taratura-psnr--vmaf-di-videotoolbox-6122026).
 - **Valori iniziali per classe** (dal benchmark, da affinare):
 
 | Classe | Valore iniziale `Quality` |
@@ -303,7 +304,9 @@ L'app **non** va sul Mac App Store: è un progetto **open source pubblicato su G
 | R6 | Altre app di compressione attive in contemporanea | osservati 2 video aggiunti da un'altra app durante il test | RF-17. |
 | R7 | Fiducia: un'app scaricata da GitHub che chiede accesso completo a Foto ed elimina video | — | Codice aperto e verificabile, build riproducibili dalla CI, firma e notarizzazione Developer ID, nessuna connessione di rete salvo il controllo aggiornamenti (dichiarato), modalità prova. |
 | R10 | Eliminazione "completamente automatica" impossibile senza alcun clic: PhotoKit mostra sempre la conferma di sistema; AppleScript non può eliminare; scrivere nel DB di Foto è fuori discussione | AppleScript non elimina (verificato nel prototipo) | Una sola conferma aggregata a fine lavoro (RF-15). Comunicarlo onestamente come "un clic alla fine". |
-| R8 | Lo spazio iCloud non cala subito | per design di Apple | Spiegarlo nella UI di pulizia, con un link che apre "Eliminati di recente". |
+| R8 | Lo spazio **locale** non cala subito (su iCloud invece la quota scende: gli elementi in "Eliminati di recente" non contano) | documentazione Apple, docs/ricerca-codec.md §7 | Spiegarlo nella UI di pulizia, con un pulsante che apre Foto. |
+| R11 | **Libreria foto condivisa di iCloud**: PhotoKit non espone con API pubblica se un asset appartiene alla Libreria condivisa (`.typeCloudShared` copre solo gli Album condivisi). Eliminare un video della Libreria condivisa lo toglie a tutti i partecipanti | revisione Codex della fase 1 | Da risolvere prima del rilascio: spike su un account con Libreria condivisa per trovare un segnale affidabile; nel frattempo avviso esplicito nella UI e consiglio di filtrare "Libreria personale" in Foto. |
+| R12 | Titolo, didascalia e parole chiave inseriti **solo in Foto** (non nel file) non sono leggibili né scrivibili con API pubbliche: la copia può perderli senza che l'app lo rilevi | revisione Codex della fase 1 (collegato a R2) | Spike: verificare se Foto li espone nei metadati del file esportato (`PHAssetResource`) o via AppleScript in lettura; altrimenti dichiararlo nella UI e nella documentazione. |
 | R9 | Libreria molto grande (100k+) o disco quasi pieno | — | Lotti e soglia temporanei (RF-6); verifica dello spazio prima di iniziare. |
 
 ---

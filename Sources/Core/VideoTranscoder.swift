@@ -25,6 +25,12 @@ public struct SourceVideoInfo: Codable {
     }
 }
 
+/// Controllo del bitrate: qualità costante (default, SPEC §7.2) o bitrate medio (spike/fallback).
+public enum RateControl: Equatable, Codable {
+    case quality(Double)      // 0…1, kVTCompressionPropertyKey_Quality
+    case averageBitrate(Int)  // bit/s
+}
+
 public enum TranscodeError: Error, CustomStringConvertible {
     case noVideoTrack
     case readerFailed(Error?)
@@ -75,19 +81,35 @@ public enum VideoTranscoder {
         return info
     }
 
+    /// Compatibilità con lo spike: bitrate medio.
+    public static func transcode(
+        source: URL, destination: URL, bitrate: Int,
+        extraMetadata: [AVMetadataItem] = [], progress: ((Double) -> Void)? = nil
+    ) async throws {
+        try await transcode(source: source, destination: destination, rate: .averageBitrate(bitrate),
+                            extraMetadata: extraMetadata, progress: progress)
+    }
+
     /// Ricomprime `source` in `destination` (HEVC, .mov).
-    /// - Parameter extraMetadata: metadati QuickTime aggiuntivi (es. marcatura "elaborato da").
+    /// - Parameters:
+    ///   - rate: qualità costante o bitrate medio
+    ///   - timeRange: se presente, codifica solo questo tratto (campioni per la ricerca della qualità).
+    ///     I timestamp restano quelli dell'originale.
+    ///   - includeAudio: falso per i campioni
+    ///   - extraMetadata: metadati QuickTime aggiuntivi (es. marcatura "elaborato da").
     public static func transcode(
         source: URL,
         destination: URL,
-        bitrate: Int,
+        rate: RateControl,
+        timeRange: CMTimeRange? = nil,
+        includeAudio: Bool = true,
         extraMetadata: [AVMetadataItem] = [],
         progress: ((Double) -> Void)? = nil
     ) async throws {
         let info = try await probe(url: source)
         let asset = AVURLAsset(url: source)
         guard let vTrack = try await asset.loadTracks(withMediaType: .video).first else { throw TranscodeError.noVideoTrack }
-        let aTracks = try await asset.loadTracks(withMediaType: .audio)
+        let aTracks = includeAudio ? try await asset.loadTracks(withMediaType: .audio) : []
         let transform = try await vTrack.load(.preferredTransform)
         let duration = try await asset.load(.duration)
 
@@ -95,13 +117,17 @@ public enum VideoTranscoder {
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         let reader = try AVAssetReader(asset: asset)
+        if let timeRange { reader.timeRange = timeRange }
         let writer = try AVAssetWriter(outputURL: destination, fileType: .mov)
         writer.shouldOptimizeForNetworkUse = true
 
         // --- video: decodifica in pixel buffer nel formato nativo (8/10 bit, full/video range)
-        let pixelFormat: OSType = info.tenBit
-            ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-            : (info.fullRange ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+        let pixelFormat: OSType = switch (info.tenBit, info.fullRange) {
+        case (true, true): kCVPixelFormatType_420YpCbCr10BiPlanarFullRange
+        case (true, false): kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+        case (false, true): kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        case (false, false): kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        }
         let vOut = AVAssetReaderTrackOutput(track: vTrack, outputSettings: [
             kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
         ])
@@ -110,8 +136,7 @@ public enum VideoTranscoder {
         reader.add(vOut)
 
         // Nota: AVAssetWriter accetta solo un sottoinsieme delle chiavi VideoToolbox (DataRateLimits non è tra queste).
-        let compression: [String: Any] = [
-            AVVideoAverageBitRateKey: bitrate,
+        var compression: [String: Any] = [
             AVVideoExpectedSourceFrameRateKey: max(1, Int(info.nominalFPS.rounded())),
             AVVideoMaxKeyFrameIntervalDurationKey: 2,
             AVVideoAllowFrameReorderingKey: true,
@@ -119,6 +144,13 @@ public enum VideoTranscoder {
                 ? (kVTProfileLevel_HEVC_Main10_AutoLevel as String)
                 : (kVTProfileLevel_HEVC_Main_AutoLevel as String),
         ]
+        switch rate {
+        case .quality(let q): compression[AVVideoQualityKey] = max(0, min(1, q))
+        case .averageBitrate(let b): compression[AVVideoAverageBitRateKey] = b
+        }
+        if info.isHDR {
+            compression[kVTCompressionPropertyKey_HDRMetadataInsertionMode as String] = kVTHDRMetadataInsertionMode_Auto as String
+        }
         var vSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: info.width,
@@ -133,6 +165,9 @@ public enum VideoTranscoder {
         let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
         vIn.expectsMediaDataInRealTime = false
         vIn.transform = transform            // rotazione come matrice, mai applicata ai pixel
+        vIn.marksOutputTrackAsEnabled = try await vTrack.load(.isEnabled)
+        if let lang = try await vTrack.load(.languageCode) { vIn.languageCode = lang }
+        if let tag = try await vTrack.load(.extendedLanguageTag) { vIn.extendedLanguageTag = tag }
         guard writer.canAdd(vIn) else { throw TranscodeError.cannotAddInput("video writer") }
         writer.add(vIn)
 
@@ -144,6 +179,10 @@ public enum VideoTranscoder {
             let hint = try await at.load(.formatDescriptions).first
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: hint)
             input.expectsMediaDataInRealTime = false
+            // una traccia di commento disabilitata deve restare disabilitata, con la sua lingua
+            input.marksOutputTrackAsEnabled = try await at.load(.isEnabled)
+            if let lang = try await at.load(.languageCode) { input.languageCode = lang }
+            if let tag = try await at.load(.extendedLanguageTag) { input.extendedLanguageTag = tag }
             if reader.canAdd(out), writer.canAdd(input) {
                 reader.add(out); writer.add(input); audioPairs.append((out, input))
             }
@@ -155,13 +194,14 @@ public enum VideoTranscoder {
 
         guard writer.startWriting() else { throw TranscodeError.writerFailed(writer.error) }
         guard reader.startReading() else { throw TranscodeError.readerFailed(reader.error) }
-        writer.startSession(atSourceTime: .zero)
+        writer.startSession(atSourceTime: timeRange?.start ?? .zero)
 
-        let total = duration.seconds
+        let total = (timeRange?.duration ?? duration).seconds
+        let origin = timeRange?.start.seconds ?? 0
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
                 await pump(output: vOut, input: vIn, queue: DispatchQueue(label: "transcode.video")) { pts in
-                    if total > 0 { progress?(min(1, pts.seconds / total)) }
+                    if total > 0 { progress?(min(1, (pts.seconds - origin) / total)) }
                 }
             }
             for (i, pair) in audioPairs.enumerated() {

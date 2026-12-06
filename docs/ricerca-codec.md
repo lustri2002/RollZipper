@@ -288,6 +288,32 @@ Valori interpolati dalle tabelle sopra: è la dimensione necessaria per arrivare
 
 Le dimensioni sono estrapolate dai rapporti misurati sui tre spezzoni 1080p, quindi indicative. Il download da iCloud resta comunque la fase più lunga (§R4 della specifica).
 
+## Taratura PSNR ↔ VMAF di VideoToolbox (6/12/2026)
+
+L'app non può calcolare il VMAF con i soli framework Apple, quindi misura il PSNR della luma per indice di fotogramma. Questa taratura (`tools/calibrate_vt.py`, spezzoni da 10 s, VMAF a 1080p, risultati in `spike-output/calibration.json`) collega le due metriche. % = dimensione rispetto all'originale.
+
+| Clip | q per VMAF ≈ 93 | PSNR-Y a quel punto | PSNR 38 dB corrisponde a | Dimensione a q 0,58 |
+|---|---|---|---|---|
+| C: 1080p30 HEVC | ~0,53 | ~38,2 dB | VMAF ~92 | ~75 % |
+| B: 1440p30 H.264 | ~0,50 | ~37,9 dB | VMAF ~93 | ~42 % |
+| A: 1080p60 H.264 | ~0,62 | ~42,2 dB | **VMAF ~84** | ~24 % |
+| HDR: 4K60 HLG | ~0,40 | 38,1 dB (1080p) / ~36,6 dB nativo | VMAF ~93 | — (0,45 = 87 %) |
+
+Conclusioni:
+
+- **Il PSNR da solo non basta.** Su B e C 38 dB ≈ VMAF 93, ma sul clip A (poco dettaglio, rumore leggero) lo stesso PSNR vale VMAF ~84: il PSNR resta alto mentre la texture fine si perde, cosa che il VMAF penalizza.
+- **Regola adottata:** pavimento di qualità per preset (`QualityStart.floor`) + soglia PSNR (`QualityTarget`). La ricerca parte dal pavimento e sale solo se il PSNR non basta; non scende mai sotto.
+
+| Preset | Pavimento SDR | Pavimento HDR | Soglia PSNR media / p5 SDR | HDR |
+|---|---|---|---|---|
+| Massima qualità | 0,64 | 0,45 | 39,5 / 37,0 dB | 38,0 / 35,5 dB |
+| Bilanciata | 0,58 | 0,40 | 38,0 / 35,5 dB | 36,5 / 34,0 dB |
+| Massimo risparmio | 0,52 | 0,35 | 36,5 / 34,0 dB | 35,0 / 32,5 dB |
+
+  Con *Bilanciata* tutti i clip SDR di taratura stanno a VMAF ≥ ~91 (A ~91, C ~96, B ~98) e l'HDR a 92,7.
+- **Limite noto:** lo script medio i PSNR in dB e riporta il minimo, mentre l'app media in MSE e usa il 5° percentile; per il 4K il PSNR "nativo" è stimato, non misurato dallo script. Le soglie vanno ricalcolate con la stessa aggregazione dell'app (revisione Codex, docs/fase1-revisione-codex.md). Il pavimento di qualità rende la scelta poco sensibile a questo scarto.
+- Il prezzo è un po' di spazio sui video "facili" (B e C potrebbero scendere a ~0,50). Una metrica in-app più vicina al VMAF (es. SSIM o una stima della perdita di dettaglio con Accelerate) permetterebbe di abbassare il pavimento: da valutare dopo la fase 1, su più clip.
+
 ## Fonti
 
 1. Apple Support, "Using HEIF or HEVC media on Apple devices": https://support.apple.com/en-us/HT207022 (= https://support.apple.com/116944)

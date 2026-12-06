@@ -12,7 +12,8 @@ public struct AssetSnapshot: Codable {
     public var altitude: Double?
     public var isFavorite: Bool
     public var isHidden: Bool
-    public var albums: [String]
+    public var albums: [String]          // titoli (per i report)
+    public var albumIds: [String] = []   // identificatori: due album omonimi restano distinti
     public var durationSeconds: Double
     public var pixelWidth: Int
     public var pixelHeight: Int
@@ -32,6 +33,7 @@ public struct AssetSnapshot: Codable {
             isFavorite: asset.isFavorite,
             isHidden: asset.isHidden,
             albums: LibraryWriter.userAlbums(containing: asset).compactMap(\.localizedTitle).sorted(),
+            albumIds: LibraryWriter.userAlbums(containing: asset).map(\.localIdentifier).sorted(),
             durationSeconds: asset.duration,
             pixelWidth: asset.pixelWidth,
             pixelHeight: asset.pixelHeight,
@@ -62,13 +64,20 @@ public struct CreationOptions {
     public var setLocationExplicitly = true
     /// Album aggiuntivo (es. "Test") oltre a quelli dell'originale.
     public var extraAlbumTitle: String?
+    /// Album aggiuntivo già risolto (preferito al titolo: evita album omonimi creati in parallelo).
+    public var extraAlbum: PHAssetCollection?
     public init() {}
 }
 
 public enum LibraryWriter {
 
     public static func fetchAsset(localIdentifier: String) -> PHAsset? {
-        PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: nil).firstObject
+        PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: includingHidden).firstObject
+    }
+
+    /// Opzioni di fetch che includono i video nascosti (esclusi per impostazione predefinita).
+    public static var includingHidden: PHFetchOptions {
+        let o = PHFetchOptions(); o.includeHiddenAssets = true; return o
     }
 
     /// Identificatore locale PhotoKit dall'UUID mostrato da osxphotos.
@@ -110,8 +119,8 @@ public enum LibraryWriter {
         options: CreationOptions = CreationOptions()
     ) async throws -> String {
         let albums = userAlbums(containing: original).filter { $0.canPerform(.addContent) }
-        var extra: PHAssetCollection?
-        if let title = options.extraAlbumTitle { extra = try await findOrCreateAlbum(title: title) }
+        var extra = options.extraAlbum
+        if extra == nil, let title = options.extraAlbumTitle { extra = try await findOrCreateAlbum(title: title) }
 
         var newId: String?
         try await PHPhotoLibrary.shared().performChanges {

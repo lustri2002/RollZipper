@@ -1,0 +1,236 @@
+import Foundation
+
+/// Stato di un video nel registro (SPEC RF-13).
+public enum JobState: String, Codable {
+    case pending
+    case running
+    case verified          // copia compressa importata e verificata: l'originale è eliminabile
+    case originalDeleted   // originale eliminato (in Eliminati di recente)
+    case skipped
+    case failed
+}
+
+public struct Job: Codable, Identifiable, Equatable {
+    public var id: String { originalId }
+    public var originalId: String
+    public var filename: String
+    public var state: JobState
+    public var originalBytes: Int64
+    public var newId: String?
+    public var newBytes: Int64?
+    public var quality: Double?
+    public var meanPSNR: Double?
+    public var lowPSNR: Double?
+    public var wasHDR: Bool?
+    /// Copie di prova sostituite da una ricompressione: restano in Foto e non vanno mai trattate come originali.
+    public var archivedCopyIds: [String]?
+    public var note: String?          // motivo di salto o errore
+    public var attempts: Int = 0
+    public var updatedAt: Date = Date()
+    public var isTest: Bool = false
+    /// Lavoro (lotto) a cui appartiene: pulizia e ripresa agiscono solo sul proprio lotto.
+    public var batch: String?
+
+    public init(originalId: String, filename: String, originalBytes: Int64, isTest: Bool = false, batch: String? = nil) {
+        self.originalId = originalId; self.filename = filename
+        self.originalBytes = originalBytes; self.state = .pending; self.isTest = isTest; self.batch = batch
+    }
+
+    public var savedBytes: Int64 {
+        guard state == .verified || state == .originalDeleted, let n = newBytes else { return 0 }
+        return max(0, originalBytes - n)
+    }
+}
+
+/// Registro persistente dei lavori: un file JSON scritto in modo atomico dopo ogni modifica.
+/// È la fonte di verità per riprendere il lavoro (RF-19) e per l'eliminazione (RF-15).
+/// Ogni modifica è applicata in memoria **solo dopo** che il salvataggio è riuscito.
+public actor JobStore {
+    public let url: URL
+    private var jobs: [String: Job] = [:]
+    /// Se il registro esistente non era leggibile: viene messo da parte (mai sovrascritto) e segnalato.
+    public private(set) var loadError: String?
+    /// Impostazioni di ogni lotto (preset, modalità di eliminazione, prova): la ripresa usa queste.
+    private var batches: [String: PipelineSettings] = [:]
+    /// Vero se il registro esistente non è stato letto né messo da parte: nessuna scrittura, per non perderlo.
+    private var writesBlocked = false
+
+    public init(url: URL) {
+        self.url = url
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) {
+            if let data = try? Data(contentsOf: url), let list = try? Self.decoder.decode([Job].self, from: data) {
+                jobs = Dictionary(list.map { ($0.originalId, $0) }, uniquingKeysWith: { a, b in a.updatedAt > b.updatedAt ? a : b })
+            } else {
+                let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+                let aside = url.deletingLastPathComponent().appendingPathComponent("jobs.corrotto-\(stamp).json")
+                if (try? fm.moveItem(at: url, to: aside)) != nil {
+                    loadError = "Il registro dei lavori non era leggibile ed è stato conservato in \(aside.lastPathComponent)."
+                } else {
+                    writesBlocked = true
+                    loadError = "Il registro dei lavori (\(url.path)) non è leggibile e non è stato possibile metterlo da parte: l'app non scriverà nulla finché non viene sistemato."
+                }
+            }
+        }
+        let bURL = Self.batchesURL(url)
+        if fm.fileExists(atPath: bURL.path) {
+            if let data = try? Data(contentsOf: bURL), let b = try? Self.decoder.decode([String: PipelineSettings].self, from: data) {
+                batches = b
+            } else {
+                writesBlocked = true
+                loadError = (loadError.map { $0 + " " } ?? "") + "Le impostazioni dei lavori (\(bURL.lastPathComponent)) non sono leggibili: l'app non scriverà nulla finché non vengono sistemate."
+            }
+        }
+        // un lavoro rimasto "running" (crash/chiusura) torna in coda
+        for (k, j) in jobs where j.state == .running { jobs[k]?.state = .pending }
+    }
+
+    public static func defaultURL() -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("OSxPhotoCompressor", isDirectory: true)
+        return base.appendingPathComponent("jobs.json")
+    }
+
+    public func all() -> [Job] { Self.sorted(jobs) }
+    public func job(_ id: String) -> Job? { jobs[id] }
+
+    /// Identificatori degli asset creati dall'app (da non ricomprimere).
+    public func producedIdentifiers() -> Set<String> {
+        Set(jobs.values.compactMap(\.newId) + jobs.values.flatMap { $0.archivedCopyIds ?? [] })
+    }
+
+    /// Mette i video nel lotto `batch` e ne registra le impostazioni.
+    /// - nuovi, falliti o saltati → in coda (una copia già creata resta collegata in `newId`);
+    /// - in coda in un altro lotto → spostati in questo, con il tipo (prova/definitivo) di questo;
+    /// - verificati **durante una prova** → adottati da un lavoro definitivo, senza ricodificare;
+    /// - verificati in un lavoro definitivo (es. in revisione manuale), in corso o già eliminati → lasciati stare.
+    public func enqueue(_ items: [(id: String, filename: String, bytes: Int64)], batch: String, settings: PipelineSettings) throws {
+        let isTest = settings.testAlbumTitle != nil
+        var next = jobs
+        for it in items {
+            if var j = next[it.id] {
+                switch j.state {
+                case .running, .originalDeleted: continue
+                case .verified:
+                    guard j.isTest, !isTest else { continue }
+                    if Self.meets(j, settings.preset) {
+                        j.batch = batch; j.isTest = false
+                    } else {
+                        // copia di prova sotto il nuovo preset: si ricomprime; la copia di prova resta nel suo album
+                        if let old = j.newId { j.archivedCopyIds = (j.archivedCopyIds ?? []) + [old] }
+                        j.state = .pending; j.batch = batch; j.isTest = false; j.newId = nil
+                        j.newBytes = nil; j.quality = nil; j.meanPSNR = nil; j.lowPSNR = nil
+                        j.note = "copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)"
+                    }
+                case .pending:
+                    j.batch = batch; j.isTest = isTest
+                case .failed, .skipped:
+                    j.state = .pending; j.batch = batch; j.isTest = isTest; j.note = nil
+                }
+                j.updatedAt = Date()
+                next[it.id] = j
+            } else {
+                next[it.id] = Job(originalId: it.id, filename: it.filename, originalBytes: it.bytes, isTest: isTest, batch: batch)
+            }
+        }
+        var s = settings; s.batch = batch
+        var nb = batches; nb[batch] = s
+        try saveBatches(nb)
+        try save(next)
+        jobs = next; batches = nb
+    }
+
+    public func settings(batch: String) -> PipelineSettings? { batches[batch] }
+
+    /// La copia verificata rispetta il preset (pavimento di qualità e soglie PSNR)?
+    static func meets(_ j: Job, _ preset: QualityPreset) -> Bool {
+        guard let q = j.quality, let mean = j.meanPSNR, let low = j.lowPSNR else { return false }
+        let hdr = j.wasHDR ?? false
+        return q >= QualityStart.floor(preset: preset, hdr: hdr) - 0.001
+            && QualityTarget.forPreset(preset, hdr: hdr).isMet(by: QualityMeasurement(frames: 1, meanPSNR: mean + 0.5, lowPSNR: low + 0.5, minPSNR: low))
+    }
+
+    /// Più modifiche salvate insieme (es. esito di un'eliminazione): o tutte o nessuna.
+    public func updateMany(_ ids: [String], _ change: (inout Job) -> Void) throws {
+        var next = jobs
+        for id in ids {
+            guard var j = next[id] else { continue }
+            change(&j); j.updatedAt = Date(); next[id] = j
+        }
+        try save(next)
+        jobs = next
+    }
+
+    public func update(_ id: String, _ change: (inout Job) -> Void) throws {
+        guard var j = jobs[id] else { return }
+        change(&j)
+        j.updatedAt = Date()
+        var next = jobs
+        next[id] = j
+        try save(next)
+        jobs = next
+    }
+
+    /// Passaggio atomico pending → running: un video non viene mai elaborato due volte in parallelo.
+    public func claim(_ id: String) throws -> Bool {
+        guard let j = jobs[id], j.state == .pending else { return false }
+        try update(id) { $0.state = .running; $0.attempts += 1; $0.note = nil }
+        return true
+    }
+
+    public func pending(batch: String? = nil) -> [Job] { all().filter { $0.state == .pending && (batch == nil || $0.batch == batch) } }
+    public func verified(batch: String? = nil) -> [Job] { all().filter { $0.state == .verified && (batch == nil || $0.batch == batch) } }
+    public func jobs(batch: String) -> [Job] { all().filter { $0.batch == batch } }
+
+    /// Lotto da riprendere all'avvio, con le sue impostazioni salvate: video ancora in coda, oppure
+    /// lavoro definitivo concluso ma con la pulizia mai eseguita (es. pausa all'ultimo istante).
+    public func resumableBatch() -> PipelineSettings? {
+        if let b = pending().last(where: { $0.batch != nil })?.batch, let s = batches[b] { return s }
+        let waiting = batches.values.filter { s in
+            s.testAlbumTitle == nil && !s.cleanupDone && isBatchFinished(s.batch)
+                && jobs.values.contains { $0.batch == s.batch && $0.state == .verified }
+        }
+        return waiting.first
+    }
+
+    /// La pulizia (eliminazione o raccolta) del lotto è stata eseguita.
+    public func markCleanupDone(batch: String) {
+        guard var s = batches[batch] else { return }
+        s.cleanupDone = true
+        var nb = batches; nb[batch] = s
+        if (try? saveBatches(nb)) != nil { batches = nb }
+    }
+
+    /// Il lotto è concluso solo se ogni video è in uno stato finale (né in coda né in corso).
+    public func isBatchFinished(_ batch: String) -> Bool {
+        !jobs.values.contains { $0.batch == batch && ($0.state == .pending || $0.state == .running) }
+    }
+
+    private static func batchesURL(_ url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent("batches.json")
+    }
+
+    private func saveBatches(_ b: [String: PipelineSettings]) throws {
+        if writesBlocked { throw CocoaError(.fileWriteNoPermission) }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try enc.encode(b).write(to: Self.batchesURL(url), options: .atomic)
+    }
+
+    private func save(_ dict: [String: Job]) throws {
+        if writesBlocked { throw CocoaError(.fileWriteNoPermission) }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        enc.dateEncodingStrategy = .iso8601
+        try enc.encode(Self.sorted(dict)).write(to: url, options: .atomic)
+    }
+
+    private static func sorted(_ d: [String: Job]) -> [Job] {
+        d.values.sorted { ($0.updatedAt, $0.originalId) < ($1.updatedAt, $1.originalId) }
+    }
+
+    private static var decoder: JSONDecoder {
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d
+    }
+}

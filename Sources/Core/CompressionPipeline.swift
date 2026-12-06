@@ -1,0 +1,562 @@
+import AVFoundation
+import Foundation
+import Photos
+
+/// Impostazioni di un lavoro di compressione (SPEC §5.3).
+public struct PipelineSettings: Codable, Equatable {
+    public var preset: QualityPreset = .balanced
+    public var deleteMode: DeleteMode = .automatic
+    public var concurrency = 2
+    public var testAlbumTitle: String?            // se presente: modalità prova
+    public var batch = ""                         // lotto da elaborare (JobStore)
+    public var cleanupDone = false                // pulizia del lotto già eseguita
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        preset = try c.decodeIfPresent(QualityPreset.self, forKey: .preset) ?? .balanced
+        deleteMode = try c.decodeIfPresent(DeleteMode.self, forKey: .deleteMode) ?? .automatic
+        concurrency = try c.decodeIfPresent(Int.self, forKey: .concurrency) ?? 2
+        testAlbumTitle = try c.decodeIfPresent(String.self, forKey: .testAlbumTitle)
+        batch = try c.decodeIfPresent(String.self, forKey: .batch) ?? ""
+        cleanupDone = try c.decodeIfPresent(Bool.self, forKey: .cleanupDone) ?? false
+    }
+}
+
+public enum DeleteMode: String, Codable, CaseIterable {
+    case automatic      // eliminazione con un'unica conferma a fine lavoro (RF-15)
+    case manualReview   // originali raccolti in un album (RF-14)
+}
+
+/// Eventi per la UI.
+public enum PipelineEvent {
+    case started(Job)
+    case step(String, String)           // id, descrizione
+    case progress(String, Double)       // id, 0…1 della fase corrente
+    case finished(Job)
+}
+
+public enum PipelineError: Error, CustomStringConvertible {
+    case assetMissing
+    case excluded(SkipReason)
+    case notWorthIt(Int64, Int64)
+    case verification(String)
+
+    public var description: String {
+        switch self {
+        case .assetMissing: return "il video non è più nella libreria"
+        case .excluded(let r): return "escluso: \(r.label.lowercased())"
+        case .notWorthIt(let a, let b): return "risparmio insufficiente (\(b * 100 / max(1, a)) % dell'originale)"
+        case .verification(let s): return "verifica fallita: \(s)"
+        }
+    }
+    var isSkip: Bool {
+        switch self { case .excluded, .notWorthIt: return true; default: return false }
+    }
+}
+
+/// Elabora i lavori in coda: download → ricerca qualità → codifica → verifica → import → verifica metadati.
+/// Non elimina nulla: l'eliminazione è un passo separato (`OriginalsCleaner`).
+public actor CompressionPipeline {
+    public let store: JobStore
+    public let settings: PipelineSettings
+    public let workRoot: URL
+    private var cancelled = false
+    private var testAlbum: PHAssetCollection?
+    private let onEvent: @Sendable (PipelineEvent) -> Void
+
+    public init(store: JobStore, settings: PipelineSettings, workRoot: URL? = nil,
+                onEvent: @escaping @Sendable (PipelineEvent) -> Void) {
+        self.store = store
+        self.settings = settings
+        self.workRoot = workRoot ?? FileManager.default.temporaryDirectory.appendingPathComponent("OSxPhotoCompressor", isDirectory: true)
+        self.onEvent = onEvent
+    }
+
+    public func cancel() { cancelled = true }
+
+    /// Elabora i lavori in coda del lotto. Ritorna `true` se la coda è stata completata,
+    /// `false` se il lavoro è stato messo in pausa (restano video in coda).
+    @discardableResult
+    public func run() async -> Bool {
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled], reason: "Compressione video in corso")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+
+        // album di prova risolto una sola volta: due worker non creano due album omonimi
+        if let title = settings.testAlbumTitle {
+            // senza album di prova non si parte: i worker non devono crearne uno a testa
+            guard let album = try? await OriginalsCleaner.technicalAlbum(title: title) else {
+                cancelled = true
+                return false
+            }
+            testAlbum = album
+        }
+        let queue = await store.pending(batch: settings.batch).map(\.originalId)
+        var it = queue.makeIterator()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<max(1, settings.concurrency) {
+                guard let id = it.next() else { break }
+                group.addTask { await self.process(id) }
+            }
+            while await group.next() != nil {
+                if cancelled { continue }
+                if let id = it.next() { group.addTask { await self.process(id) } }
+            }
+        }
+        // concluso solo se ogni video del lotto è in uno stato finale
+        let finished = await store.isBatchFinished(settings.batch)
+        return !cancelled && finished
+    }
+
+    // MARK: - un video
+
+    private func process(_ id: String) async {
+        guard !cancelled else { return }
+        // passaggio atomico pending → running: se un altro lavoro l'ha già preso, si salta
+        guard (try? await store.claim(id)) == true else { return }
+        let dir = workRoot.appendingPathComponent(settings.batch, isDirectory: true)
+            .appendingPathComponent(id.replacingOccurrences(of: "/", with: "_"), isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        do {
+            if let j = await store.job(id) { onEvent(.started(j)) }
+
+            guard let asset = LibraryWriter.fetchAsset(localIdentifier: id) else { throw PipelineError.assetMissing }
+            // l'utente può averlo modificato dopo l'analisi: le esclusioni si ricontrollano qui
+            if let r = LibraryScanner.hardSkipReason(for: asset) { throw PipelineError.excluded(r) }
+            let original = AssetSnapshot.of(asset)
+            let filename = original.originalFilename ?? "video.MOV"
+
+            // copia già creata in un tentativo precedente (crash, verifica fallita): si riusa solo se la sua
+            // qualità registrata rispetta il preset attuale, poi si riverificano i metadati in Foto
+            if let prev = await store.job(id), let prevId = prev.newId, LibraryWriter.fetchAsset(localIdentifier: prevId) != nil {
+                onEvent(.step(id, "Verifica della copia già creata"))
+                guard JobStore.meets(prev, settings.preset) else {
+                    throw PipelineError.verification("esiste già una copia compressa (\(prevId)) con qualità non registrata o sotto l'obiettivo: controllala ed eliminala in Foto prima di riprovare")
+                }
+                try await verifyImported(newId: prevId, original: original, filename: filename)
+                if let album = testAlbum {
+                    guard let copy = LibraryWriter.fetchAsset(localIdentifier: prevId) else {
+                        throw PipelineError.verification("la copia è sparita durante la verifica")
+                    }
+                    try await PHPhotoLibrary.shared().performChanges {
+                        PHAssetCollectionChangeRequest(for: album)?.addAssets([copy] as NSArray)
+                    }
+                    guard LibraryWriter.userAlbums(containing: copy).contains(where: { $0.localIdentifier == album.localIdentifier }) else {
+                        throw PipelineError.verification("copia non aggiunta all'album di prova")
+                    }
+                }
+                try await store.update(id) { $0.state = .verified }
+                if let j = await store.job(id) { onEvent(.finished(j)) }
+                return
+            }
+
+            // 1) download, con nuovi tentativi per gli errori di rete
+            onEvent(.step(id, "Download da iCloud"))
+            let src = try await withRetry(attempts: 3) {
+                try await OriginalDownloader.download(asset: asset, to: dir) { p in self.onEvent(.progress(id, p)) }
+            }
+            let info = try await VideoTranscoder.probe(url: src)
+
+            // 2) ricerca della qualità sui campioni
+            onEvent(.step(id, "Ricerca della qualità"))
+            let found = try await QualityProbe.search(source: src, info: info, preset: settings.preset,
+                                                      workDirectory: dir.appendingPathComponent("samples"))
+            // la stima dai campioni è indicativa: si scarta solo se nemmeno in teoria si risparmia;
+            // la soglia vincolante (RF-10) si applica al file vero
+            guard found.estimatedBytes * 100 <= info.fileSize * 115 else {
+                throw PipelineError.notWorthIt(info.fileSize, found.estimatedBytes)
+            }
+
+            // 3) codifica completa + 4) verifica; se la verifica di qualità fallisce, una seconda
+            //    codifica a qualità più alta (RF-9)
+            let out = dir.appendingPathComponent("out").appendingPathComponent((filename as NSString).deletingPathExtension + ".MOV")
+            var quality = found.quality
+            var check: QualityMeasurement
+            var outInfo: SourceVideoInfo
+            var attempt = 0
+            while true {
+                attempt += 1
+                onEvent(.step(id, "Compressione (qualità \(Int((quality * 100).rounded())))"))
+                try await VideoTranscoder.transcode(
+                    source: src, destination: out, rate: .quality(quality),
+                    extraMetadata: [VideoTranscoder.metadataItem(key: Self.sourceKey, value: id)]
+                ) { p in self.onEvent(.progress(id, p)) }
+                onEvent(.step(id, "Verifica"))
+                outInfo = try await VideoTranscoder.probe(url: out)
+                try await verifyStructure(source: src, output: out, srcInfo: info, outInfo: outInfo)
+                do {
+                    check = try await verifyQuality(source: src, output: out, srcInfo: info)
+                    break
+                } catch PipelineError.verification(_) where attempt == 1 && quality < 1.0 {
+                    quality = quality >= 0.9 ? 1.0 : min(1.0, quality + 0.06)   // seconda codifica: oltre il tetto della ricerca
+                }
+            }
+            guard SavingsEstimator.isWorthIt(fileSize: info.fileSize, estimated: outInfo.fileSize) else {
+                throw PipelineError.notWorthIt(info.fileSize, outInfo.fileSize)
+            }
+
+            // 5) import: l'id della copia si registra subito, prima della verifica dei metadati,
+            //    così una copia non verificata non resta mai fuori dal registro
+            onEvent(.step(id, "Importazione in Foto"))
+            var opts = CreationOptions()
+            opts.extraAlbum = testAlbum
+            opts.extraAlbumTitle = testAlbum == nil ? settings.testAlbumTitle : nil
+            let newId = try await LibraryWriter.createCompressedCopy(of: asset, fileURL: out, originalFilename: filename, options: opts)
+            try await store.update(id) {
+                $0.newId = newId; $0.newBytes = outInfo.fileSize; $0.wasHDR = info.isHDR
+                $0.quality = quality; $0.meanPSNR = check.meanPSNR; $0.lowPSNR = check.lowPSNR
+            }
+            try await verifyImported(newId: newId, original: original, filename: filename)
+            try await store.update(id) { $0.state = .verified }
+        } catch let e as PipelineError {
+            try? await store.update(id) { $0.state = e.isSkip ? .skipped : .failed; $0.note = e.description }
+        } catch {
+            try? await store.update(id) { $0.state = .failed; $0.note = "\(error)" }
+        }
+        if let j = await store.job(id) { onEvent(.finished(j)) }
+    }
+
+    static let sourceKey = "com.osxphotocompressor.source"
+
+    private func withRetry<T>(attempts: Int, _ op: () async throws -> T) async throws -> T {
+        var last: Error?
+        for i in 0..<attempts {
+            do { return try await op() } catch {
+                last = error
+                if cancelled || i == attempts - 1 { break }
+                try await Task.sleep(nanoseconds: UInt64(5_000_000_000 * (i + 1)))
+            }
+        }
+        throw last!
+    }
+
+    /// Struttura del file: durata di ogni traccia, tracce audio, rotazione, colore, fotogrammi, metadati del file.
+    private func verifyStructure(source: URL, output: URL, srcInfo: SourceVideoInfo, outInfo: SourceVideoInfo) async throws {
+        if abs(srcInfo.durationSeconds - outInfo.durationSeconds) > 0.05 {
+            throw PipelineError.verification(String(format: "durata %.3f vs %.3f s", srcInfo.durationSeconds, outInfo.durationSeconds))
+        }
+        if srcInfo.audioTrackCount != outInfo.audioTrackCount {
+            throw PipelineError.verification("tracce audio \(srcInfo.audioTrackCount) vs \(outInfo.audioTrackCount)")
+        }
+        if srcInfo.rotationDegrees != outInfo.rotationDegrees { throw PipelineError.verification("rotazione diversa") }
+        if srcInfo.isHDR != outInfo.isHDR || srcInfo.tenBit != outInfo.tenBit || srcInfo.fullRange != outInfo.fullRange
+            || srcInfo.colorPrimaries != outInfo.colorPrimaries || srcInfo.transferFunction != outInfo.transferFunction
+            || srcInfo.yCbCrMatrix != outInfo.yCbCrMatrix {
+            throw PipelineError.verification("proprietà del colore diverse (HDR, profondità, range o primari)")
+        }
+        // ogni traccia (video e audio) deve coprire lo stesso intervallo: un audio accorciato non passa
+        let sa = try await Self.trackRanges(source), oa = try await Self.trackRanges(output)
+        guard sa.count == oa.count else { throw PipelineError.verification("numero di tracce \(sa.count) vs \(oa.count)") }
+        for (a, b) in zip(sa, oa) {
+            guard a.type == b.type else { throw PipelineError.verification("ordine delle tracce diverso") }
+            if abs(a.start - b.start) > 0.05 || abs(a.end - b.end) > 0.05 || abs(a.duration - b.duration) > 0.05 {
+                throw PipelineError.verification(String(format: "traccia %@: %.2f–%.2f s vs %.2f–%.2f s", a.type, a.start, a.end, b.start, b.end))
+            }
+            if a.enabled != b.enabled || a.language != b.language || a.extendedLanguage != b.extendedLanguage {
+                throw PipelineError.verification("traccia \(a.type): abilitazione o lingua diverse")
+            }
+        }
+        // fotogrammi visibili: stesso numero e stessi istanti (anche a frame rate variabile).
+        // I campioni di pre-roll (timestamp prima dell'inizio della traccia) non si mostrano e non contano.
+        let a = try await Self.displayedFrames(source), b = try await Self.displayedFrames(output)
+        if a.isEmpty || a.count != b.count { throw PipelineError.verification("fotogrammi \(a.count) vs \(b.count)") }
+        if let i = a.indices.first(where: { abs(a[$0].time - b[$0].time) > 0.001 }) {
+            throw PipelineError.verification(String(format: "fotogramma %d a %.4f s invece di %.4f s", i, b[i].time, a[i].time))
+        }
+        // durate: un buco (o una sovrapposizione) tra fotogrammi cambierebbe la riproduzione
+        if let i = a.indices.first(where: { abs(a[$0].duration - b[$0].duration) > 0.001 }) {
+            throw PipelineError.verification(String(format: "fotogramma %d dura %.4f s invece di %.4f s", i, b[i].duration, a[i].duration))
+        }
+        // metadati del file (data con fuso, GPS ISO 6709, marca/modello, software…): tutti presenti e uguali
+        let missing = try await Self.missingFileMetadata(source: source, output: output)
+        if !missing.isEmpty { throw PipelineError.verification("metadati del file mancanti: " + missing.joined(separator: ", ")) }
+    }
+
+    /// Qualità sui tratti campione del file finale: media **e** 5° percentile (RF-9).
+    private func verifyQuality(source: URL, output: URL, srcInfo: SourceVideoInfo) async throws -> QualityMeasurement {
+        var ms: [QualityMeasurement] = []
+        for r in SampleRanges.make(duration: srcInfo.durationSeconds, length: 3) {
+            ms.append(try await FrameComparator.measure(reference: source, distorted: output, timeRange: r))
+        }
+        let frames = ms.reduce(0) { $0 + $1.frames }
+        guard frames > 0, ms.allSatisfy({ $0.frames > 0 }) else { throw PipelineError.verification("nessun fotogramma misurato") }
+        let mse = ms.reduce(0.0) { $0 + pow(10, -$1.meanPSNR / 10) * Double($1.frames) } / Double(frames)
+        let m = QualityMeasurement(frames: frames, meanPSNR: min(QualityMeasurement.identicalPSNR, -10 * log10(max(mse, 1e-10))),
+                                   lowPSNR: ms.map(\.lowPSNR).min() ?? 0, minPSNR: ms.map(\.minPSNR).min() ?? 0)
+        // tolleranza di 0,5 dB rispetto ai campioni della ricerca (tratti diversi)
+        let target = QualityTarget.forPreset(settings.preset, hdr: srcInfo.isHDR)
+        if m.meanPSNR < target.minMeanPSNR - 0.5 || m.lowPSNR < target.minLowPSNR - 0.5 {
+            throw PipelineError.verification(String(format: "qualità %.1f dB (p5 %.1f) sotto l'obiettivo %.1f (p5 %.1f)",
+                                                    m.meanPSNR, m.lowPSNR, target.minMeanPSNR, target.minLowPSNR))
+        }
+        return m
+    }
+
+    private struct TrackRange {
+        let type: String; let start: Double; let duration: Double
+        let enabled: Bool; let language: String?; let extendedLanguage: String?
+        var end: Double { start + duration }
+    }
+
+    private static func trackRanges(_ url: URL) async throws -> [TrackRange] {
+        let asset = AVURLAsset(url: url)
+        var out: [TrackRange] = []
+        let tracks = try await asset.loadTracks(withMediaType: .video) + asset.loadTracks(withMediaType: .audio)
+        for t in tracks {
+            let (r, enabled, lang, ext) = try await t.load(.timeRange, .isEnabled, .languageCode, .extendedLanguageTag)
+            out.append(TrackRange(type: t.mediaType.rawValue, start: r.start.seconds, duration: r.duration.seconds,
+                                  enabled: enabled, language: lang, extendedLanguage: ext?.lowercased()))
+        }
+        return out   // ordine delle tracce nel file: video poi audio, come scritte
+    }
+
+    /// Metadati del contenitore presenti nell'originale e assenti o diversi nella copia.
+    /// Ogni occorrenza conta (stesso identificatore in più lingue): si confrontano multinsiemi
+    /// di identificatore + lingua + valore.
+    static func missingFileMetadata(source: URL, output: URL) async throws -> [String] {
+        func entries(_ url: URL) async throws -> [String: Int] {
+            var d: [String: Int] = [:]
+            for item in try await AVURLAsset(url: url).load(.metadata) {
+                guard let key = item.identifier?.rawValue, !key.contains(sourceKey) else { continue }
+                let value = try await item.load(.value)
+                let lang = (item.extendedLanguageTag ?? item.locale?.identifier ?? "")
+                    .replacingOccurrences(of: "_", with: "-").lowercased()
+                let typed: String
+                if let data = value as? Data ?? (value as? NSData).map({ Data(referencing: $0) }) {
+                    typed = "\(item.dataType ?? "data"):\(data.base64EncodedString())"   // byte per byte
+                } else {
+                    typed = "\(item.dataType ?? "\(value.map { "\(type(of: $0))" } ?? "nil")"):\(value.map { "\($0)" } ?? "nil")"
+                }
+                d["\(key) [\(lang)] = \(typed)", default: 0] += 1
+            }
+            return d
+        }
+        let a = try await entries(source), b = try await entries(output)
+        return a.keys.sorted().filter { (b[$0] ?? 0) < a[$0]! }.map { String($0.prefix(120)) }
+    }
+
+    /// Un fotogramma mostrato: istante e durata di presentazione.
+    struct ShownFrame: Equatable { let time: Double; let duration: Double }
+
+    /// Fotogrammi **mostrati** (istante e durata), così come li presenta un player.
+    /// - Traccia con un solo segmento di edit list (il caso dei video iPhone): lettura senza decodifica, applicando
+    ///   il segmento ai tempi del media; si escludono il pre-roll e i campioni marcati DoNotDisplay.
+    /// - Edit list con più segmenti o velocità diversa da 1: lettura con decodifica, che applica la edit list
+    ///   esattamente come la riproduzione (più lenta, ma rara).
+    static func displayedFrames(_ url: URL) async throws -> [ShownFrame] {
+        let asset = AVURLAsset(url: url)
+        guard let t = try await asset.loadTracks(withMediaType: .video).first else { return [] }
+        let segments = try await t.load(.segments).filter { !$0.isEmpty }
+        let simple = segments.count == 1 && segments[0].timeMapping.source.duration == segments[0].timeMapping.target.duration
+        let r = try AVAssetReader(asset: asset)
+        let o = AVAssetReaderTrackOutput(track: t, outputSettings: simple ? nil
+            : [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+        o.alwaysCopiesSampleData = false
+        r.add(o); r.startReading()
+        var frames: [ShownFrame] = []
+        let map = segments.first?.timeMapping
+        while let sb = o.copyNextSampleBuffer() {
+            let count = CMSampleBufferGetNumSamples(sb)
+            guard count > 0 else { continue }   // buffer marcatori, senza fotogrammi
+            if !simple {
+                // decodificato: tempi già nella timeline di presentazione
+                let pts = CMSampleBufferGetPresentationTimeStamp(sb), dur = CMSampleBufferGetDuration(sb)
+                if pts.isNumeric { frames.append(ShownFrame(time: pts.seconds, duration: dur.isNumeric ? dur.seconds : 0)) }
+                continue
+            }
+            let attachments = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[CFString: Any]]
+            var timing = [CMSampleTimingInfo](repeating: CMSampleTimingInfo(), count: count)
+            var n: CMItemCount = 0
+            if CMSampleBufferGetSampleTimingInfoArray(sb, entryCount: count, arrayToFill: &timing, entriesNeededOut: &n) != noErr || n == 0 {
+                timing = [CMSampleTimingInfo(duration: CMSampleBufferGetDuration(sb),
+                                             presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(sb), decodeTimeStamp: .invalid)]
+                n = 1
+            }
+            for (i, ti) in timing.prefix(Int(n)).enumerated() {
+                if let a = attachments, i < a.count, (a[i][kCMSampleAttachmentKey_DoNotDisplay] as? Bool) == true { continue }
+                guard let map, ti.presentationTimeStamp.isNumeric else { continue }
+                let s0 = map.source.start, s1 = map.source.end
+                let pts = ti.presentationTimeStamp
+                let end = ti.duration.isNumeric ? CMTimeAdd(pts, ti.duration) : pts
+                // confronto in CMTime, esatto: conta se l'intervallo [pts, end) interseca [s0, s1)
+                guard CMTimeCompare(end, s0) > 0, CMTimeCompare(pts, s1) < 0 else { continue }
+                let shownStart = CMTimeMaximum(pts, s0), shownEnd = CMTimeMinimum(end, s1)
+                let tStart = CMTimeAdd(map.target.start, CMTimeSubtract(shownStart, s0))
+                frames.append(ShownFrame(time: tStart.seconds, duration: CMTimeSubtract(shownEnd, shownStart).seconds))
+            }
+        }
+        if r.status == .failed { throw r.error ?? PipelineError.verification("lettura fotogrammi") }
+        return frames.sorted { $0.time < $1.time }
+    }
+
+    /// Solo gli istanti (per i test e i messaggi).
+    static func displayedFrameTimes(_ url: URL) async throws -> [Double] { try await displayedFrames(url).map(\.time) }
+
+    /// Rilegge da Foto il nuovo asset e confronta i metadati con l'originale (RF-11).
+    /// Un campo presente nell'originale e assente nella copia è un errore.
+    private func verifyImported(newId: String, original: AssetSnapshot, filename: String) async throws {
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        guard let a = LibraryWriter.fetchAsset(localIdentifier: newId) else { throw PipelineError.verification("nuovo asset non trovato") }
+        let s = AssetSnapshot.of(a)
+        var problems: [String] = []
+        switch (original.creationDate, s.creationDate) {
+        case let (d0?, d1?): if abs(d0.timeIntervalSince(d1)) > 1 { problems.append("data") }
+        case (_?, nil): problems.append("data mancante")
+        default: break
+        }
+        if let la = original.latitude, let lo = original.longitude {
+            if let nla = s.latitude, let nlo = s.longitude {
+                if max(abs(nla - la), abs(nlo - lo)) > 1e-4 { problems.append("posizione") }
+            } else { problems.append("posizione mancante") }
+        }
+        if s.originalFilename != filename { problems.append("nome file") }
+        if s.isFavorite != original.isFavorite { problems.append("preferito") }
+        if s.isHidden != original.isHidden { problems.append("nascosto") }
+        let technical = OriginalsCleaner.technicalAlbumIds()
+        if Set(original.albumIds).subtracting(technical) != Set(s.albumIds).subtracting(technical) { problems.append("album") }
+        if !problems.isEmpty { throw PipelineError.verification("metadati: " + problems.joined(separator: ", ")) }
+    }
+}
+
+/// Eliminazione degli originali verificati (RF-15) o raccolta in album (RF-14), sempre limitata a un lotto.
+public enum OriginalsCleaner {
+    public static let reviewAlbumTitle = "OSxPhotoCompressor — Originali sostituiti"
+    public static let testAlbumTitle = "OSxPhotoCompressor — Prova"
+
+    private static let technicalKey = "technicalAlbumIds"   // titolo → id dell'album creato dall'app
+
+    /// Album **creati dall'app** (identificati per id, non per titolo: un album personale omonimo conta
+    /// come album dell'utente). Non entrano nel confronto tra originale e copia.
+    public static func technicalAlbumIds() -> Set<String> {
+        Set((UserDefaults.standard.dictionary(forKey: technicalKey) as? [String: String] ?? [:]).values)
+    }
+
+    /// Album tecnico dell'app: si riusa solo quello creato dall'app stessa, mai un album dell'utente omonimo.
+    public static func technicalAlbum(title: String) async throws -> PHAssetCollection {
+        var map = UserDefaults.standard.dictionary(forKey: technicalKey) as? [String: String] ?? [:]
+        if let id = map[title], let c = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject {
+            return c
+        }
+        var placeholderId: String?
+        try await PHPhotoLibrary.shared().performChanges {
+            placeholderId = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+                .placeholderForCreatedAssetCollection.localIdentifier
+        }
+        guard let id = placeholderId,
+              let c = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
+        else { throw LibraryWriterError.noPlaceholder }
+        map[title] = id
+        UserDefaults.standard.set(map, forKey: technicalKey)
+        return c
+    }
+
+    enum Check { case ok, gone, problem(String) }
+
+    /// Confronta lo stato **attuale** di originale e copia (sincrono: si usa anche dentro `performChanges`):
+    /// copia presente e non modificata, stessa durata, stessi album (esclusi quelli tecnici dell'app),
+    /// data, posizione, preferito e nascosto; originale ancora sostituibile.
+    static func check(_ j: Job, technical: Set<String>) -> Check {
+        guard let orig = LibraryWriter.fetchAsset(localIdentifier: j.originalId) else { return .gone }
+        guard let newId = j.newId, let copy = LibraryWriter.fetchAsset(localIdentifier: newId) else {
+            return .problem("la copia compressa non è più nella libreria")
+        }
+        let o = AssetSnapshot.of(orig), c = AssetSnapshot.of(copy)
+        if let r = LibraryScanner.hardSkipReason(for: orig) { return .problem("originale cambiato dopo la verifica (\(r.label.lowercased()))") }
+        if c.hasAdjustments { return .problem("la copia è stata modificata in Foto dopo la verifica") }
+        if abs(o.durationSeconds - c.durationSeconds) > 0.1 { return .problem("durata della copia diversa dall'originale") }
+        if Set(o.albumIds).subtracting(technical) != Set(c.albumIds).subtracting(technical) { return .problem("album diversi tra originale e copia") }
+        if !sameDate(o.creationDate, c.creationDate) { return .problem("data diversa tra originale e copia") }
+        if !sameLocation(o, c) { return .problem("posizione diversa tra originale e copia") }
+        if o.isFavorite != c.isFavorite || o.isHidden != c.isHidden { return .problem("preferito o nascosto diversi tra originale e copia") }
+        return .ok
+    }
+
+    /// Applica `check` a ogni lavoro e registra l'esito di chi non passa.
+    private static func stillReplaceable(_ jobs: [Job], store: JobStore) async -> [Job] {
+        let technical = technicalAlbumIds()
+        var ok: [Job] = []
+        for j in jobs {
+            switch check(j, technical: technical) {
+            case .ok: ok.append(j)
+            case .gone:
+                try? await store.update(j.originalId) { $0.state = .originalDeleted; $0.note = "originale rimosso fuori dall'app" }
+            case .problem(let note):
+                try? await store.update(j.originalId) { $0.state = .failed; $0.note = note + ": originale conservato" }
+            }
+        }
+        return ok
+    }
+
+    static func sameDate(_ a: Date?, _ b: Date?) -> Bool {
+        switch (a, b) {
+        case let (x?, y?): return abs(x.timeIntervalSince(y)) <= 1
+        case (nil, nil): return true
+        default: return false
+        }
+    }
+
+    static func sameLocation(_ a: AssetSnapshot, _ b: AssetSnapshot) -> Bool {
+        switch (a.latitude, a.longitude, b.latitude, b.longitude) {
+        case let (la?, lo?, lb?, lob?): return max(abs(la - lb), abs(lo - lob)) <= 1e-4
+        case (nil, nil, nil, nil): return true
+        default: return false
+        }
+    }
+
+    /// Alla riapertura: un verificato il cui originale non c'è più (eliminazione completata in Foto
+    /// ma registro non aggiornato, o rimozione fatta dall'utente) viene registrato come eliminato.
+    public static func reconcile(store: JobStore) async {
+        // se manca anche la copia, probabilmente è aperta un'altra libreria di Foto: non si tocca nulla
+        for j in await store.verified() where LibraryWriter.fetchAsset(localIdentifier: j.originalId) == nil
+            && j.newId.flatMap({ LibraryWriter.fetchAsset(localIdentifier: $0) }) != nil {
+            try? await store.update(j.originalId) { $0.state = .originalDeleted; $0.note = $0.note ?? "originale non più presente in Foto" }
+        }
+    }
+
+    /// Elimina in **un'unica richiesta** gli originali verificati del lotto: macOS mostra una sola conferma.
+    /// Gli originali finiscono in "Eliminati di recente".
+    @discardableResult
+    public static func deleteVerifiedOriginals(store: JobStore, batch: String) async throws -> Int {
+        let jobs = await stillReplaceable(await store.verified(batch: batch), store: store)
+        guard !jobs.isEmpty else { return 0 }
+        let technical = technicalAlbumIds()
+        // il controllo completo si ripete **dentro** la richiesta, sullo stato al momento del commit:
+        // chi non passa più (es. GPS aggiornato da iCloud nel frattempo) non viene eliminato
+        final class Outcome: @unchecked Sendable { var sent: [String] = []; var rejected: [(String, String)] = [] }
+        let outcome = Outcome()
+        try await PHPhotoLibrary.shared().performChanges {
+            var ids: [String] = []
+            for j in jobs {
+                switch check(j, technical: technical) {
+                case .ok: ids.append(j.originalId)
+                case .gone: break
+                case .problem(let n): outcome.rejected.append((j.originalId, n))
+                }
+            }
+            let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: LibraryWriter.includingHidden)
+            assets.enumerateObjects { a, _, _ in outcome.sent.append(a.localIdentifier) }
+            if assets.count > 0 { PHAssetChangeRequest.deleteAssets(assets) }
+        }
+        for (id, n) in outcome.rejected {
+            try? await store.update(id) { $0.state = .failed; $0.note = n + ": originale conservato" }
+        }
+        // esito salvato in un'unica scrittura, solo per gli asset davvero inviati a PhotoKit
+        try await store.updateMany(outcome.sent) { $0.state = .originalDeleted }
+        await store.markCleanupDone(batch: batch)
+        return outcome.sent.count
+    }
+
+    /// Modalità revisione manuale: raccoglie gli originali verificati del lotto in un album.
+    public static func collectForReview(store: JobStore, batch: String) async throws -> Int {
+        let jobs = await stillReplaceable(await store.verified(batch: batch), store: store)
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: jobs.map(\.originalId), options: LibraryWriter.includingHidden)
+        guard assets.count > 0 else { return 0 }
+        let album = try await technicalAlbum(title: reviewAlbumTitle)
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetCollectionChangeRequest(for: album)?.addAssets(assets)
+        }
+        await store.markCleanupDone(batch: batch)
+        return assets.count
+    }
+}
