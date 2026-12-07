@@ -7,6 +7,7 @@ import XCTest
 /// - `hdr-4k60-hlg.mov`: 4K60 HEVC HLG 10 bit
 /// - `sdr-1080p30-hevc.mov`: 1080p30 HEVC
 /// - `preroll-dolbyvision.mov`: iPhone con pre-roll nella edit list (es. iPhone 13, Dolby Vision)
+/// - `last-frame-trimmed.mov`: iPhone a 600 tick/s con l'ultimo fotogramma tagliato dalla edit list e tracce di metadati temporizzati
 /// Senza file il test viene saltato. Nessun video è incluso nel repository.
 final class TranscodeIntegrationTests: XCTestCase {
 
@@ -80,10 +81,41 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertEqual(o.yCbCrMatrix, info.yCbCrMatrix)
         let missing = try await CompressionPipeline.missingFileMetadata(source: src, output: out)
         XCTAssertEqual(missing, [], "metadati del file persi")
+        let timed = try await AVURLAsset(url: src).loadTracks(withMediaType: .metadata)
+        XCTAssertFalse(timed.isEmpty, "il campione ha metadati temporizzati")
+        let trackMissing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
+        XCTAssertEqual(trackMissing, [], "metadati delle tracce persi")
         let r = SampleRanges.make(duration: info.durationSeconds, length: 3)[1]
         let m = try await FrameComparator.measure(reference: src, distorted: out, timeRange: r)
         XCTAssertGreaterThan(m.frames, 30)
         XCTAssertGreaterThan(m.meanPSNR, 35)
+    }
+
+    /// Prova reale: l'originale taglia l'ultimo fotogramma (edit list più corta dei campioni). La copia deve
+    /// finire allo stesso istante e conservare metadati di traccia e tracce temporizzate con i loro legami.
+    func testTrimmedLastFrameAndTimedMetadata() async throws {
+        let src = try sample("last-frame-trimmed")
+        let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+        let out = dir.appendingPathComponent("trimmed.mov")
+        try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
+        let a = try await CompressionPipeline.displayedFrames(src)
+        let b = try await CompressionPipeline.displayedFrames(out)
+        XCTAssertEqual(a.count, b.count)
+        XCTAssertEqual(a.last?.duration ?? 0, b.last?.duration ?? 1, accuracy: 0.001, "durata dell'ultimo fotogramma")
+        XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001)
+        let trackMissing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
+        XCTAssertEqual(trackMissing, [])
+    }
+
+    /// La verifica se ne accorge se la copia perde le tracce di metadati temporizzati.
+    func testVerificationDetectsMissingTimedMetadata() async throws {
+        let src = try sample("sdr-1080p30-hevc")
+        let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+        let out = dir.appendingPathComponent("nometa.mov")
+        let range = CMTimeRange(start: .zero, duration: CMTime(seconds: 1, preferredTimescale: 600))
+        try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40), timeRange: range, includeAudio: false)
+        let problems = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
+        XCTAssertTrue(problems.contains { $0.hasPrefix("tracce di metadati") }, "\(problems)")
     }
 
     /// HDR HLG 10 bit: Main10 + qualità costante + HDRMetadataInsertionMode accettati, HLG preservato.

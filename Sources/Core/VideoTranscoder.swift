@@ -172,6 +172,7 @@ public enum VideoTranscoder {
             vIn.mediaTimeScale = srcScale
             writer.movieTimeScale = srcScale   // anche le edit list senza arrotondamenti
         }
+        vIn.metadata = try await vTrack.load(.metadata)   // obiettivo, focale, apertura…
         vIn.marksOutputTrackAsEnabled = try await vTrack.load(.isEnabled)
         if let lang = try await vTrack.load(.languageCode) { vIn.languageCode = lang }
         if let tag = try await vTrack.load(.extendedLanguageTag) { vIn.extendedLanguageTag = tag }
@@ -179,7 +180,8 @@ public enum VideoTranscoder {
         writer.add(vIn)
 
         // --- audio: passthrough di tutte le tracce
-        var audioPairs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
+        var audioPairs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []   // audio e metadati: passthrough
+        var inputs: [CMPersistentTrackID: AVAssetWriterInput] = [vTrack.trackID: vIn]
         for at in aTracks {
             let out = AVAssetReaderTrackOutput(track: at, outputSettings: nil)
             out.alwaysCopiesSampleData = false
@@ -188,10 +190,43 @@ public enum VideoTranscoder {
             input.expectsMediaDataInRealTime = false
             // una traccia di commento disabilitata deve restare disabilitata, con la sua lingua
             input.marksOutputTrackAsEnabled = try await at.load(.isEnabled)
+            input.metadata = try await at.load(.metadata)
             if let lang = try await at.load(.languageCode) { input.languageCode = lang }
             if let tag = try await at.load(.extendedLanguageTag) { input.extendedLanguageTag = tag }
             if reader.canAdd(out), writer.canAdd(input) {
                 reader.add(out); writer.add(input); audioPairs.append((out, input))
+                inputs[at.trackID] = input
+            }
+        }
+
+        // --- metadati temporizzati (orientamento, volti rilevati, Live Photo…): passthrough con i loro legami
+        if includeAudio {
+            let mTracks = try await asset.loadTracks(withMediaType: .metadata)
+            var pending: [(AVAssetTrack, AVAssetWriterInput)] = []
+            for mt in mTracks {
+                guard let hint = try await mt.load(.formatDescriptions).first else { throw TranscodeError.cannotAddInput("metadati temporizzati") }
+                let out = AVAssetReaderTrackOutput(track: mt, outputSettings: nil)
+                out.alwaysCopiesSampleData = false
+                let input = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: hint)
+                input.expectsMediaDataInRealTime = false
+                input.marksOutputTrackAsEnabled = try await mt.load(.isEnabled)
+                input.metadata = try await mt.load(.metadata)
+                guard reader.canAdd(out), writer.canAdd(input) else { throw TranscodeError.cannotAddInput("metadati temporizzati") }
+                reader.add(out); writer.add(input); audioPairs.append((out, input))
+                inputs[mt.trackID] = input
+                pending.append((mt, input))
+            }
+            // i legami (es. "cdsc": descrive la traccia video) si ricreano verso le tracce corrispondenti
+            for (mt, input) in pending {
+                for type in try await mt.load(.availableTrackAssociationTypes) {
+                    for ref in try await mt.loadAssociatedTracks(ofType: type) {
+                        guard let target = inputs[ref.trackID] else { throw TranscodeError.cannotAddInput("legame \(type.rawValue)") }
+                        guard input.canAddTrackAssociation(withTrackOf: target, type: type.rawValue) else {
+                            throw TranscodeError.cannotAddInput("legame \(type.rawValue)")
+                        }
+                        input.addTrackAssociation(withTrackOf: target, type: type.rawValue)
+                    }
+                }
             }
         }
 
@@ -222,6 +257,9 @@ public enum VideoTranscoder {
             writer.cancelWriting()
             throw TranscodeError.readerFailed(reader.error)
         }
+        // la sessione finisce dove finisce l'originale: senza, la edit list arriva alla fine dell'ultimo
+        // campione e l'ultimo fotogramma (che l'originale taglia) dura qualche millisecondo in più
+        writer.endSession(atSourceTime: timeRange?.end ?? duration)
         await writer.finishWriting()
         if writer.status != .completed { throw TranscodeError.writerFailed(writer.error) }
 

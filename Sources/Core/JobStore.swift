@@ -32,6 +32,10 @@ public struct Job: Codable, Identifiable, Equatable {
     public var isTest: Bool = false
     /// La copia collegata (`newId`) è stata creata durante una prova e sta nell'album di prova.
     public var testCopy: Bool?
+    /// Formato della copia: le copie di una versione precedente (prima della 2 senza metadati di traccia
+    /// e tracce temporizzate) non si riusano mai, il video si ricomprime.
+    public var copyVersion: Int?
+    public static let currentCopyVersion = 2
     /// Eliminazione dell'originale richiesta a Foto, esito non ancora salvato.
     public var deletionRequested: Bool?
     public static let lostCopyNote = "copia sparita durante la conferma: recupera l'originale da Eliminati di recente"
@@ -125,9 +129,11 @@ public actor JobStore {
                     } else {
                         // copia di prova sotto il nuovo preset: si ricomprime; la copia di prova resta nel suo album
                         if let old = j.newId { j.archivedCopyIds = (j.archivedCopyIds ?? []) + [old] }
-                        j.state = .pending; j.batch = batch; j.isTest = false; j.newId = nil; j.testCopy = nil
+                        j.state = .pending; j.batch = batch; j.isTest = false; j.newId = nil; j.testCopy = nil; j.copyVersion = nil
                         j.newBytes = nil; j.quality = nil; j.meanPSNR = nil; j.lowPSNR = nil
-                        j.note = "copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)"
+                        j.note = (j.copyVersion ?? 1) < Job.currentCopyVersion
+                            ? "copia di prova creata da una versione precedente: ricompressa (la copia di prova resta nell'album di prova)"
+                            : "copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)"
                     }
                 case .pending, .failed, .skipped:
                     // copia di una prova interrotta dopo l'import, sotto il preset del lavoro definitivo:
@@ -136,6 +142,7 @@ public actor JobStore {
                     if j.testCopy ?? j.isTest, let old = j.newId, !isTest || !Self.meets(j, settings.preset) {
                         j.archivedCopyIds = (j.archivedCopyIds ?? []) + [old]
                         j.newId = nil; j.newBytes = nil; j.quality = nil; j.meanPSNR = nil; j.lowPSNR = nil; j.testCopy = nil
+                        j.copyVersion = nil
                     }
                     if j.state != .pending { j.note = nil }
                     j.state = .pending; j.batch = batch; j.isTest = isTest
@@ -157,6 +164,7 @@ public actor JobStore {
 
     /// La copia verificata rispetta il preset (pavimento di qualità e soglie PSNR)?
     static func meets(_ j: Job, _ preset: QualityPreset) -> Bool {
+        guard (j.copyVersion ?? 1) >= Job.currentCopyVersion else { return false }
         guard let q = j.quality, let mean = j.meanPSNR, let low = j.lowPSNR else { return false }
         let hdr = j.wasHDR ?? false
         return q >= QualityStart.floor(preset: preset, hdr: hdr) - 0.001

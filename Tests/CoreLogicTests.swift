@@ -151,7 +151,7 @@ final class JobStoreTests: XCTestCase {
         let s = JobStore(url: url)
         try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "prova", settings: .test)
         try await s.update("A/L0/001") {
-            $0.state = .verified; $0.newId = "N/L0/001"
+            $0.state = .verified; $0.newId = "N/L0/001"; $0.copyVersion = Job.currentCopyVersion
             $0.quality = 0.58; $0.meanPSNR = 39; $0.lowPSNR = 37; $0.wasHDR = false
         }
         try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "tutto", settings: PipelineSettings())
@@ -179,6 +179,27 @@ final class JobStoreTests: XCTestCase {
         let j = await s.job("A/L0/001")
         XCTAssertEqual(j?.state, .pending)
         XCTAssertNil(j?.newId, "la copia di prova non va riusata né eliminata")
+    }
+
+    /// Una copia di prova di una versione precedente (senza metadati di traccia) non viene mai adottata,
+    /// anche se la qualità basta: si archivia e si ricomprime. Una copia della versione attuale sì.
+    func testOldFormatTestCopyIsNeverAdopted() async throws {
+        let url = tmpURL(); defer { try? FileManager.default.removeItem(at: url) }
+        let s = JobStore(url: url)
+        try await s.enqueue([("A/L0/001", "a", 1), ("B/L0/001", "b", 1)], batch: "prova", settings: .test)
+        for (id, v) in [("A/L0/001", nil as Int?), ("B/L0/001", Job.currentCopyVersion)] {
+            try await s.update(id) {
+                $0.state = .verified; $0.newId = "N" + id; $0.copyVersion = v
+                $0.quality = 0.70; $0.meanPSNR = 45; $0.lowPSNR = 43; $0.wasHDR = false
+            }
+        }
+        try await s.enqueue([("A/L0/001", "a", 1), ("B/L0/001", "b", 1)], batch: "tutto", settings: PipelineSettings())
+        let old = await s.job("A/L0/001"), cur = await s.job("B/L0/001")
+        XCTAssertEqual(old?.state, .pending)
+        XCTAssertNil(old?.newId)
+        XCTAssertEqual(old?.archivedCopyIds, ["NA/L0/001"], "la vecchia copia resta archiviata, mai trattata come originale")
+        XCTAssertEqual(cur?.state, .verified)
+        XCTAssertEqual(cur?.newId, "NB/L0/001")
     }
 
     /// Pulizia e coda di un lotto non toccano gli altri lotti.
@@ -363,6 +384,13 @@ final class QualitySearchBoundsTests: XCTestCase {
 }
 
 final class DiagnosticsTests: XCTestCase {
+    func testTrackMetadataNoteHidesValues() {
+        let n = DiagnosticReport.reportNote("verifica fallita: metadati delle tracce mancanti: traccia vide 1: mdta/com.apple.quicktime.camera.lens_model [] = UTF-8:Obiettivo segreto")
+        XCTAssertEqual(n, "verifica fallita: metadati delle tracce mancanti")
+        let f = DiagnosticReport.reportNote("verifica fallita: metadati in formato non standard (file riscritto da un altro programma): video lasciato intatto")
+        XCTAssertTrue(f.hasPrefix("verifica fallita: metadati in formato non standard"))
+    }
+
     func testScrubRemovesIdentifiersNamesAndPaths() {
         let s = DiagnosticReport.scrub("esiste già una copia (11111111-2222-4333-8444-555555555555/L0/001) di IMG_1234.MOV in /Users/mario/Pictures/x")
         XCTAssertFalse(s.contains("11111111-2222"))

@@ -136,6 +136,14 @@ public actor CompressionPipeline {
 
             // copia già creata in un tentativo precedente (crash, verifica fallita): si riusa solo se la sua
             // qualità registrata rispetta il preset attuale, poi si riverificano i metadati in Foto
+            // copia di una versione precedente dell'app (meno completa): non si riusa, resta tra quelle archiviate
+            if let prev = await store.job(id), let prevId = prev.newId, (prev.copyVersion ?? 1) < Job.currentCopyVersion {
+                try await store.update(id) {
+                    $0.archivedCopyIds = ($0.archivedCopyIds ?? []) + [prevId]
+                    $0.newId = nil; $0.newBytes = nil; $0.quality = nil; $0.meanPSNR = nil; $0.lowPSNR = nil
+                    $0.testCopy = nil; $0.copyVersion = nil
+                }
+            }
             if let prev = await store.job(id), let prevId = prev.newId, LibraryWriter.fetchAsset(localIdentifier: prevId) != nil {
                 onEvent(.step(id, "Verifica della copia già creata"))
                 guard JobStore.meets(prev, settings.preset) else {
@@ -224,7 +232,7 @@ public actor CompressionPipeline {
             opts.onPlaceholder = { newId in try? journal.record(entry(newId)) }
             let newId = try await LibraryWriter.createCompressedCopy(of: asset, fileURL: out, originalFilename: filename, options: opts)
             try await store.update(id) {
-                $0.newId = newId; $0.newBytes = outInfo.fileSize; $0.wasHDR = info.isHDR
+                $0.newId = newId; $0.newBytes = outInfo.fileSize; $0.wasHDR = info.isHDR; $0.copyVersion = Job.currentCopyVersion
                 $0.quality = quality; $0.meanPSNR = check.meanPSNR; $0.lowPSNR = check.lowPSNR
             }
             journal.remove(id)
@@ -301,7 +309,14 @@ public actor CompressionPipeline {
         }
         // metadati del file (data con fuso, GPS ISO 6709, marca/modello, software…): tutti presenti e uguali
         let missing = try await Self.missingFileMetadata(source: source, output: output)
+        // metadati con chiavi numeriche non risolte (file riscritto da ffmpeg o simili): AVFoundation non sa
+        // copiarli e la copia perderebbe data e luogo. Il video resta com'è.
+        if !missing.isEmpty, missing.allSatisfy({ $0.hasPrefix("itsk/") }) {
+            throw PipelineError.verification("metadati in formato non standard (file riscritto da un altro programma): video lasciato intatto")
+        }
         if !missing.isEmpty { throw PipelineError.verification("metadati del file mancanti: " + missing.joined(separator: ", ")) }
+        let trackMissing = try await Self.missingTrackMetadata(source: source, output: output)
+        if !trackMissing.isEmpty { throw PipelineError.verification("metadati delle tracce mancanti: " + trackMissing.prefix(5).joined(separator: ", ")) }
     }
 
     /// Qualità sui tratti campione del file finale: media **e** 5° percentile (RF-9).
@@ -346,25 +361,105 @@ public actor CompressionPipeline {
     /// Ogni occorrenza conta (stesso identificatore in più lingue): si confrontano multinsiemi
     /// di identificatore + lingua + valore.
     static func missingFileMetadata(source: URL, output: URL) async throws -> [String] {
-        func entries(_ url: URL) async throws -> [String: Int] {
-            var d: [String: Int] = [:]
-            for item in try await AVURLAsset(url: url).load(.metadata) {
-                guard let key = item.identifier?.rawValue, !key.contains(sourceKey) else { continue }
-                let value = try await item.load(.value)
-                let lang = (item.extendedLanguageTag ?? item.locale?.identifier ?? "")
-                    .replacingOccurrences(of: "_", with: "-").lowercased()
-                let typed: String
-                if let data = value as? Data ?? (value as? NSData).map({ Data(referencing: $0) }) {
-                    typed = "\(item.dataType ?? "data"):\(data.base64EncodedString())"   // byte per byte
-                } else {
-                    typed = "\(item.dataType ?? "\(value.map { "\(type(of: $0))" } ?? "nil")"):\(value.map { "\($0)" } ?? "nil")"
-                }
-                d["\(key) [\(lang)] = \(typed)", default: 0] += 1
-            }
-            return d
-        }
-        let a = try await entries(source), b = try await entries(output)
+        let a = try await metadataEntries(AVURLAsset(url: source).load(.metadata))
+        let b = try await metadataEntries(AVURLAsset(url: output).load(.metadata))
         return a.keys.sorted().filter { (b[$0] ?? 0) < a[$0]! }.map { String($0.prefix(120)) }
+    }
+
+    /// Multinsieme identificatore + lingua + valore tipizzato.
+    static func metadataEntries(_ items: [AVMetadataItem]) async throws -> [String: Int] {
+        var d: [String: Int] = [:]
+        for item in items {
+            guard let key = item.identifier?.rawValue, !key.contains(sourceKey) else { continue }
+            let value = try await item.load(.value)
+            let lang = (item.extendedLanguageTag ?? item.locale?.identifier ?? "")
+                .replacingOccurrences(of: "_", with: "-").lowercased()
+            let typed: String
+            if let data = value as? Data ?? (value as? NSData).map({ Data(referencing: $0) }) {
+                typed = "\(item.dataType ?? "data"):\(data.base64EncodedString())"   // byte per byte
+            } else {
+                typed = "\(item.dataType ?? "\(value.map { "\(type(of: $0))" } ?? "nil")"):\(value.map { "\($0)" } ?? "nil")"
+            }
+            d["\(key) [\(lang)] = \(typed)", default: 0] += 1
+        }
+        return d
+    }
+
+    /// Metadati delle tracce (obiettivo, focale…) e tracce di metadati temporizzati (orientamento, volti,
+    /// Live Photo): nella copia devono esserci tutti, con gli stessi campioni, istanti e legami.
+    static func missingTrackMetadata(source: URL, output: URL) async throws -> [String] {
+        let sa = AVURLAsset(url: source), oa = AVURLAsset(url: output)
+        var problems: [String] = []
+        // metadati di traccia, per video e audio nell'ordine del file
+        for type in [AVMediaType.video, .audio] {
+            let st = try await sa.loadTracks(withMediaType: type), ot = try await oa.loadTracks(withMediaType: type)
+            for (i, (s, o)) in zip(st, ot).enumerated() {
+                let a = try await metadataEntries(s.load(.metadata)), b = try await metadataEntries(o.load(.metadata))
+                for k in a.keys.sorted() where (b[k] ?? 0) < a[k]! { problems.append("traccia \(type.rawValue) \(i + 1): " + String(k.prefix(100))) }
+            }
+        }
+        // tracce di metadati temporizzati
+        let sm = try await sa.loadTracks(withMediaType: .metadata), om = try await oa.loadTracks(withMediaType: .metadata)
+        guard sm.count == om.count else { return problems + ["tracce di metadati \(sm.count) vs \(om.count)"] }
+        for (i, (s, o)) in zip(sm, om).enumerated() {
+            let name = "traccia di metadati \(i + 1)"
+            let si = try await identifiers(s), oi = try await identifiers(o)
+            if si != oi { problems.append("\(name): contenuto diverso"); continue }
+            if try await s.load(.isEnabled) != o.load(.isEnabled) { problems.append("\(name): abilitazione diversa") }
+            let sm = try await metadataEntries(s.load(.metadata)), om = try await metadataEntries(o.load(.metadata))
+            if sm.contains(where: { (om[$0.key] ?? 0) < $0.value }) { problems.append("\(name): metadati della traccia") }
+            if try await links(s, in: sa) != links(o, in: oa) { problems.append("\(name): legami con le altre tracce diversi") }
+            let ss = try await samples(s, in: sa), os = try await samples(o, in: oa)
+            if ss.count != os.count { problems.append("\(name): campioni \(ss.count) vs \(os.count)"); continue }
+            if let j = ss.indices.first(where: { abs(ss[$0].time - os[$0].time) > 0.001 || abs(ss[$0].duration - os[$0].duration) > 0.001 }) {
+                problems.append(String(format: "%@: campione %d a %.4f s invece di %.4f s", name, j, os[j].time, ss[j].time))
+            } else if let j = ss.indices.first(where: { ss[$0].data != os[$0].data }) {
+                problems.append("\(name): campione \(j) diverso")
+            }
+        }
+        return problems
+    }
+
+    private static func identifiers(_ t: AVAssetTrack) async throws -> [String] {
+        try await t.load(.formatDescriptions).flatMap { (CMMetadataFormatDescriptionGetIdentifiers($0) as? [String]) ?? [] }
+    }
+
+    /// Legami verso altre tracce, descritti con il tipo del legame e il tipo (e la posizione) della traccia di arrivo.
+    private static func links(_ t: AVAssetTrack, in asset: AVAsset) async throws -> [String] {
+        let all = try await asset.load(.tracks)
+        var out: [String] = []
+        for type in try await t.load(.availableTrackAssociationTypes) {
+            for ref in try await t.loadAssociatedTracks(ofType: type) {
+                let same = all.filter { $0.mediaType == ref.mediaType }
+                out.append("\(type.rawValue)>\(ref.mediaType.rawValue)#\(same.firstIndex { $0.trackID == ref.trackID } ?? -1)")
+            }
+        }
+        return out.sorted()
+    }
+
+    private struct TimedSample { let time: Double; let duration: Double; let data: Data }
+
+    /// Durate tagliate alla fine della traccia: la parte oltre la fine non si mostra mai.
+    private static func samples(_ t: AVAssetTrack, in asset: AVAsset) async throws -> [TimedSample] {
+        let trackEnd = try await t.load(.timeRange).end
+        let r = try AVAssetReader(asset: asset)
+        let o = AVAssetReaderTrackOutput(track: t, outputSettings: nil)
+        r.add(o); r.startReading()
+        var out: [TimedSample] = []
+        while let sb = o.copyNextSampleBuffer() {
+            guard CMSampleBufferGetNumSamples(sb) > 0 else { continue }
+            var data = Data()
+            if let bb = CMSampleBufferGetDataBuffer(sb) {
+                let n = CMBlockBufferGetDataLength(bb)
+                data = Data(count: n)
+                _ = data.withUnsafeMutableBytes { CMBlockBufferCopyDataBytes(bb, atOffset: 0, dataLength: n, destination: $0.baseAddress!) }
+            }
+            let pts = CMSampleBufferGetPresentationTimeStamp(sb), dur = CMSampleBufferGetDuration(sb)
+            let end = dur.isNumeric ? CMTimeMinimum(CMTimeAdd(pts, dur), trackEnd) : pts
+            out.append(TimedSample(time: pts.seconds, duration: CMTimeSubtract(end, pts).seconds, data: data))
+        }
+        if r.status == .failed { throw r.error ?? PipelineError.verification("lettura dei metadati temporizzati") }
+        return out
     }
 
     /// Un fotogramma mostrato: istante e durata di presentazione.

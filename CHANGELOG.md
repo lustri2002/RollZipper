@@ -6,7 +6,8 @@ Prima beta pubblica (SPEC §12, fase 2).
 
 - Analisi della libreria senza download, stima del risparmio, esclusioni automatiche (video modificati, slow motion, time-lapse, Cinema, Album condivisi).
 - Compressione HEVC con VideoToolbox, qualità scelta per video con pavimento per preset e soglie PSNR tarate sul VMAF.
-- Verifica di ogni copia: tracce, fotogrammi mostrati (anche con pre-roll nella edit list), colore/HDR, metadati del file, qualità; rilettura dei metadati da Foto.
+- Verifica di ogni copia: tracce, fotogrammi mostrati (anche con pre-roll nella edit list o l'ultimo fotogramma tagliato), colore/HDR, metadati del file e delle tracce (obiettivo, focale), tracce di metadati temporizzati dell'iPhone (orientamento, volti rilevati, Live Photo) con i loro legami, qualità; rilettura dei metadati da Foto.
+- La copia usa la stessa scala dei tempi dell'originale e finisce esattamente dove finisce l'originale.
 - Eliminazione degli originali verificati con un'unica conferma, ricontrollo al momento dell'eliminazione; modalità revisione manuale.
 - Registro dei lavori con ripresa dopo interruzione, pausa, lotti separati; le copie importate in Foto poco prima di una chiusura improvvisa vengono ritrovate e riverificate, senza duplicati.
 - Download da iCloud fermi da 3 minuti interrotti e riprovati; spazio su disco prenotato per ogni video (originale e copia, più 2 GB di margine), così il disco non si riempie.
@@ -18,6 +19,7 @@ Prima beta pubblica (SPEC §12, fase 2).
 - **Titoli, didascalie e parole chiave scritti solo in Foto** non passano alla copia (PhotoKit li espone da macOS 27: previsto per una versione successiva).
 - **Conferma dell'eliminazione:** macOS applica l'eliminazione dopo la conferma senza un nuovo controllo dell'app. Se nel frattempo una copia sparisce, l'app lo segnala e l'originale si recupera da "Eliminati di recente", salvo spazio iCloud pieno (vedi sotto). Una modifica all'originale sincronizzata da iCloud proprio in quell'intervallo (data, luogo) non viene rilevata.
 - **Spazio iCloud pieno:** in questo caso Foto può eliminare subito gli elementi invece di tenerli 30 giorni in "Eliminati di recente". Vale anche per gli originali che elimini a mano dopo la revisione: se il tuo spazio iCloud è pieno, liberalo prima di eliminare.
+- **Video riscritti da altri programmi basati su ffmpeg** (circa lo 0,7 % in una libreria di prova): i loro metadati (data, luogo, modello) sono in un formato che macOS non sa copiare. La verifica se ne accorge e il video resta com'è.
 - **Video con edit list multiple o rallentate** (rari, non prodotti da iPhone): la verifica dei fotogrammi usa una lettura decodificata meno precisa.
 - **Album "Originali sostituiti":** l'app lo ricontrolla a ogni analisi e ci tiene solo originali con una copia verificata, ma una copia cancellata da un altro dispositivo proprio mentre l'album si aggiorna può sfuggire: prima di eliminare l'album in blocco, apri un'ultima analisi.
 - **Più librerie di Foto:** se apri un'altra libreria con lavori in sospeso, l'app non modifica i lavori che non trova; non riprendere un lotto da una libreria diversa da quella in cui è nato. L'album "Originali sostituiti" viene ricontrollato solo nella libreria in cui l'app l'ha creato per ultimo.

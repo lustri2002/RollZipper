@@ -66,13 +66,15 @@ public struct ImportJournal: Sendable {
         public var meanPSNR: Double
         public var lowPSNR: Double
         public var testCopy: Bool
+        public var copyVersion: Int?
         public var date: Date
 
         public init(originalId: String, newId: String, newBytes: Int64, wasHDR: Bool, quality: Double,
-                    meanPSNR: Double, lowPSNR: Double, testCopy: Bool, date: Date = Date()) {
+                    meanPSNR: Double, lowPSNR: Double, testCopy: Bool,
+                    copyVersion: Int? = Job.currentCopyVersion, date: Date = Date()) {
             self.originalId = originalId; self.newId = newId; self.newBytes = newBytes; self.wasHDR = wasHDR
             self.quality = quality; self.meanPSNR = meanPSNR; self.lowPSNR = lowPSNR
-            self.testCopy = testCopy; self.date = date
+            self.testCopy = testCopy; self.copyVersion = copyVersion; self.date = date
         }
     }
 
@@ -127,6 +129,7 @@ extension JobStore {
                     $0.newId = e.newId; $0.newBytes = e.newBytes; $0.wasHDR = e.wasHDR
                     $0.quality = e.quality; $0.meanPSNR = e.meanPSNR; $0.lowPSNR = e.lowPSNR
                     $0.testCopy = e.testCopy
+                    $0.copyVersion = e.copyVersion
                     // non verificata: torna in coda, la ripresa la riverifica invece di ricodificare
                     if $0.state != .verified && $0.state != .originalDeleted {
                         $0.state = .pending; $0.note = "copia ritrovata dopo un'interruzione: da riverificare"
