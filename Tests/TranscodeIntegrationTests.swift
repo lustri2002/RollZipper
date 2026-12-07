@@ -86,6 +86,12 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertFalse(timed.isEmpty, "il campione ha metadati temporizzati")
         let trackMissing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
         XCTAssertEqual(trackMissing, [], "metadati delle tracce persi")
+        // date di filmato, tracce e media dell'originale; una data alterata non passa la verifica
+        XCTAssertNil(try CompressionPipeline.containerDatesDifference(source: src, output: out))
+        var altered = try ContainerDates.read(src)
+        altered.movie.created += 86_400
+        try ContainerDates.copy(from: altered, to: out)
+        XCTAssertNotNil(try CompressionPipeline.containerDatesDifference(source: src, output: out))
         let r = SampleRanges.make(duration: info.durationSeconds, length: 3)[1]
         let m = try await FrameComparator.measure(reference: src, distorted: out, timeRange: r)
         XCTAssertGreaterThan(m.frames, 30)

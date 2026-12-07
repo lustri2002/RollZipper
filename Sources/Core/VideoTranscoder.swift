@@ -202,7 +202,6 @@ public enum VideoTranscoder {
         // --- metadati temporizzati (orientamento, volti rilevati, Live Photo…): passthrough con i loro legami
         if includeAudio {
             let mTracks = try await asset.loadTracks(withMediaType: .metadata)
-            var pending: [(AVAssetTrack, AVAssetWriterInput)] = []
             for mt in mTracks {
                 guard let hint = try await mt.load(.formatDescriptions).first else { throw TranscodeError.cannotAddInput("metadati temporizzati") }
                 let out = AVAssetReaderTrackOutput(track: mt, outputSettings: nil)
@@ -214,18 +213,23 @@ public enum VideoTranscoder {
                 guard reader.canAdd(out), writer.canAdd(input) else { throw TranscodeError.cannotAddInput("metadati temporizzati") }
                 reader.add(out); writer.add(input); audioPairs.append((out, input))
                 inputs[mt.trackID] = input
-                pending.append((mt, input))
             }
-            // i legami (es. "cdsc": descrive la traccia video) si ricreano verso le tracce corrispondenti
-            for (mt, input) in pending {
-                for type in try await mt.load(.availableTrackAssociationTypes) {
-                    for ref in try await mt.loadAssociatedTracks(ofType: type) {
-                        guard let target = inputs[ref.trackID] else { throw TranscodeError.cannotAddInput("legame \(type.rawValue)") }
-                        guard input.canAddTrackAssociation(withTrackOf: target, type: type.rawValue) else {
-                            throw TranscodeError.cannotAddInput("legame \(type.rawValue)")
-                        }
-                        input.addTrackAssociation(withTrackOf: target, type: type.rawValue)
+        }
+
+        // --- legami tra tracce, per tutte: "cdsc" (i metadati descrivono la traccia video), "fall" (l'audio
+        // spaziale APAC ripiega sull'AAC dove non è supportato)… Nella copia completa ogni legame deve esserci.
+        for t in try await asset.load(.tracks) {
+            guard let input = inputs[t.trackID] else { continue }
+            for type in try await t.load(.availableTrackAssociationTypes) {
+                for ref in try await t.loadAssociatedTracks(ofType: type) {
+                    guard let target = inputs[ref.trackID] else {
+                        if includeAudio { throw TranscodeError.cannotAddInput("legame \(type.rawValue)") }
+                        continue   // campione per la ricerca della qualità: solo video
                     }
+                    guard input.canAddTrackAssociation(withTrackOf: target, type: type.rawValue) else {
+                        throw TranscodeError.cannotAddInput("legame \(type.rawValue)")
+                    }
+                    input.addTrackAssociation(withTrackOf: target, type: type.rawValue)
                 }
             }
         }
@@ -262,6 +266,9 @@ public enum VideoTranscoder {
         writer.endSession(atSourceTime: timeRange?.end ?? duration)
         await writer.finishWriting()
         if writer.status != .completed { throw TranscodeError.writerFailed(writer.error) }
+
+        // date di creazione di filmato, tracce e media = originale (AVAssetWriter mette l'ora della compressione)
+        try ContainerDates.copy(from: ContainerDates.read(source), to: destination)
 
         // data di modifica del file = originale (utile per il Finder; Foto usa i metadati QuickTime)
         if let attrs = try? FileManager.default.attributesOfItem(atPath: source.path),

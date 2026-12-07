@@ -53,7 +53,9 @@ xcodebuild -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor -con
 xcodebuild test -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor
 ```
 
-Integration tests run only if sample videos are present (see `Tests/TranscodeIntegrationTests.swift`); otherwise they are skipped. The design is in [SPEC.md](SPEC.md) and [docs/](docs/) (in Italian).
+Integration tests run only if sample videos are present (see `Tests/TranscodeIntegrationTests.swift`); otherwise they are skipped.
+
+To check copies independently of the app, `tools/confronta-metadati.py` compares every field [exiftool](https://exiftool.org) reads in an original and its copy (`brew install exiftool`): pass two files, or `--registro` to check every verified copy in the app's registry against your Photos library (read-only). Values are printed only with `--valori`. The design is in [SPEC.md](SPEC.md) and [docs/](docs/) (in Italian).
 
 ## License
 

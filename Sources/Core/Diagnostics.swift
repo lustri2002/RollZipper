@@ -52,6 +52,7 @@ public enum DiagnosticReport {
         if note.hasPrefix("verifica fallita: metadati delle tracce mancanti") { return "verifica fallita: metadati delle tracce mancanti" }
         let safePrefixes = [
             "verifica fallita: metadati in formato non standard",
+            "verifica fallita: date del filmato", "verifica fallita: date della traccia",
             "verifica fallita: durata", "verifica fallita: tracce audio", "verifica fallita: rotazione",
             "verifica fallita: proprietà del colore", "verifica fallita: numero di tracce", "verifica fallita: ordine delle tracce",
             "verifica fallita: traccia ", "verifica fallita: fotogramm", "verifica fallita: nessun fotogramma",

@@ -32,10 +32,10 @@ public struct Job: Codable, Identifiable, Equatable {
     public var isTest: Bool = false
     /// La copia collegata (`newId`) è stata creata durante una prova e sta nell'album di prova.
     public var testCopy: Bool?
-    /// Formato della copia: le copie di una versione precedente (prima della 2 senza metadati di traccia
-    /// e tracce temporizzate) non si riusano mai, il video si ricomprime.
+    /// Formato della copia: le copie di una versione precedente non si riusano mai, il video si ricomprime.
+    /// 1: senza metadati di traccia e tracce temporizzate. 2: senza date di filmato/tracce e legami audio ("fall").
     public var copyVersion: Int?
-    public static let currentCopyVersion = 2
+    public static let currentCopyVersion = 3
     /// Eliminazione dell'originale richiesta a Foto, esito non ancora salvato.
     public var deletionRequested: Bool?
     public static let lostCopyNote = "copia sparita durante la conferma: recupera l'originale da Eliminati di recente"

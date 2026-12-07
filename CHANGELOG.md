@@ -8,6 +8,9 @@ Prima beta pubblica (SPEC §12, fase 2).
 - Compressione HEVC con VideoToolbox, qualità scelta per video con pavimento per preset e soglie PSNR tarate sul VMAF.
 - Verifica di ogni copia: tracce, fotogrammi mostrati (anche con pre-roll nella edit list o l'ultimo fotogramma tagliato), colore/HDR, metadati del file e delle tracce (obiettivo, focale), tracce di metadati temporizzati dell'iPhone (orientamento, volti rilevati, Live Photo) con i loro legami, qualità; rilettura dei metadati da Foto.
 - La copia usa la stessa scala dei tempi dell'originale e finisce esattamente dove finisce l'originale.
+- Date di creazione e modifica di filmato, tracce e media copiate dall'originale (prima erano quelle della compressione: in Foto l'ordine non cambiava, ma altri programmi le usano) e controllate dalla verifica.
+- Legami tra tracce copiati per tutte le tracce, compreso il ripiego dell'audio spaziale (APAC) sull'audio AAC.
+- `tools/confronta-metadati.py`: confronto indipendente di tutti i metadati con exiftool, per una coppia di file o per tutte le copie verificate.
 - Eliminazione degli originali verificati con un'unica conferma, ricontrollo al momento dell'eliminazione; modalità revisione manuale.
 - Registro dei lavori con ripresa dopo interruzione, pausa, lotti separati; le copie importate in Foto poco prima di una chiusura improvvisa vengono ritrovate e riverificate, senza duplicati.
 - Download da iCloud fermi da 3 minuti interrotti e riprovati; spazio su disco prenotato per ogni video (originale e copia, più 2 GB di margine), così il disco non si riempie.

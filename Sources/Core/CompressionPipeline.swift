@@ -315,6 +315,7 @@ public actor CompressionPipeline {
             throw PipelineError.verification("metadati in formato non standard (file riscritto da un altro programma): video lasciato intatto")
         }
         if !missing.isEmpty { throw PipelineError.verification("metadati del file mancanti: " + missing.joined(separator: ", ")) }
+        if let d = try Self.containerDatesDifference(source: source, output: output) { throw PipelineError.verification(d) }
         let trackMissing = try await Self.missingTrackMetadata(source: source, output: output)
         if !trackMissing.isEmpty { throw PipelineError.verification("metadati delle tracce mancanti: " + trackMissing.prefix(5).joined(separator: ", ")) }
     }
@@ -366,6 +367,20 @@ public actor CompressionPipeline {
         return a.keys.sorted().filter { (b[$0] ?? 0) < a[$0]! }.map { String($0.prefix(120)) }
     }
 
+    /// Date di creazione e modifica di filmato, tracce e media: uguali all'originale (tracce accoppiate per tipo).
+    static func containerDatesDifference(source: URL, output: URL) throws -> String? {
+        let a = try ContainerDates.read(source), b = try ContainerDates.read(output)
+        if a.movie != b.movie { return "date del filmato diverse dall'originale" }
+        for h in Set(b.tracks.map(\.handler)).sorted() {
+            let sa = a.tracks(of: h), sb = b.tracks(of: h)
+            guard sb.count <= sa.count else { return "traccia \(h) in più nella copia" }
+            if let i = sb.indices.first(where: { sb[$0].header != sa[$0].header || sb[$0].media != sa[$0].media }) {
+                return "date della traccia \(h) \(i + 1) diverse dall'originale"
+            }
+        }
+        return nil
+    }
+
     /// Multinsieme identificatore + lingua + valore tipizzato.
     static func metadataEntries(_ items: [AVMetadataItem]) async throws -> [String: Int] {
         var d: [String: Int] = [:]
@@ -396,6 +411,7 @@ public actor CompressionPipeline {
             for (i, (s, o)) in zip(st, ot).enumerated() {
                 let a = try await metadataEntries(s.load(.metadata)), b = try await metadataEntries(o.load(.metadata))
                 for k in a.keys.sorted() where (b[k] ?? 0) < a[k]! { problems.append("traccia \(type.rawValue) \(i + 1): " + String(k.prefix(100))) }
+                if try await links(s, in: sa) != links(o, in: oa) { problems.append("traccia \(type.rawValue) \(i + 1): legami con le altre tracce diversi") }
             }
         }
         // tracce di metadati temporizzati
