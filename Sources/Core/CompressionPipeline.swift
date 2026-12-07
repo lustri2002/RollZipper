@@ -439,24 +439,36 @@ public actor CompressionPipeline {
 
     private struct TimedSample { let time: Double; let duration: Double; let data: Data }
 
-    /// Durate tagliate alla fine della traccia: la parte oltre la fine non si mostra mai.
+    /// Campioni **come si mostrano**: tempi del media portati sulla timeline con l'unico segmento della edit list,
+    /// la parte fuori dal segmento tagliata (non si mostra mai). Due file con edit list diverse ma la stessa
+    /// presentazione risultano uguali. Una edit list con più segmenti o velocità diversa non si confronta: errore.
     private static func samples(_ t: AVAssetTrack, in asset: AVAsset) async throws -> [TimedSample] {
-        let trackEnd = try await t.load(.timeRange).end
+        let segments = try await t.load(.segments).filter { !$0.isEmpty }
+        guard segments.count == 1, segments[0].timeMapping.source.duration == segments[0].timeMapping.target.duration else {
+            throw PipelineError.verification("traccia di metadati con edit list complessa: video lasciato intatto")
+        }
+        let map = segments[0].timeMapping
+        let s0 = map.source.start, s1 = map.source.end
         let r = try AVAssetReader(asset: asset)
         let o = AVAssetReaderTrackOutput(track: t, outputSettings: nil)
         r.add(o); r.startReading()
         var out: [TimedSample] = []
         while let sb = o.copyNextSampleBuffer() {
             guard CMSampleBufferGetNumSamples(sb) > 0 else { continue }
+            let pts = CMSampleBufferGetPresentationTimeStamp(sb), dur = CMSampleBufferGetDuration(sb)
+            guard pts.isNumeric else { continue }
+            let end = dur.isNumeric ? CMTimeAdd(pts, dur) : pts
+            // fuori dal segmento: non si mostra (un campione di durata zero conta se cade dentro)
+            guard CMTimeCompare(pts, s1) < 0, CMTimeCompare(end, s0) > 0 || (CMTimeCompare(end, pts) == 0 && CMTimeCompare(pts, s0) >= 0) else { continue }
+            let shownStart = CMTimeMaximum(pts, s0), shownEnd = CMTimeMinimum(end, s1)
             var data = Data()
             if let bb = CMSampleBufferGetDataBuffer(sb) {
                 let n = CMBlockBufferGetDataLength(bb)
                 data = Data(count: n)
                 _ = data.withUnsafeMutableBytes { CMBlockBufferCopyDataBytes(bb, atOffset: 0, dataLength: n, destination: $0.baseAddress!) }
             }
-            let pts = CMSampleBufferGetPresentationTimeStamp(sb), dur = CMSampleBufferGetDuration(sb)
-            let end = dur.isNumeric ? CMTimeMinimum(CMTimeAdd(pts, dur), trackEnd) : pts
-            out.append(TimedSample(time: pts.seconds, duration: CMTimeSubtract(end, pts).seconds, data: data))
+            out.append(TimedSample(time: CMTimeAdd(map.target.start, CMTimeSubtract(shownStart, s0)).seconds,
+                                   duration: CMTimeMaximum(.zero, CMTimeSubtract(shownEnd, shownStart)).seconds, data: data))
         }
         if r.status == .failed { throw r.error ?? PipelineError.verification("lettura dei metadati temporizzati") }
         return out

@@ -7,6 +7,7 @@ import XCTest
 /// - `hdr-4k60-hlg.mov`: 4K60 HEVC HLG 10 bit
 /// - `sdr-1080p30-hevc.mov`: 1080p30 HEVC
 /// - `preroll-dolbyvision.mov`: iPhone con pre-roll nella edit list (es. iPhone 13, Dolby Vision)
+/// - `metadata-edit-offset.mov`: iPhone con una traccia di metadati (volti) la cui edit list parte da 1/30 s nel media
 /// - `last-frame-trimmed.mov`: iPhone a 600 tick/s con l'ultimo fotogramma tagliato dalla edit list e tracce di metadati temporizzati
 /// Senza file il test viene saltato. Nessun video è incluso nel repository.
 final class TranscodeIntegrationTests: XCTestCase {
@@ -105,6 +106,17 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001)
         let trackMissing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
         XCTAssertEqual(trackMissing, [])
+    }
+
+    /// Prova reale: la traccia dei volti dell'originale ha una edit list che salta i primi 20/600 s del media;
+    /// la copia la scrive senza salto ma la presentazione è identica, e la verifica deve accettarla.
+    func testTimedMetadataWithEditOffsetIsComparedAsShown() async throws {
+        let src = try sample("metadata-edit-offset")
+        let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+        let out = dir.appendingPathComponent("offset.mov")
+        try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
+        let problems = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
+        XCTAssertEqual(problems, [])
     }
 
     /// La verifica se ne accorge se la copia perde le tracce di metadati temporizzati.
