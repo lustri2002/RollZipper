@@ -165,6 +165,13 @@ public enum VideoTranscoder {
         let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
         vIn.expectsMediaDataInRealTime = false
         vIn.transform = transform            // rotazione come matrice, mai applicata ai pixel
+        // stessa scala dei tempi del sorgente: con quella predefinita (600) gli istanti si arrotondano
+        // a 1/600 s e un video a 6000 o 90000 tick al secondo sposta fotogrammi di 1–2 ms
+        let srcScale = try await vTrack.load(.naturalTimeScale)
+        if srcScale > 0 {
+            vIn.mediaTimeScale = srcScale
+            writer.movieTimeScale = srcScale   // anche le edit list senza arrotondamenti
+        }
         vIn.marksOutputTrackAsEnabled = try await vTrack.load(.isEnabled)
         if let lang = try await vTrack.load(.languageCode) { vIn.languageCode = lang }
         if let tag = try await vTrack.load(.extendedLanguageTag) { vIn.extendedLanguageTag = tag }

@@ -98,7 +98,12 @@ final class AppModel: ObservableObject {
 
     var eligible: [VideoCandidate] { candidates.filter(\.isEligible) }
     var topVideos: [VideoCandidate] { Array(eligible.sorted { $0.fileSize > $1.fileSize }.prefix(15)) }
-    var testSet: [VideoCandidate] { LibraryScanner.pickTestSet(candidates) }
+    /// La prova sceglie solo video non ancora compressi: quelli già verificati (anche in una prova
+    /// precedente) o in corso non entrerebbero nel lotto, che resterebbe vuoto.
+    var testSet: [VideoCandidate] {
+        let done = Set(jobs.filter { [.verified, .originalDeleted, .running].contains($0.state) }.map(\.originalId))
+        return LibraryScanner.pickTestSet(candidates.filter { !done.contains($0.localIdentifier) })
+    }
 
     // MARK: - compressione
 
@@ -145,6 +150,12 @@ final class AppModel: ObservableObject {
             return
         }
         resumable = nil
+        // nessun video entrato nel lotto (tutti già compressi o in corso): niente "completato" a vuoto
+        if await store.jobs(batch: s.batch).isEmpty {
+            message = isTest ? "Tutti i video scelti per la prova sono già stati compressi." : "Nessun video da comprimere: sono già tutti compressi."
+            phase = .ready
+            return
+        }
         await run(s)
     }
 
