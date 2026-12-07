@@ -24,10 +24,17 @@ public struct Job: Codable, Identifiable, Equatable {
     public var wasHDR: Bool?
     /// Copie di prova sostituite da una ricompressione: restano in Foto e non vanno mai trattate come originali.
     public var archivedCopyIds: [String]?
+    /// Dati tecnici del sorgente (per il rapporto diagnostico anonimo).
+    public var traits: VideoTraits?
     public var note: String?          // motivo di salto o errore
     public var attempts: Int = 0
     public var updatedAt: Date = Date()
     public var isTest: Bool = false
+    /// La copia collegata (`newId`) è stata creata durante una prova e sta nell'album di prova.
+    public var testCopy: Bool?
+    /// Eliminazione dell'originale richiesta a Foto, esito non ancora salvato.
+    public var deletionRequested: Bool?
+    public static let lostCopyNote = "copia sparita durante la conferma: recupera l'originale da Eliminati di recente"
     /// Lavoro (lotto) a cui appartiene: pulizia e ripresa agiscono solo sul proprio lotto.
     public var batch: String?
 
@@ -114,18 +121,24 @@ public actor JobStore {
                 case .verified:
                     guard j.isTest, !isTest else { continue }
                     if Self.meets(j, settings.preset) {
-                        j.batch = batch; j.isTest = false
+                        j.batch = batch; j.isTest = false; j.testCopy = true
                     } else {
                         // copia di prova sotto il nuovo preset: si ricomprime; la copia di prova resta nel suo album
                         if let old = j.newId { j.archivedCopyIds = (j.archivedCopyIds ?? []) + [old] }
-                        j.state = .pending; j.batch = batch; j.isTest = false; j.newId = nil
+                        j.state = .pending; j.batch = batch; j.isTest = false; j.newId = nil; j.testCopy = nil
                         j.newBytes = nil; j.quality = nil; j.meanPSNR = nil; j.lowPSNR = nil
                         j.note = "copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)"
                     }
-                case .pending:
-                    j.batch = batch; j.isTest = isTest
-                case .failed, .skipped:
-                    j.state = .pending; j.batch = batch; j.isTest = isTest; j.note = nil
+                case .pending, .failed, .skipped:
+                    // copia di una prova interrotta dopo l'import, sotto il preset del lavoro definitivo:
+                    // resta nell'album di prova, archiviata (mai trattata come originale), e si ricomprime
+                    // (verso un lavoro definitivo sempre: la copia è nell'album di prova, mai da riusare)
+                    if j.testCopy ?? j.isTest, let old = j.newId, !isTest || !Self.meets(j, settings.preset) {
+                        j.archivedCopyIds = (j.archivedCopyIds ?? []) + [old]
+                        j.newId = nil; j.newBytes = nil; j.quality = nil; j.meanPSNR = nil; j.lowPSNR = nil; j.testCopy = nil
+                    }
+                    if j.state != .pending { j.note = nil }
+                    j.state = .pending; j.batch = batch; j.isTest = isTest
                 }
                 j.updatedAt = Date()
                 next[it.id] = j

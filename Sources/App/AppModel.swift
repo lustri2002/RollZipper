@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Photos
 import SwiftUI
@@ -27,7 +28,7 @@ final class AppModel: ObservableObject {
     @Published var summary: LibrarySummary?
     @Published var settings = PipelineSettings()
     @Published var live: [String: LiveItem] = [:]
-    @Published var jobs: [Job] = []
+    @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover() } }
     @Published var message: String?
     @Published var lastDeletedCount: Int?
     /// Lotto del lavoro corrente: avanzamento, pulizia e ripresa agiscono solo su questo.
@@ -42,7 +43,11 @@ final class AppModel: ObservableObject {
     private var pipeline: CompressionPipeline?
     static let testAlbum = OriginalsCleaner.testAlbumTitle
 
+    /// Nuova versione disponibile su GitHub (controllo all'avvio, disattivabile).
+    @Published var update: (version: String, url: URL)?
+
     init() {
+        Task { @MainActor [weak self] in self?.update = await UpdateChecker.latest() }
         switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
         case .authorized: phase = .scanning(0)
         case .notDetermined: phase = .needsPermission
@@ -58,13 +63,19 @@ final class AppModel: ObservableObject {
         if s == .authorized { await scan() }
     }
 
+    /// Pulizia in corso: niente scansione (e quindi niente `reconcile`) finché non finisce.
+    @Published private(set) var cleaning = false
+
     func scan() async {
-        guard !scanning else { return }
+        guard !scanning, !cleaning else { return }
         if case .running = phase { return }
         scanning = true
         defer { scanning = false }
         phase = .scanning(0)
         await OriginalsCleaner.reconcile(store: store)
+        if await !OriginalsCleaner.sanitizeReviewAlbum(store: store) {
+            message = "Non è stato possibile ricontrollare l'album \"\(OriginalsCleaner.reviewAlbumTitle)\": non eliminarne i video finché un'altra analisi non riesce."
+        }
         let produced = await store.producedIdentifiers()
         let result = await Task.detached(priority: .userInitiated) { [weak self] in
             LibraryScanner.scan(processedIdentifiers: produced) { i, n in
@@ -192,17 +203,53 @@ final class AppModel: ObservableObject {
 
     func refreshJobs() async { jobs = await store.all() }
 
+    /// Rapporto anonimo del lotto corrente (o di tutto il registro) negli appunti, per una issue GitHub.
+    func copyDiagnostics() async {
+        if jobs.isEmpty { await refreshJobs() }
+        let list = batchJobs.isEmpty ? jobs : batchJobs
+        let excluded = (summary?.skipped ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.label, default: 0] += $1.value }
+        let report = DiagnosticReport.make(jobs: list, appVersion: AppInfo.version, excluded: excluded)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(report, forType: .string)
+        message = "Rapporto diagnostico copiato: non contiene nomi di file, date, luoghi né identificativi. Incollalo nella segnalazione su GitHub."
+    }
+
     // MARK: - pulizia
 
     /// Lavori del lotto corrente.
     var batchJobs: [Job] { jobs.filter { $0.batch != nil && $0.batch == currentBatch } }
     var verifiedJobs: [Job] { batchJobs.filter { $0.state == .verified } }
+    /// Originali in "Eliminati di recente" senza una copia compressa in libreria, in qualunque lotto:
+    /// vanno recuperati, quindi "Eliminati di recente" non va svuotato. Un originale già ripristinato non conta.
+    /// Ricalcolato a ogni aggiornamento del registro, con un'unica interrogazione a Foto.
+    @Published private(set) var originalsToRecover: [Job] = []
+
+    private func updateOriginalsToRecover() {
+        let recent = Date().addingTimeInterval(-30 * 86_400)
+        let candidates = jobs.filter {
+            ($0.state == .failed && $0.note == Job.lostCopyNote) || $0.deletionRequested == true
+                || ($0.state == .originalDeleted && $0.updatedAt > recent)
+        }
+        guard !candidates.isEmpty else { originalsToRecover = []; return }
+        let ids = candidates.flatMap { [$0.originalId] + ($0.newId.map { [$0] } ?? []) }
+        var present = Set<String>()
+        PHAsset.fetchAssets(withLocalIdentifiers: ids, options: LibraryWriter.includingHidden)
+            .enumerateObjects { a, _, _ in present.insert(a.localIdentifier) }
+        originalsToRecover = candidates.filter { j in
+            let copyPresent = j.newId.map(present.contains) ?? false
+            let lost = (j.state == .failed && j.note == Job.lostCopyNote) || !copyPresent
+            return lost && !present.contains(j.originalId)
+        }
+    }
+
     /// Spazio già liberato (originali eliminati) e risparmio ancora potenziale (copie verificate).
     var freedBytes: Int64 { batchJobs.filter { $0.state == .originalDeleted }.reduce(0) { $0 + $1.savedBytes } }
     var potentialBytes: Int64 { batchJobs.filter { $0.state == .verified }.reduce(0) { $0 + $1.savedBytes } }
 
     func deleteOriginals(batch explicit: String? = nil) async {
-        guard let batch = explicit ?? currentBatch else { return }
+        guard let batch = explicit ?? currentBatch, !cleaning else { return }
+        cleaning = true
+        defer { cleaning = false }
         do {
             lastDeletedCount = try await OriginalsCleaner.deleteVerifiedOriginals(store: store, batch: batch)
         } catch {
@@ -212,7 +259,9 @@ final class AppModel: ObservableObject {
     }
 
     func collectOriginals(batch explicit: String? = nil) async {
-        guard let batch = explicit ?? currentBatch else { return }
+        guard let batch = explicit ?? currentBatch, !cleaning else { return }
+        cleaning = true
+        defer { cleaning = false }
         do {
             let n = try await OriginalsCleaner.collectForReview(store: store, batch: batch)
             message = "\(n) originali raccolti nell'album \"\(OriginalsCleaner.reviewAlbumTitle)\"."

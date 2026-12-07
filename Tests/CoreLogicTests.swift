@@ -361,3 +361,116 @@ final class QualitySearchBoundsTests: XCTestCase {
         XCTAssertEqual(r.quality, 0.52, accuracy: 0.001)
     }
 }
+
+final class DiagnosticsTests: XCTestCase {
+    func testScrubRemovesIdentifiersNamesAndPaths() {
+        let s = DiagnosticReport.scrub("esiste già una copia (11111111-2222-4333-8444-555555555555/L0/001) di IMG_1234.MOV in /Users/mario/Pictures/x")
+        XCTAssertFalse(s.contains("11111111-2222"))
+        XCTAssertFalse(s.contains("IMG_1234"))
+        XCTAssertFalse(s.contains("/Users/"))
+    }
+
+    func testReportHasNoPersonalData() {
+        var j = Job(originalId: "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE/L0/001", filename: "IMG_0001.MOV", originalBytes: 500_000_000)
+        j.state = .failed
+        j.note = "verifica fallita: copia 12345678-9ABC-4DEF-8123-456789ABCDEF/L0/001"
+        let r = DiagnosticReport.make(jobs: [j], appVersion: "0.2.0-beta.1 (1)", osVersion: "test")
+        XCTAssertFalse(r.contains("AAAAAAAA-BBBB"))
+        XCTAssertFalse(r.contains("IMG_0001"))
+        XCTAssertFalse(r.contains("12345678-9ABC"))
+        XCTAssertTrue(r.contains("failed"))
+    }
+
+    func testReleaseVersionOrdering() {
+        XCTAssertTrue(ReleaseVersion.isOlder("0.2.0-beta.1", than: "v0.2.0-beta.2"))
+        XCTAssertTrue(ReleaseVersion.isOlder("0.2.0-beta.9", than: "v0.2.0-beta.10"))
+        XCTAssertTrue(ReleaseVersion.isOlder("0.2.0-beta.3", than: "v0.2.0"))
+        XCTAssertTrue(ReleaseVersion.isOlder("0.2.0", than: "v0.3.0-beta.1"))
+        XCTAssertFalse(ReleaseVersion.isOlder("0.2.0", than: "v0.2.0-beta.3"))
+        XCTAssertFalse(ReleaseVersion.isOlder("1.0.0", than: "v1.0.0"))
+    }
+
+    func testReleaseVersionRejectsMalformedTags() {
+        XCTAssertTrue(ReleaseVersion.isValid("v1.2.3-rc-hotfix"))
+        XCTAssertTrue(ReleaseVersion.isValid("v1.2.3-beta.1+build.7"))
+        for bad in ["v", "", "vX.Y", "v1..2", "v1.2", "v1.2.3-", "v1.2.3.4", "v99.0.0+", "v1.2.3-beta..1", "v01.2.3", "v1.2.3-rc.01", "nightly"] {
+            XCTAssertFalse(ReleaseVersion.isValid(bad), bad)
+            XCTAssertFalse(ReleaseVersion.isOlder("0.2.0", than: bad), bad)
+            XCTAssertFalse(ReleaseVersion.isOlder(bad, than: "9.9.9"), bad)
+        }
+        XCTAssertTrue(ReleaseVersion.isOlder("1.0.0-alpha", than: "1.0.0-alpha.1"))
+        XCTAssertTrue(ReleaseVersion.isOlder("1.0.0-beta.2", than: "1.0.0-beta.11"))
+        XCTAssertTrue(ReleaseVersion.isOlder("1.0.0-1", than: "1.0.0-alpha"))
+        XCTAssertFalse(ReleaseVersion.isOlder("1.0.0+build.5", than: "1.0.0"))
+        XCTAssertTrue(ReleaseVersion.isOlder("1.2.3-1", than: "1.2.3--1"))
+        XCTAssertFalse(ReleaseVersion.isOlder("1.2.3--1", than: "1.2.3-1"))
+        XCTAssertFalse(ReleaseVersion.isValid("v1.2.3-1٢"))
+        XCTAssertTrue(ReleaseVersion.isOlder("1.2.3-9223372036854775808", than: "1.2.3-alpha"))
+        XCTAssertTrue(ReleaseVersion.isOlder("1.2.3-9", than: "1.2.3-10"))
+    }
+
+    func testReportNeverIncludesMetadataValuesOrSystemErrorText() {
+        var j = Job(originalId: "X/L0/001", filename: "Vacanza Roma.mov", originalBytes: 100)
+        j.state = .failed
+        j.note = "verifica fallita: metadati del file mancanti: mdta/com.apple.quicktime.location.ISO6709 [] = UTF-8:+41.9028+012.4964/, mdta/com.apple.quicktime.description [it-it] = UTF-8:Compleanno di Maria"
+        var k = Job(originalId: "Y/L0/001", filename: "a.mov", originalBytes: 100)
+        k.state = .failed
+        k.note = "Error Domain=AVFoundationErrorDomain Code=-11800 \"Impossibile\" UserInfo={NSURL=file:///Users/mario/Cartella con spazi/Vacanza Roma.mov}"
+        var c = Job(originalId: "Z/L0/001", filename: "b.mov", originalBytes: 100)
+        c.state = .failed
+        c.note = "verifica fallita: metadati del file mancanti: mdta/com.apple.quicktime.description [] = UTF-8:vedi mdta/segreto.Maria [x]"
+        let r = DiagnosticReport.make(jobs: [j, k, c], appVersion: "t", osVersion: "t", excluded: ["Slow motion": 3])
+        XCTAssertTrue(r.contains("Slow motion 3"))
+        XCTAssertFalse(r.contains("segreto"))
+        XCTAssertTrue(r.contains("com.apple.quicktime.location.ISO6709"))
+        XCTAssertFalse(r.contains("41.9028"))
+        XCTAssertFalse(r.contains("Maria"))
+        XCTAssertFalse(r.contains("Roma"))
+        XCTAssertFalse(r.contains("mario"))
+        XCTAssertTrue(r.contains("AVFoundationErrorDomain -11800"))
+        XCTAssertTrue(r.contains("−0 %") || !r.contains("Riduzione"))
+    }
+
+    func testReportCapsDetailRowsKeepingFailuresFirst() {
+        var jobs = (0..<300).map { i -> Job in
+            var j = Job(originalId: "\(i)/L0/001", filename: "v.mov", originalBytes: 100)
+            j.state = .verified; j.newBytes = 20; return j
+        }
+        jobs[299].state = .failed; jobs[299].note = "verifica fallita: rotazione diversa"
+        let r = DiagnosticReport.make(jobs: jobs, appVersion: "t", osVersion: "t", maxRows: 10)
+        XCTAssertTrue(r.contains("rotazione diversa"))
+        XCTAssertTrue(r.contains("altri 290 video omessi"))
+        XCTAssertTrue(r.contains("−80 %"))
+    }
+
+}
+
+final class InterruptedTestCopyTests: XCTestCase {
+    func testUnverifiedTestCopyBelowPresetIsArchivedAndReencoded() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        let s = JobStore(url: url)
+        try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "prova", settings: .test)
+        _ = try await s.claim("A/L0/001")
+        try await s.update("A/L0/001") { $0.newId = "COPIA/L0/001"; $0.quality = 0.52; $0.meanPSNR = 40; $0.lowPSNR = 37; $0.wasHDR = false; $0.state = .failed }
+        var max = PipelineSettings.test; max.preset = .maximum   // anche una nuova prova con preset più alto
+        try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "tutto", settings: max)
+        let j = await s.job("A/L0/001")
+        XCTAssertNil(j?.newId)
+        XCTAssertEqual(j?.archivedCopyIds, ["COPIA/L0/001"])
+        XCTAssertEqual(j?.state, .pending)
+        XCTAssertEqual(j?.isTest, true)   // la nuova esecuzione è anch'essa una prova
+    }
+
+    func testUnverifiedTestCopyIsArchivedWhenMovingToDefinitiveRun() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        let s = JobStore(url: url)
+        try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "prova", settings: .test)
+        _ = try await s.claim("A/L0/001")
+        try await s.update("A/L0/001") { $0.newId = "COPIA/L0/001"; $0.quality = 0.9; $0.meanPSNR = 45; $0.lowPSNR = 42; $0.wasHDR = false; $0.state = .failed }
+        try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "tutto", settings: PipelineSettings())
+        let j = await s.job("A/L0/001")
+        XCTAssertNil(j?.newId)
+        XCTAssertEqual(j?.archivedCopyIds, ["COPIA/L0/001"])
+        XCTAssertEqual(j?.isTest, false)
+    }
+}

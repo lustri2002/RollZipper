@@ -152,7 +152,7 @@ Altre chiavi utili [17]:
 |---|---|---|---|
 | 4K → 1080p | grande: pixel ÷4, bitrate tipicamente −50…−70 % | **stima non verificata** | Solo come opzione esplicita, perde dettaglio. Con Dolby Vision: `PreserveDynamicHDRMetadata = false` [15]. |
 | 60 → 30 fps | medio: −20…−35 %, i frame in più costano meno grazie alla predizione temporale | **stima non verificata** | Opzione esplicita. Rovina slow-motion e panoramiche; i video a frame rate variabile/slo-mo vanno esclusi. |
-| Audio | ~1 %: AAC ~0,2 Mbit/s su ~23 Mbit/s totali di IMG_5346 (2.611 MB / 15 min) [37] | calcolo | **Non toccare** (passthrough). |
+| Audio | ~1 %: AAC ~0,2 Mbit/s su ~23 Mbit/s totali del clip A (2.611 MB / 15 min) [37] | calcolo | **Non toccare** (passthrough). |
 | GOP / B-frame | pochi % | **non verificato** | `AllowFrameReordering = true`, `MaxKeyFrameIntervalDuration` 2–4 s [17]; da misurare. |
 | 10 bit su sorgenti 8 bit | piccolo, meno banding | **non verificato** | Default 8 bit per SDR. Main10 è decodificato HW da A9 [2], quindi sarebbe compatibile; da misurare. |
 | Saltare i file già efficienti | evita sprechi | — | Soglia di risparmio minima, per esempio sui video HEVC già compressi (Fase 0: −37 %). |
@@ -218,7 +218,7 @@ Altre chiavi utili [17]:
 
 ### Risultati grezzi (spezzoni da 10 s)
 
-**A — 1080p60 H.264, 23,1 Mbit/s** (IMG_5346)
+**A — 1080p60 H.264, 23,1 Mbit/s** 
 
 | Configurazione | Dimensione | Mbit/s | VMAF medio (min) | Velocità |
 |---|---|---|---|---|
@@ -227,7 +227,7 @@ Altre chiavi utili [17]:
 | x265 medium crf 22 / 25 / 28 | 20,6 % / 12,1 % / 7,4 % | 4,78 / 2,81 / 1,72 | 93,5 / 90,8 / 87,0 | 0,8–1,0× |
 | SVT-AV1 p6 crf 30 / 36 / 42 | 21,2 % / 11,7 % / 7,4 % | 4,91 / 2,71 / 1,72 | 95,4 / 93,5 / 91,7 | 0,9–1,0× |
 
-**B — 1440p30 H.264 full range P3, 19,9 Mbit/s** (IMG_7177)
+**B — 1440p30 H.264 full range P3, 19,9 Mbit/s** 
 
 | Configurazione | Dimensione | VMAF medio (min) | Velocità |
 |---|---|---|---|
@@ -236,7 +236,7 @@ Altre chiavi utili [17]:
 | x265 medium crf 22 / 25 / 28 | 55,8 % / 37,9 % / 25,8 % | 99,3 / 97,8 / 94,9 | 0,6–0,7× |
 | SVT-AV1 p6 crf 30 / 36 / 42 | 55,3 % / 35,1 % / 22,9 % | 99,6 / 98,6 / 96,5 | 1,1–1,2× |
 
-**C — 1080p30 HEVC, 10,8 Mbit/s** (IMG_1225, già HEVC)
+**C — 1080p30 HEVC, 10,8 Mbit/s** (già HEVC)
 
 | Configurazione | Dimensione | VMAF medio (min) | Velocità |
 |---|---|---|---|
@@ -245,7 +245,7 @@ Altre chiavi utili [17]:
 | x265 medium crf 22 / 25 / 28 | 96,0 % / 63,0 % / 40,3 % | 99,0 / 96,5 / 91,2 | 0,6–0,8× |
 | SVT-AV1 p6 crf 30 / 36 / 42 | 86,1 % / 50,8 % / 30,0 % | 99,3 / 96,9 / 91,6 | 1,3× |
 
-**D — 4K60 HEVC HDR HLG 10 bit, 53,6 Mbit/s** (IMG_6737)
+**D — 4K60 HEVC HDR HLG 10 bit, 53,6 Mbit/s** 
 
 | Configurazione | Dimensione | VMAF medio (min) | Velocità* |
 |---|---|---|---|

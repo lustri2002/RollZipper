@@ -2,19 +2,24 @@ import AVFoundation
 import XCTest
 
 /// Test d'integrazione su video reali. Si eseguono solo se esiste la cartella indicata da
-/// OSXPC_SAMPLES (default: spike-output/originals nella radice del repo).
+/// OSXPC_SAMPLES (default: spike-output/samples nella radice del repo), con i file chiamati per ruolo:
+/// - `sdr-1440p30-fullrange.mov`: 1440p30 H.264 full range
+/// - `hdr-4k60-hlg.mov`: 4K60 HEVC HLG 10 bit
+/// - `sdr-1080p30-hevc.mov`: 1080p30 HEVC
+/// - `preroll-dolbyvision.mov`: iPhone con pre-roll nella edit list (es. iPhone 13, Dolby Vision)
+/// Senza file il test viene saltato. Nessun video è incluso nel repository.
 final class TranscodeIntegrationTests: XCTestCase {
 
     private var samplesDir: URL {
         if let p = ProcessInfo.processInfo.environment["OSXPC_SAMPLES"] { return URL(fileURLWithPath: p) }
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("spike-output/originals")
+            .appendingPathComponent("spike-output/samples")
     }
 
-    private func sample(_ prefix: String) throws -> URL {
-        let files = (try? FileManager.default.contentsOfDirectory(at: samplesDir, includingPropertiesForKeys: nil)) ?? []
-        guard let f = files.first(where: { $0.lastPathComponent.hasPrefix(prefix) }) else {
-            throw XCTSkip("video di prova \(prefix) non disponibile in \(samplesDir.path)")
+    private func sample(_ role: String) throws -> URL {
+        let f = samplesDir.appendingPathComponent(role + ".mov")
+        guard FileManager.default.fileExists(atPath: f.path) else {
+            throw XCTSkip("video di prova \(role).mov non disponibile in \(samplesDir.path)")
         }
         return f
     }
@@ -23,7 +28,7 @@ final class TranscodeIntegrationTests: XCTestCase {
 
     /// Qualità costante su SDR 8 bit: il writer accetta la chiave, la qualità misurata cresce con q.
     func testConstantQualitySDRSampleAndPSNR() async throws {
-        let src = try sample("997FC0C6")   // 1440p30 H.264 full range
+        let src = try sample("sdr-1440p30-fullrange")
         let info = try await VideoTranscoder.probe(url: src)
         let range = SampleRanges.make(duration: info.durationSeconds, length: 3)[1]
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
@@ -47,9 +52,7 @@ final class TranscodeIntegrationTests: XCTestCase {
     /// Caso reale della prova end-to-end: iPhone 13 Dolby Vision con 8 fotogrammi di pre-roll
     /// (timestamp negativi). La copia deve avere gli stessi fotogrammi **visibili**, agli stessi istanti.
     func testPreRollFramesAreNotCounted() async throws {
-        let src = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("spike-output/diag/CFE3ED53-E2E4-4DA8-89CC-F675BE643444.mov")
-        guard FileManager.default.fileExists(atPath: src.path) else { throw XCTSkip("video di pre-roll non disponibile") }
+        let src = try sample("preroll-dolbyvision")
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
         let out = dir.appendingPathComponent("preroll.mov")
         try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
@@ -64,7 +67,7 @@ final class TranscodeIntegrationTests: XCTestCase {
     /// File intero (verifica finale): range colore e metadati del contenitore conservati,
     /// confronto con timestamp identici sullo stesso intervallo.
     func testFullTranscodeKeepsRangeAndFileMetadata() async throws {
-        let src = try sample("997FC0C6")   // H.264 full range
+        let src = try sample("sdr-1440p30-fullrange")
         let info = try await VideoTranscoder.probe(url: src)
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
         let out = dir.appendingPathComponent("full.mov")
@@ -85,7 +88,7 @@ final class TranscodeIntegrationTests: XCTestCase {
 
     /// HDR HLG 10 bit: Main10 + qualità costante + HDRMetadataInsertionMode accettati, HLG preservato.
     func testConstantQualityHDRKeepsHLG() async throws {
-        let src = try sample("7647CA33")   // 4K60 HEVC HLG 10 bit
+        let src = try sample("hdr-4k60-hlg")
         let info = try await VideoTranscoder.probe(url: src)
         XCTAssertTrue(info.isHDR)
         let range = CMTimeRange(start: CMTime(seconds: 5, preferredTimescale: 600), duration: CMTime(seconds: 2, preferredTimescale: 600))
@@ -103,7 +106,7 @@ final class TranscodeIntegrationTests: XCTestCase {
 
     /// Ricerca completa su un video reale.
     func testQualityProbeOnRealVideo() async throws {
-        let src = try sample("17A9C5DD")   // 1080p30 HEVC
+        let src = try sample("sdr-1080p30-hevc")
         let info = try await VideoTranscoder.probe(url: src)
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
         let r = try await QualityProbe.search(source: src, info: info, preset: .balanced, workDirectory: dir)

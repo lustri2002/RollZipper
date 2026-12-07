@@ -70,11 +70,11 @@ Test: 32, tutti verdi.
 
 | Video | Originale | Copia | q | PSNR medio / p5 | Esito |
 |---|---|---|---|---|---|
-| IMG_6737.MOV (4K HDR) | 500,3 MB | 220,9 MB (44 %) | 0,40 | 36,7 / 34,3 dB | verificato |
-| IMG_8792.MOV (HDR) | 728,0 MB | 79,5 MB (11 %) | 0,40 | 41,6 / 39,2 dB | verificato |
-| 85717a…mov (SDR) | 5,9 MB | 1,5 MB (25 %) | 0,58 | 41,9 / 39,5 dB | verificato |
-| IMG_1470.MOV (SDR) | 343,3 MB | 54,3 MB (16 %) | 0,58 | 45,2 / 43,7 dB | verificato |
-| IMG_8792.mov (iPhone 13, Dolby Vision) | 389,7 MB | 51,5 MB (13 %) | 0,40 | 42,3 dB | prima **scartato a torto** ("fotogrammi 2704 vs 2697"), verificato dopo la correzione |
+| Video D (4K HDR) | 500,3 MB | 220,9 MB (44 %) | 0,40 | 36,7 / 34,3 dB | verificato |
+| Video E (HDR) | 728,0 MB | 79,5 MB (11 %) | 0,40 | 41,6 / 39,2 dB | verificato |
+| Video F (SDR) | 5,9 MB | 1,5 MB (25 %) | 0,58 | 41,9 / 39,5 dB | verificato |
+| Video G (SDR) | 343,3 MB | 54,3 MB (16 %) | 0,58 | 45,2 / 43,7 dB | verificato |
+| Video H (iPhone 13, Dolby Vision) | 389,7 MB | 51,5 MB (13 %) | 0,40 | 42,3 dB | prima **scartato a torto** ("fotogrammi 2704 vs 2697"), verificato dopo la correzione |
 
 Totale dei 5 verificati: 1.967 MB → 407 MB (−79 %). Metadati (data, posizione, nome, preferito, nascosto, album) verificati da Foto.
 

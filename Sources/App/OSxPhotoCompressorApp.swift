@@ -14,6 +14,28 @@ struct OSxPhotoCompressorApp: App {
                 .task { if case .scanning = model.phase { await model.scan() } }
         }
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(after: .help) {
+                Button("Copia rapporto diagnostico") { Task { await model.copyDiagnostics() } }
+                Button("Segnala un problema…") { NSWorkspace.shared.open(AppInfo.newIssueURL) }
+            }
+        }
+
+        // Impostazioni (⌘,) raggiungibili anche senza accesso a Foto
+        Settings {
+            Form { UpdateToggle() }
+                .padding(20)
+                .frame(width: 460)
+        }
+    }
+}
+
+struct UpdateToggle: View {
+    @AppStorage(UpdateChecker.enabledKey) private var enabled = true
+    var body: some View {
+        Toggle("Controlla gli aggiornamenti all'avvio (unica connessione di rete: una richiesta senza cookie né identificativi a GitHub, che vede l'indirizzo IP)",
+               isOn: $enabled)
+            .font(.footnote)
     }
 }
 
@@ -22,6 +44,23 @@ struct RootView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // visibile in ogni schermata finché resta un originale da recuperare
+            if !model.originalsToRecover.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("\(model.originalsToRecover.count) originali sono in \"Eliminati di recente\" ma la loro copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperali da lì, se ci sono ancora (con lo spazio iCloud pieno Foto può averli eliminati subito). L'avviso sparisce quando sono di nuovo nella libreria (o, per quelli eliminati da oltre 30 giorni, non è più possibile recuperarli).",
+                          systemImage: "exclamationmark.triangle.fill")
+                    ScrollView {
+                        Text(model.originalsToRecover.map(\.filename).joined(separator: "\n"))
+                            .font(.callout.monospaced()).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 90)
+                }
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.red)
+            }
             switch model.phase {
             case .needsPermission: PermissionView()
             case .denied: DeniedView()
@@ -30,6 +69,17 @@ struct RootView: View {
             case .running(let isTest): RunView(isTest: isTest)
             case .paused(let isTest): PausedView(isTest: isTest)
             case .finished(let isTest): FinishedView(isTest: isTest)
+            }
+            if let u = model.update {
+                HStack {
+                    Image(systemName: "arrow.down.circle")
+                    Text("È disponibile la versione \(u.version).").font(.callout)
+                    Spacer()
+                    Button("Apri su GitHub") { NSWorkspace.shared.open(u.url) }
+                    Button("Chiudi") { model.update = nil }.buttonStyle(.borderless)
+                }
+                .padding(10)
+                .background(.thinMaterial)
             }
             if let m = model.message {
                 HStack {
@@ -137,8 +187,17 @@ struct AnalysisView: View {
                                 Text("Raccogli in un album, li elimino io").tag(DeleteMode.manualReview)
                             }
                             .pickerStyle(.radioGroup)
-                            Text("In modalità automatica macOS chiede un'unica conferma a fine lavoro. Gli originali restano recuperabili per 30 giorni in \"Eliminati di recente\".")
+                            Text("In modalità automatica macOS chiede un'unica conferma a fine lavoro. Gli originali restano recuperabili per 30 giorni in \"Eliminati di recente\", ma **se lo spazio iCloud è pieno Foto può eliminare subito**, anche quando elimini tu dall'album: libera spazio iCloud prima di eliminare.")
                                 .font(.footnote).foregroundStyle(.secondary)
+                            Label {
+                                Text("**Libreria foto condivisa di iCloud:** macOS non permette alle app di sapere se un video fa parte della Libreria condivisa. Eliminarne l'originale lo toglie anche agli altri partecipanti. Se la usi, durante la beta scegli \"Raccogli in un album\" e controlla prima di eliminare.")
+                                    .font(.footnote)
+                            } icon: { Image(systemName: "person.2.badge.gearshape").foregroundStyle(.orange) }
+                            Label {
+                                Text("**Titoli, didascalie e parole chiave scritti solo in Foto** non vengono trasferiti alla copia da questa versione dell'app. Se li usi, scegli \"Raccogli in un album\" e controlla le copie prima di eliminare gli originali.")
+                                    .font(.footnote)
+                            } icon: { Image(systemName: "text.bubble").foregroundStyle(.orange) }
+                            UpdateToggle()
                         }
                         .padding(6)
                     }
@@ -265,7 +324,7 @@ struct PausedView: View {
                 .foregroundStyle(.secondary)
             HStack {
                 Button("Riprendi") { Task { await model.resume() } }.buttonStyle(.borderedProminent)
-                Button("Torna all'analisi") { Task { await model.scan() } }
+                Button("Torna all'analisi") { Task { await model.scan() } }.disabled(model.cleaning)
             }
         }
         .padding(40)
@@ -296,18 +355,23 @@ struct FinishedView: View {
                              value: "\(relevant.filter { $0.state == .skipped }.count) / \(relevant.filter { $0.state == .failed }.count)", detail: "")
                 }
 
+                if let n = model.lastDeletedCount, n > 0 {
+                    // mai un invito a svuotare "Eliminati di recente": lì può esserci l'unica copia di un video
+                    Text("\(n) originali spostati in \"Eliminati di recente\": Foto li elimina definitivamente dopo 30 giorni e fino ad allora di norma si possono recuperare (non se lo spazio iCloud è pieno). Prima di svuotare \"Eliminati di recente\" a mano, controlla in Foto che le copie compresse ci siano.")
+                    Button("Apri Foto") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }
+                }
                 if isTest {
-                    Text("Apri Foto e guarda l'album \"\(AppModel.testAlbum)\": confronta qualità, data, ora e luogo con gli originali. Gli originali non sono stati toccati.")
+                    if model.lastDeletedCount == nil {
+                        Text("Apri Foto e guarda l'album \"\(AppModel.testAlbum)\": confronta qualità, data, ora e luogo con gli originali. Gli originali non sono stati toccati.")
+                    }
                     HStack {
                         Button("Elimina gli originali della prova…") { Task { await model.deleteOriginals() } }
-                            .disabled(model.verifiedJobs.isEmpty)
-                        Button("Torna all'analisi") { Task { await model.scan() } }.buttonStyle(.borderedProminent)
+                            .disabled(model.verifiedJobs.isEmpty || model.cleaning)
+                        Button("Torna all'analisi") { Task { await model.scan() } }.disabled(model.cleaning).buttonStyle(.borderedProminent)
                     }
-                } else if let n = model.lastDeletedCount {
-                    Text("\(n) originali spostati in \"Eliminati di recente\". Su iCloud non contano più sulla quota; restano recuperabili per 30 giorni. Per liberare subito anche lo spazio locale svuota \"Eliminati di recente\" in Foto.")
-                    Button("Apri Foto") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }
                 } else if !model.verifiedJobs.isEmpty {
                     Button("Elimina \(model.verifiedJobs.count) originali verificati…") { Task { await model.deleteOriginals() } }
+                        .disabled(model.cleaning)
                         .buttonStyle(.borderedProminent)
                 }
 
@@ -332,7 +396,13 @@ struct FinishedView: View {
                     }
                     .padding(6)
                 }
-                Button("Torna all'analisi") { Task { await model.scan() } }
+                HStack {
+                    Button("Torna all'analisi") { Task { await model.scan() } }.disabled(model.cleaning)
+                    Spacer()
+                    Button("Copia rapporto diagnostico") { Task { await model.copyDiagnostics() } }
+                    Button("Segnala un problema…") { NSWorkspace.shared.open(AppInfo.newIssueURL) }
+                }
+                Text("Versione \(AppInfo.version) · beta").font(.caption).foregroundStyle(.secondary)
             }
             .padding(24)
         }

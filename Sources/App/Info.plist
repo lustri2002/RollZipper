@@ -17,14 +17,16 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.photography</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>OSxPhotoCompressor aggiunge alla libreria le versioni compresse dei tuoi video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>OSxPhotoCompressor analizza e comprime i video della tua libreria Foto. Tutto avviene sul tuo Mac.</string>
+	<key>OSXPCRelease</key>
+	<string>$(OSXPC_RELEASE)</string>
 </dict>
 </plist>

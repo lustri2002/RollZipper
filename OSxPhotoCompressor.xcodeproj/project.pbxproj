@@ -10,10 +10,12 @@
 		0BAEE11F2502DA7DC1B865CB /* OriginalDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42651443E8B243645BF846D4 /* OriginalDownloader.swift */; };
 		0D19EF869B29D45D2564E10F /* JobStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E2C102BD5F7EAA65AA1AE23 /* JobStore.swift */; };
 		25D5B0FFBAC8D1BD92AADFA4 /* LibraryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13F6E35E5D19D5D952EB6A24 /* LibraryWriter.swift */; };
+		2823BF75271A0157F0FDDA08 /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9F2AD3BBF9B3045379F97F /* Diagnostics.swift */; };
 		3B2B0FFC37FB35ED0B122899 /* LibraryScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEE292BB34BA9FBF8F56E11B /* LibraryScanner.swift */; };
 		4254781CB2D00EF8666530E5 /* OriginalDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42651443E8B243645BF846D4 /* OriginalDownloader.swift */; };
 		4E6AFEC1E7BB85D21043994C /* CompressionPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49A19EE812ED3EFF592A407C /* CompressionPipeline.swift */; };
 		5A63F15806FDC88F24632A34 /* FrameComparator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 830957C9A5321980F499DA60 /* FrameComparator.swift */; };
+		5DB8D2ED3C73F90B0A5093E2 /* AppInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68FA875F415DB38CBDC02B9F /* AppInfo.swift */; };
 		5EA01812008685BB8692DEF7 /* BitratePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FEE9435A60B2D489D7AE5F /* BitratePolicy.swift */; };
 		67442F9DD660D803ADF7CEA2 /* BitratePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FEE9435A60B2D489D7AE5F /* BitratePolicy.swift */; };
 		6B322A9E361C630DAB667DA1 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BCF5559EABCA65CBFE6A4A6 /* AppModel.swift */; };
@@ -25,6 +27,7 @@
 		967480FCB665F6CBD3B413D7 /* VideoTranscoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DB3453C2809B5F0B0C858EA /* VideoTranscoder.swift */; };
 		9A4B37260244CD3D2BF79961 /* LibraryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13F6E35E5D19D5D952EB6A24 /* LibraryWriter.swift */; };
 		9B9420BE4D0D3B92200D9B85 /* CompressionPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49A19EE812ED3EFF592A407C /* CompressionPipeline.swift */; };
+		9F8C0E17E342D1C5EC9DE53D /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9F2AD3BBF9B3045379F97F /* Diagnostics.swift */; };
 		A57FCCAA60A1D87AA6B52060 /* JobStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E2C102BD5F7EAA65AA1AE23 /* JobStore.swift */; };
 		A6E94DD765E0259C0D0E5446 /* VideoTranscoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DB3453C2809B5F0B0C858EA /* VideoTranscoder.swift */; };
 		B12195639C710949A858A619 /* FrameComparator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 830957C9A5321980F499DA60 /* FrameComparator.swift */; };
@@ -33,6 +36,7 @@
 		D27F7BBB9FA9B5A82EEAA930 /* LibraryScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEE292BB34BA9FBF8F56E11B /* LibraryScanner.swift */; };
 		D457A903BB248C946968564D /* SpikeRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1914924DA9065D4AD4A1B6 /* SpikeRunner.swift */; };
 		DA514A3FCC2B27D6356D53C9 /* SpikeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 130F6BA57255A280C8DB1904 /* SpikeApp.swift */; };
+		DE3B526E9B6A109488C6A91B /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9F2AD3BBF9B3045379F97F /* Diagnostics.swift */; };
 		E26F1D072947CEFA09BA59B9 /* QualitySearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0563360743847616656C0C /* QualitySearch.swift */; };
 		E7466B37A345C6A13175928C /* OSxPhotoCompressorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4861E7BFE4038B34C65F4CEE /* OSxPhotoCompressorApp.swift */; };
 		E79CFFB4CC19B55668B8F34E /* BitratePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FEE9435A60B2D489D7AE5F /* BitratePolicy.swift */; };
@@ -57,9 +61,11 @@
 		49A19EE812ED3EFF592A407C /* CompressionPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressionPipeline.swift; sourceTree = "<group>"; };
 		5E2C102BD5F7EAA65AA1AE23 /* JobStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobStore.swift; sourceTree = "<group>"; };
 		61831C978B91EF6107F1E7C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		68FA875F415DB38CBDC02B9F /* AppInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfo.swift; sourceTree = "<group>"; };
 		76382803169A197707463CD2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		830957C9A5321980F499DA60 /* FrameComparator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameComparator.swift; sourceTree = "<group>"; };
 		834FAD911CCD2BF047A9ABEB /* OSxPhotoCompressor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OSxPhotoCompressor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE9F2AD3BBF9B3045379F97F /* Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diagnostics.swift; sourceTree = "<group>"; };
 		BC1914924DA9065D4AD4A1B6 /* SpikeRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpikeRunner.swift; sourceTree = "<group>"; };
 		DC0563360743847616656C0C /* QualitySearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualitySearch.swift; sourceTree = "<group>"; };
 		EEE292BB34BA9FBF8F56E11B /* LibraryScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryScanner.swift; sourceTree = "<group>"; };
@@ -69,6 +75,7 @@
 		0A917CF8ACD33CAC36FE3895 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				68FA875F415DB38CBDC02B9F /* AppInfo.swift */,
 				2BCF5559EABCA65CBFE6A4A6 /* AppModel.swift */,
 				76382803169A197707463CD2 /* Info.plist */,
 				4861E7BFE4038B34C65F4CEE /* OSxPhotoCompressorApp.swift */,
@@ -129,6 +136,7 @@
 			children = (
 				42FEE9435A60B2D489D7AE5F /* BitratePolicy.swift */,
 				49A19EE812ED3EFF592A407C /* CompressionPipeline.swift */,
+				AE9F2AD3BBF9B3045379F97F /* Diagnostics.swift */,
 				830957C9A5321980F499DA60 /* FrameComparator.swift */,
 				5E2C102BD5F7EAA65AA1AE23 /* JobStore.swift */,
 				EEE292BB34BA9FBF8F56E11B /* LibraryScanner.swift */,
@@ -246,6 +254,7 @@
 				E79CFFB4CC19B55668B8F34E /* BitratePolicy.swift in Sources */,
 				94DA83D91B4C7DFD7066B383 /* CompressionPipeline.swift in Sources */,
 				7A3173C69366B2059CC8D8A6 /* CoreLogicTests.swift in Sources */,
+				9F8C0E17E342D1C5EC9DE53D /* Diagnostics.swift in Sources */,
 				5A63F15806FDC88F24632A34 /* FrameComparator.swift in Sources */,
 				B63BABA4DE7EA77D0CA8F87E /* JobStore.swift in Sources */,
 				FE56339B7075B80C97AE34BC /* LibraryScanner.swift in Sources */,
@@ -263,6 +272,7 @@
 			files = (
 				5EA01812008685BB8692DEF7 /* BitratePolicy.swift in Sources */,
 				4E6AFEC1E7BB85D21043994C /* CompressionPipeline.swift in Sources */,
+				DE3B526E9B6A109488C6A91B /* Diagnostics.swift in Sources */,
 				EEA33B73B0E776144478CD8F /* FrameComparator.swift in Sources */,
 				0D19EF869B29D45D2564E10F /* JobStore.swift in Sources */,
 				3B2B0FFC37FB35ED0B122899 /* LibraryScanner.swift in Sources */,
@@ -279,9 +289,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5DB8D2ED3C73F90B0A5093E2 /* AppInfo.swift in Sources */,
 				6B322A9E361C630DAB667DA1 /* AppModel.swift in Sources */,
 				67442F9DD660D803ADF7CEA2 /* BitratePolicy.swift in Sources */,
 				9B9420BE4D0D3B92200D9B85 /* CompressionPipeline.swift in Sources */,
+				2823BF75271A0157F0FDDA08 /* Diagnostics.swift in Sources */,
 				B12195639C710949A858A619 /* FrameComparator.swift in Sources */,
 				A57FCCAA60A1D87AA6B52060 /* JobStore.swift in Sources */,
 				D27F7BBB9FA9B5A82EEAA930 /* LibraryScanner.swift in Sources */,
@@ -439,9 +451,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				OSXPC_RELEASE = "0.2.0-beta.1";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -507,10 +520,11 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
+				OSXPC_RELEASE = "0.2.0-beta.1";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;

@@ -11,7 +11,7 @@
 | R1 | Fuso orario | ✅ Risolto | Ora locale e offset identici all'originale (+02:00, +03:00, −04:00) in **entrambe** le varianti: A (`creationDate` esplicita) e B (letta dal file). Basta copiare i metadati QuickTime dell'originale con `writer.metadata`. Il problema del prototipo dipendeva da ffmpeg/exiftool. |
 | R2 | Titolo/didascalia/keyword | ✅ Risolto | Scritti nel file come `quickTimeMetadataTitle`/`Description`/`Keywords`, Foto li legge all'import. |
 | R3 | GPS | ✅ Risolto | Corretto sia impostandolo con `creationRequest.location` (A) sia lasciandolo leggere dal file (B). Si tiene A come cintura di sicurezza. |
-| R4 | Download da iCloud | ✅ Migliorato | `PHAssetResourceManager` ha scaricato `IMG_1641.mp4` (56 MB), che via AppleScript falliva sempre. |
+| R4 | Download da iCloud | ✅ Migliorato | `PHAssetResourceManager` ha scaricato un video da 56 MB, che via AppleScript falliva sempre. |
 | — | Nome file, preferito, album | ✅ | Identici in 6/6 import. |
 | — | Encoder nativo | ✅ | Vedi sotto. |
 
@@ -19,10 +19,10 @@
 
 | Video | Caratteristiche | Prima → Dopo | Tempo | Fotogrammi | Audio | SSIM (3 punti) |
 |---|---|---|---|---|---|---|
-| IMG_5346 | 1080p60 H.264, 15 min | 2.611 → 1.031 MB | 202 s (4,4× tempo reale) | 53.144 = 53.144 | identico | 0,95–0,96 |
-| IMG_7177 | 1440p30 H.264, P3, full range | 133 → 46 MB | 7 s | 1.545 = 1.545 | identico | 0,95–0,97 |
-| IMG_6737 | 4K60 HEVC **HDR HLG 10 bit** | 500 → 240 MB | 65 s | 4.463 = 4.463 | identico | 0,82–0,93* |
-| IMG_1225 | 1080p30 HEVC | 120 → 75 MB | 22 s | 2.666 = 2.666 | identico | 0,94–0,95 |
+| Clip A | 1080p60 H.264, 15 min | 2.611 → 1.031 MB | 202 s (4,4× tempo reale) | 53.144 = 53.144 | identico | 0,95–0,96 |
+| Clip B | 1440p30 H.264, P3, full range | 133 → 46 MB | 7 s | 1.545 = 1.545 | identico | 0,95–0,97 |
+| Clip D | 4K60 HEVC **HDR HLG 10 bit** | 500 → 240 MB | 65 s | 4.463 = 4.463 | identico | 0,82–0,93* |
+| Clip C | 1080p30 HEVC | 120 → 75 MB | 22 s | 2.666 = 2.666 | identico | 0,94–0,95 |
 
 **Elementi preservati:**
 - frame rate variabile;

@@ -146,7 +146,7 @@ public actor CompressionPipeline {
                         throw PipelineError.verification("copia non aggiunta all'album di prova")
                     }
                 }
-                try await store.update(id) { $0.state = .verified }
+                try await store.update(id) { $0.state = .verified; if self.testAlbum != nil { $0.testCopy = true } }
                 if let j = await store.job(id) { onEvent(.finished(j)) }
                 return
             }
@@ -157,6 +157,7 @@ public actor CompressionPipeline {
                 try await OriginalDownloader.download(asset: asset, to: dir) { p in self.onEvent(.progress(id, p)) }
             }
             let info = try await VideoTranscoder.probe(url: src)
+            try await store.update(id) { $0.traits = VideoTraits(info) }
 
             // 2) ricerca della qualità sui campioni
             onEvent(.step(id, "Ricerca della qualità"))
@@ -208,7 +209,13 @@ public actor CompressionPipeline {
                 $0.quality = quality; $0.meanPSNR = check.meanPSNR; $0.lowPSNR = check.lowPSNR
             }
             try await verifyImported(newId: newId, original: original, filename: filename)
-            try await store.update(id) { $0.state = .verified }
+            if let album = testAlbum {
+                guard let copy = LibraryWriter.fetchAsset(localIdentifier: newId),
+                      LibraryWriter.userAlbums(containing: copy).contains(where: { $0.localIdentifier == album.localIdentifier })
+                else { throw PipelineError.verification("copia non aggiunta all'album di prova") }
+            }
+            // copia di prova solo se è davvero nell'album di prova
+            try await store.update(id) { $0.state = .verified; $0.testCopy = self.testAlbum != nil }
         } catch let e as PipelineError {
             try? await store.update(id) { $0.state = e.isSkip ? .skipped : .failed; $0.note = e.description }
         } catch {
@@ -451,14 +458,17 @@ public enum OriginalsCleaner {
         return c
     }
 
-    enum Check { case ok, gone, problem(String) }
+    /// `unknown`: mancano sia l'originale sia la copia, probabilmente è aperta un'altra libreria di Foto:
+    /// non si tocca nulla.
+    enum Check { case ok, gone, unknown, problem(String) }
 
     /// Confronta lo stato **attuale** di originale e copia (sincrono: si usa anche dentro `performChanges`):
     /// copia presente e non modificata, stessa durata, stessi album (esclusi quelli tecnici dell'app),
     /// data, posizione, preferito e nascosto; originale ancora sostituibile.
     static func check(_ j: Job, technical: Set<String>) -> Check {
-        guard let orig = LibraryWriter.fetchAsset(localIdentifier: j.originalId) else { return .gone }
-        guard let newId = j.newId, let copy = LibraryWriter.fetchAsset(localIdentifier: newId) else {
+        let copyAsset = j.newId.flatMap { LibraryWriter.fetchAsset(localIdentifier: $0) }
+        guard let orig = LibraryWriter.fetchAsset(localIdentifier: j.originalId) else { return copyAsset == nil ? .unknown : .gone }
+        guard let copy = copyAsset else {
             return .problem("la copia compressa non è più nella libreria")
         }
         let o = AssetSnapshot.of(orig), c = AssetSnapshot.of(copy)
@@ -473,12 +483,21 @@ public enum OriginalsCleaner {
     }
 
     /// Applica `check` a ogni lavoro e registra l'esito di chi non passa.
+    /// Il lotto si chiude solo se ogni lavoro verificato è stato gestito (`handled`: raccolti nell'album di
+    /// revisione; con l'eliminazione i gestiti non sono più `.verified`). Uno saltato, per esempio perché
+    /// indeterminato (`unknown`), tiene aperto il lotto: «Riprendi» lo ripropone.
+    private static func finishIfDetermined(store: JobStore, batch: String, handled: Set<String> = []) async {
+        let left = await store.verified(batch: batch).filter { !handled.contains($0.originalId) }
+        if left.isEmpty { await store.markCleanupDone(batch: batch) }
+    }
+
     private static func stillReplaceable(_ jobs: [Job], store: JobStore) async -> [Job] {
         let technical = technicalAlbumIds()
         var ok: [Job] = []
         for j in jobs {
             switch check(j, technical: technical) {
             case .ok: ok.append(j)
+            case .unknown: continue
             case .gone:
                 try? await store.update(j.originalId) { $0.state = .originalDeleted; $0.note = "originale rimosso fuori dall'app" }
             case .problem(let note):
@@ -507,6 +526,16 @@ public enum OriginalsCleaner {
     /// Alla riapertura: un verificato il cui originale non c'è più (eliminazione completata in Foto
     /// ma registro non aggiornato, o rimozione fatta dall'utente) viene registrato come eliminato.
     public static func reconcile(store: JobStore) async {
+        // eliminazione interrotta da una chiusura dell'app prima del salvataggio dell'esito
+        for j in await store.verified() where j.deletionRequested == true {
+            let origGone = LibraryWriter.fetchAsset(localIdentifier: j.originalId) == nil
+            let copyGone = j.newId.flatMap({ LibraryWriter.fetchAsset(localIdentifier: $0) }) == nil
+            try? await store.update(j.originalId) {
+                $0.deletionRequested = nil
+                if origGone && copyGone { $0.state = .failed; $0.note = Job.lostCopyNote }
+                else if origGone { $0.state = .originalDeleted }
+            }
+        }
         // se manca anche la copia, probabilmente è aperta un'altra libreria di Foto: non si tocca nulla
         for j in await store.verified() where LibraryWriter.fetchAsset(localIdentifier: j.originalId) == nil
             && j.newId.flatMap({ LibraryWriter.fetchAsset(localIdentifier: $0) }) != nil {
@@ -519,44 +548,115 @@ public enum OriginalsCleaner {
     @discardableResult
     public static func deleteVerifiedOriginals(store: JobStore, batch: String) async throws -> Int {
         let jobs = await stillReplaceable(await store.verified(batch: batch), store: store)
-        guard !jobs.isEmpty else { return 0 }
+        guard !jobs.isEmpty else { await finishIfDetermined(store: store, batch: batch); return 0 }
         let technical = technicalAlbumIds()
         // il controllo completo si ripete **dentro** la richiesta, sullo stato al momento del commit:
         // chi non passa più (es. GPS aggiornato da iCloud nel frattempo) non viene eliminato
         final class Outcome: @unchecked Sendable { var sent: [String] = []; var rejected: [(String, String)] = [] }
         let outcome = Outcome()
-        try await PHPhotoLibrary.shared().performChanges {
+        // segno salvato **prima** della richiesta: se l'app si chiude tra l'eliminazione in Foto e il
+        // salvataggio dell'esito, al riavvio `reconcile` sa che l'eliminazione era in corso
+        try await store.updateMany(jobs.map(\.originalId)) { $0.deletionRequested = true }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
             var ids: [String] = []
             for j in jobs {
                 switch check(j, technical: technical) {
                 case .ok: ids.append(j.originalId)
-                case .gone: break
+                case .gone, .unknown: break
                 case .problem(let n): outcome.rejected.append((j.originalId, n))
                 }
             }
             let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: LibraryWriter.includingHidden)
             assets.enumerateObjects { a, _, _ in outcome.sent.append(a.localIdentifier) }
             if assets.count > 0 { PHAssetChangeRequest.deleteAssets(assets) }
+            }
+        } catch {
+            // conferma negata o errore: nulla è stato eliminato
+            try? await store.updateMany(jobs.map(\.originalId)) { $0.deletionRequested = nil }
+            throw error
         }
-        for (id, n) in outcome.rejected {
-            try? await store.update(id) { $0.state = .failed; $0.note = n + ": originale conservato" }
+        let rejected = Dictionary(outcome.rejected, uniquingKeysWith: { a, _ in a })
+        let sent = Set(outcome.sent)
+        // PhotoKit applica l'eliminazione dopo la conferma dell'utente, senza ricontrollare: se nel frattempo
+        // una copia è sparita, l'originale è in "Eliminati di recente" e va segnalato per il recupero.
+        // Esito e rimozione del segno di eliminazione in corso: un'unica scrittura.
+        let lostCopy = Set(jobs.filter { sent.contains($0.originalId)
+            && $0.newId.flatMap({ LibraryWriter.fetchAsset(localIdentifier: $0) }) == nil }.map(\.originalId))
+        try await store.updateMany(jobs.map(\.originalId)) {
+            $0.deletionRequested = nil
+            if lostCopy.contains($0.originalId) {
+                $0.state = .failed; $0.note = Job.lostCopyNote
+            } else if sent.contains($0.originalId) {
+                $0.state = .originalDeleted
+            } else if let n = rejected[$0.originalId] {
+                $0.state = .failed; $0.note = n + ": originale conservato"
+            }
         }
-        // esito salvato in un'unica scrittura, solo per gli asset davvero inviati a PhotoKit
-        try await store.updateMany(outcome.sent) { $0.state = .originalDeleted }
-        await store.markCleanupDone(batch: batch)
+        await finishIfDetermined(store: store, batch: batch)
         return outcome.sent.count
     }
 
     /// Modalità revisione manuale: raccoglie gli originali verificati del lotto in un album.
     public static func collectForReview(store: JobStore, batch: String) async throws -> Int {
         let jobs = await stillReplaceable(await store.verified(batch: batch), store: store)
-        let assets = PHAsset.fetchAssets(withLocalIdentifiers: jobs.map(\.originalId), options: LibraryWriter.includingHidden)
-        guard assets.count > 0 else { return 0 }
-        let album = try await technicalAlbum(title: reviewAlbumTitle)
+        guard !jobs.isEmpty || existingReviewAlbum() != nil else { await finishIfDetermined(store: store, batch: batch); return 0 }
+        let collected = try await updateReviewAlbum(store: store, adding: jobs)
+        await finishIfDetermined(store: store, batch: batch, handled: collected)
+        return collected.count
+    }
+
+    /// Ripulisce l'album di revisione (alla scansione, anche senza un nuovo lotto).
+    /// - Returns: false se la pulizia non è riuscita (l'album può contenere originali non più sostituibili).
+    @discardableResult
+    public static func sanitizeReviewAlbum(store: JobStore) async -> Bool {
+        guard existingReviewAlbum() != nil else { return true }
+        do { _ = try await updateReviewAlbum(store: store, adding: []); return true } catch { return false }
+    }
+
+    private static func existingReviewAlbum() -> PHAssetCollection? {
+        (UserDefaults.standard.dictionary(forKey: technicalKey) as? [String: String])?[reviewAlbumTitle]
+            .flatMap { PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject }
+    }
+
+    /// L'album è condiviso tra i lotti e deve contenere **solo** originali con una copia verificata ancora
+    /// valida, così è sicuro eliminarlo tutto. In un'unica richiesta a Foto, sullo stato al momento del commit:
+    /// esce tutto ciò che non passa più il controllo (o che il registro non conosce), entrano i nuovi che lo passano.
+    /// Restituisce gli id aggiunti.
+    private static func updateReviewAlbum(store: JobStore, adding jobs: [Job]) async throws -> Set<String> {
+        let album: PHAssetCollection
+        if let existing = existingReviewAlbum() { album = existing } else { album = try await technicalAlbum(title: reviewAlbumTitle) }
+        let byId = Dictionary(await store.all().map { ($0.originalId, $0) }, uniquingKeysWith: { a, _ in a })
+        let technical = technicalAlbumIds()
+        final class Outcome: @unchecked Sendable { var added = Set<String>(); var notes: [(String, String)] = [] }
+        let outcome = Outcome()
         try await PHPhotoLibrary.shared().performChanges {
-            PHAssetCollectionChangeRequest(for: album)?.addAssets(assets)
+            var stale: [PHAsset] = []
+            PHAsset.fetchAssets(in: album, options: LibraryWriter.includingHidden).enumerateObjects { a, _, _ in
+                guard let j = byId[a.localIdentifier], j.state == .verified else { stale.append(a); return }
+                switch check(j, technical: technical) {
+                case .ok: break
+                case .problem(let n): stale.append(a); outcome.notes.append((j.originalId, n + ": originale tolto dall'album di revisione"))
+                case .gone, .unknown: stale.append(a)
+                }
+            }
+            var ids: [String] = []
+            for j in jobs {
+                switch check(j, technical: technical) {
+                case .ok: ids.append(j.originalId)
+                case .problem(let n): outcome.notes.append((j.originalId, n + ": originale conservato"))
+                case .gone, .unknown: break
+                }
+            }
+            let add = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: LibraryWriter.includingHidden)
+            add.enumerateObjects { a, _, _ in outcome.added.insert(a.localIdentifier) }
+            let req = PHAssetCollectionChangeRequest(for: album)
+            if !stale.isEmpty { req?.removeAssets(stale as NSArray) }
+            if add.count > 0 { req?.addAssets(add) }
         }
-        await store.markCleanupDone(batch: batch)
-        return assets.count
+        for (id, n) in outcome.notes {
+            try? await store.update(id) { $0.state = .failed; $0.note = n }
+        }
+        return outcome.added
     }
 }

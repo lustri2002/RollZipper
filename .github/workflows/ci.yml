@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "fase*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Il progetto Xcode è allineato a project.yml
+        run: |
+          # versione fissata: la stessa usata per generare il progetto committato
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            echo "::error::file generati (progetto, plist) diversi da project.yml: rigenera con xcodegen 2.49.0 e committa"; exit 1
+          fi
+
+      - name: Build
+        run: xcodebuild -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor -configuration Release -derivedDataPath build build
+
+      - name: Test (i test d'integrazione si saltano senza video di prova)
+        run: xcodebuild test -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor -derivedDataPath build

@@ -12,7 +12,9 @@ settings:
     CODE_SIGN_STYLE: Manual
     DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: NO
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
+    # versione completa con eventuale pre-release (es. 0.2.0-beta.1): la CI la imposta dal tag
+    OSXPC_RELEASE: "0.2.0-beta.1"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   OSxPhotoCompressor:
@@ -25,6 +27,9 @@ targets:
       path: Sources/App/Info.plist
       properties:
         CFBundleDisplayName: OSxPhotoCompressor
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        OSXPCRelease: "$(OSXPC_RELEASE)"
         LSApplicationCategoryType: public.app-category.photography
         NSPhotoLibraryUsageDescription: "OSxPhotoCompressor analizza e comprime i video della tua libreria Foto. Tutto avviene sul tuo Mac."
         NSPhotoLibraryAddUsageDescription: "OSxPhotoCompressor aggiunge alla libreria le versioni compresse dei tuoi video."
