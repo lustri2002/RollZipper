@@ -54,7 +54,7 @@ public enum DiagnosticReport {
             "verifica fallita: traccia ", "verifica fallita: fotogramm", "verifica fallita: nessun fotogramma",
             "verifica fallita: qualità", "verifica fallita: metadati: ", "verifica fallita: nuovo asset",
             "verifica fallita: esiste già una copia", "verifica fallita: la copia è sparita", "verifica fallita: copia non aggiunta",
-            "escluso: ", "risparmio insufficiente", "il video non è più", "originale ", "la copia ", "copia di prova",
+            "escluso: ", "risparmio insufficiente", "spazio su disco insufficiente", "download da iCloud fermo", "il video non è più", "originale ", "la copia ", "copia di prova",
             "durata della copia", "album diversi", "copia sparita", "data diversa", "posizione diversa", "preferito o nascosto",
         ]
         if safePrefixes.contains(where: { note.hasPrefix($0) }) {

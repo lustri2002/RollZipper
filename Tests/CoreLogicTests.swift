@@ -474,3 +474,74 @@ final class InterruptedTestCopyTests: XCTestCase {
         XCTAssertEqual(j?.isTest, false)
     }
 }
+
+final class RobustnessTests: XCTestCase {
+    private func tmp() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
+
+    func testDiskBudgetReservesAndFailsWhenNothingToWaitFor() async throws {
+        let b = DiskBudget(volume: tmp(), margin: 100, available: { _ in 1_000 })
+        try await b.reserve(800)                          // 1000 - 0 - 100 >= 800
+        let r1 = await b.reservedBytes
+        XCTAssertEqual(r1, 800)
+        await b.release(800)
+        do { try await b.reserve(950); XCTFail("doveva fallire") } catch PipelineError.noDiskSpace(let n) {
+            XCTAssertEqual(n, 50)                          // 950 + 100 - 1000
+        }
+    }
+
+    func testDiskBudgetWaitsForAnotherJobToRelease() async throws {
+        let b = DiskBudget(volume: tmp(), margin: 0, available: { _ in 1_000 })
+        try await b.reserve(700)
+        let waiter = Task { try await b.reserve(600, pollNanoseconds: 10_000_000) }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let r1 = await b.reservedBytes
+        XCTAssertEqual(r1, 700)                            // il secondo aspetta
+        await b.release(700)
+        try await waiter.value
+        let r2 = await b.reservedBytes
+        XCTAssertEqual(r2, 600)
+    }
+
+    func testDiskBudgetUnknownSpaceDoesNotBlock() async throws {
+        let b = DiskBudget(volume: tmp(), available: { _ in nil })
+        try await b.reserve(10_000_000_000_000)
+    }
+
+    func testRecoverImportsRelinksCopyMissingFromRegistry() async throws {
+        let dir = tmp()
+        let s = JobStore(url: dir.appendingPathComponent("jobs.json"))
+        try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000), ("B/L0/001", "IMG_2.MOV", 1000)], batch: "b", settings: PipelineSettings())
+        _ = try await s.claim("A/L0/001")
+        let journal = ImportJournal(storeURL: s.url)
+        try journal.record(.init(originalId: "A/L0/001", newId: "COPIA-A/L0/001", newBytes: 200, wasHDR: false,
+                                 quality: 0.6, meanPSNR: 40, lowPSNR: 37, testCopy: false))
+        try journal.record(.init(originalId: "B/L0/001", newId: "MAI-CREATA/L0/001", newBytes: 200, wasHDR: false,
+                                 quality: 0.6, meanPSNR: 40, lowPSNR: 37, testCopy: false))
+        let n = await s.recoverImports(journal) { $0 == "COPIA-A/L0/001" }
+        XCTAssertEqual(n, 1)
+        let a = await s.job("A/L0/001")
+        XCTAssertEqual(a?.newId, "COPIA-A/L0/001")
+        XCTAssertEqual(a?.quality, 0.6)
+        XCTAssertEqual(a?.state, .pending)                  // da riverificare, non da ricodificare
+        let b = await s.job("B/L0/001")
+        XCTAssertNil(b?.newId)                              // commit mai avvenuto: nessun collegamento
+        XCTAssertTrue(journal.entries().isEmpty)
+        let produced = await s.producedIdentifiers()
+        XCTAssertTrue(produced.contains("COPIA-A/L0/001"))  // esclusa dalle scansioni successive
+    }
+
+    func testRecoverImportsKeepsPreviousCopyArchived() async throws {
+        let dir = tmp()
+        let s = JobStore(url: dir.appendingPathComponent("jobs.json"))
+        try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "b", settings: PipelineSettings())
+        try await s.update("A/L0/001") { $0.newId = "VECCHIA/L0/001"; $0.state = .failed }
+        let journal = ImportJournal(storeURL: s.url)
+        try journal.record(.init(originalId: "A/L0/001", newId: "NUOVA/L0/001", newBytes: 200, wasHDR: false,
+                                 quality: 0.6, meanPSNR: 40, lowPSNR: 37, testCopy: true))
+        await s.recoverImports(journal) { _ in true }
+        let a = await s.job("A/L0/001")
+        XCTAssertEqual(a?.newId, "NUOVA/L0/001")
+        XCTAssertEqual(a?.archivedCopyIds, ["VECCHIA/L0/001"])
+        XCTAssertEqual(a?.testCopy, true)
+    }
+}

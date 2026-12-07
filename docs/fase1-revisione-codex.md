@@ -32,10 +32,8 @@ Test: 27 (unitari + integrazione su video reali), tutti verdi.
 | C4 | Libreria foto condivisa di iCloud non rilevabile con API pubbliche | SPEC §11 R11 |
 | C3 (parte) | Titolo/didascalia/parole chiave inseriti solo in Foto | SPEC §11 R12 |
 | I10 | La taratura (`calibrate_vt.py`) media i PSNR in dB e usa il minimo; l'app media in MSE e usa il 5° percentile. Le soglie vanno ricalcolate con la stessa aggregazione e alla risoluzione nativa | docs/ricerca-codec.md §Taratura |
-| I11 | Timeout dei download bloccati; budget disco condiviso tra download e codifica | RF-5/6 |
 | I12 | Stima per 60 fps e HDR in analisi (PhotoKit non li espone senza scaricare) | RF-3 |
 | I13 | Filtri del piano, confronto affiancato, funzione Annulla | §5.3–6, RF-16 |
-| I2 (parte) | Crash nell'istante tra il commit in Foto e la scrittura del registro: la copia resta fuori dal registro (il marcatore nel file c'è, ma la scansione non lo legge) | RF-12/19 |
 | m3 | Pausa automatica con batteria sotto il 20 % | RF-18 |
 
 ## Seconda revisione (verifica delle correzioni)
@@ -99,3 +97,10 @@ Corretti:
 - **Cambio di libreria di Foto:** la riconciliazione non tocca i lavori se manca anche la copia.
 
 Test: 36, tutti verdi.
+
+## Chiusi nella fase 2
+
+| # | Problema | Soluzione |
+|---|---|---|
+| I11 | Download bloccati e disco pieno | Il download usa `requestData` con un controllo di stallo: fermo da 180 s viene annullato e riprovato (fino a 3 volte). `DiskBudget` prenota per ogni video lo spazio per originale e copia più 2 GB di margine; se manca aspetta che un altro lavoro liberi il suo, altrimenti il video fallisce con "spazio su disco insufficiente". |
+| I2 | Crash tra il commit in Foto e la scrittura del registro | `ImportJournal`: l'id della copia si annota con una scrittura sincrona **dentro** la richiesta a Foto, prima del commit. Alla scansione `recoverImports` ricollega al lavoro le copie che esistono in Foto (da riverificare, senza ricodificare) e scarta le voci il cui commit non è avvenuto. |

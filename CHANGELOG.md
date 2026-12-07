@@ -8,7 +8,8 @@ Prima beta pubblica (SPEC §12, fase 2).
 - Compressione HEVC con VideoToolbox, qualità scelta per video con pavimento per preset e soglie PSNR tarate sul VMAF.
 - Verifica di ogni copia: tracce, fotogrammi mostrati (anche con pre-roll nella edit list), colore/HDR, metadati del file, qualità; rilettura dei metadati da Foto.
 - Eliminazione degli originali verificati con un'unica conferma, ricontrollo al momento dell'eliminazione; modalità revisione manuale.
-- Registro dei lavori con ripresa dopo interruzione, pausa, lotti separati.
+- Registro dei lavori con ripresa dopo interruzione, pausa, lotti separati; le copie importate in Foto poco prima di una chiusura improvvisa vengono ritrovate e riverificate, senza duplicati.
+- Download da iCloud fermi da 3 minuti interrotti e riprovati; spazio su disco prenotato per ogni video (originale e copia, più 2 GB di margine), così il disco non si riempie.
 - Rapporto diagnostico anonimo e link per le segnalazioni; controllo aggiornamenti su GitHub (disattivabile).
 
 ### Limiti noti

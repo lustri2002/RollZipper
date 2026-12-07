@@ -66,6 +66,8 @@ public struct CreationOptions {
     public var extraAlbumTitle: String?
     /// Album aggiuntivo già risolto (preferito al titolo: evita album omonimi creati in parallelo).
     public var extraAlbum: PHAssetCollection?
+    /// Chiamata **dentro** la richiesta, prima del commit, con l'id della copia (diario delle importazioni).
+    public var onPlaceholder: ((String) -> Void)?
     public init() {}
 }
 
@@ -137,6 +139,7 @@ public enum LibraryWriter {
 
             guard let ph = req.placeholderForCreatedAsset else { return }
             newId = ph.localIdentifier
+            options.onPlaceholder?(ph.localIdentifier)
             for album in albums {
                 PHAssetCollectionChangeRequest(for: album)?.addAssets([ph] as NSArray)
             }

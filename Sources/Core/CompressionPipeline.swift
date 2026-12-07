@@ -41,9 +41,12 @@ public enum PipelineError: Error, CustomStringConvertible {
     case excluded(SkipReason)
     case notWorthIt(Int64, Int64)
     case verification(String)
+    case noDiskSpace(Int64)
 
     public var description: String {
         switch self {
+        case .noDiskSpace(let n):
+            return String(format: "spazio su disco insufficiente: servono altri %.1f GB liberi", Double(n) / 1e9)
         case .assetMissing: return "il video non è più nella libreria"
         case .excluded(let r): return "escluso: \(r.label.lowercased())"
         case .notWorthIt(let a, let b): return "risparmio insufficiente (\(b * 100 / max(1, a)) % dell'originale)"
@@ -64,6 +67,8 @@ public actor CompressionPipeline {
     private var cancelled = false
     private var testAlbum: PHAssetCollection?
     private let onEvent: @Sendable (PipelineEvent) -> Void
+    private let budget: DiskBudget
+    private let journal: ImportJournal
 
     public init(store: JobStore, settings: PipelineSettings, workRoot: URL? = nil,
                 onEvent: @escaping @Sendable (PipelineEvent) -> Void) {
@@ -71,6 +76,8 @@ public actor CompressionPipeline {
         self.settings = settings
         self.workRoot = workRoot ?? FileManager.default.temporaryDirectory.appendingPathComponent("OSxPhotoCompressor", isDirectory: true)
         self.onEvent = onEvent
+        self.budget = DiskBudget(volume: self.workRoot)
+        self.journal = ImportJournal(storeURL: store.url)
     }
 
     public func cancel() { cancelled = true }
@@ -117,7 +124,7 @@ public actor CompressionPipeline {
         guard (try? await store.claim(id)) == true else { return }
         let dir = workRoot.appendingPathComponent(settings.batch, isDirectory: true)
             .appendingPathComponent(id.replacingOccurrences(of: "/", with: "_"), isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
+        var reservedBytes: Int64 = 0
         do {
             if let j = await store.job(id) { onEvent(.started(j)) }
 
@@ -151,7 +158,11 @@ public actor CompressionPipeline {
                 return
             }
 
-            // 1) download, con nuovi tentativi per gli errori di rete
+            // 1) spazio su disco per originale e copia, poi download con nuovi tentativi per gli errori di rete
+            let need = DiskBudget.need(forOriginal: await store.job(id)?.originalBytes ?? 0)
+            onEvent(.step(id, "In attesa di spazio su disco"))
+            try await budget.reserve(need, isCancelled: { await self.isCancelled })
+            reservedBytes = need
             onEvent(.step(id, "Download da iCloud"))
             let src = try await withRetry(attempts: 3) {
                 try await OriginalDownloader.download(asset: asset, to: dir) { p in self.onEvent(.progress(id, p)) }
@@ -203,11 +214,20 @@ public actor CompressionPipeline {
             var opts = CreationOptions()
             opts.extraAlbum = testAlbum
             opts.extraAlbumTitle = testAlbum == nil ? settings.testAlbumTitle : nil
+            let isTestRun = testAlbum != nil   // nell'album di prova: alla ripresa definitiva va archiviata
+            let entry = { (newId: String) in
+                ImportJournal.Entry(originalId: id, newId: newId, newBytes: outInfo.fileSize, wasHDR: info.isHDR,
+                                    quality: quality, meanPSNR: check.meanPSNR, lowPSNR: check.lowPSNR,
+                                    testCopy: isTestRun)
+            }
+            let journal = self.journal
+            opts.onPlaceholder = { newId in try? journal.record(entry(newId)) }
             let newId = try await LibraryWriter.createCompressedCopy(of: asset, fileURL: out, originalFilename: filename, options: opts)
             try await store.update(id) {
                 $0.newId = newId; $0.newBytes = outInfo.fileSize; $0.wasHDR = info.isHDR
                 $0.quality = quality; $0.meanPSNR = check.meanPSNR; $0.lowPSNR = check.lowPSNR
             }
+            journal.remove(id)
             try await verifyImported(newId: newId, original: original, filename: filename)
             if let album = testAlbum {
                 guard let copy = LibraryWriter.fetchAsset(localIdentifier: newId),
@@ -221,8 +241,12 @@ public actor CompressionPipeline {
         } catch {
             try? await store.update(id) { $0.state = .failed; $0.note = "\(error)" }
         }
+        try? FileManager.default.removeItem(at: dir)
+        if reservedBytes > 0 { await budget.release(reservedBytes) }
         if let j = await store.job(id) { onEvent(.finished(j)) }
     }
+
+    private var isCancelled: Bool { cancelled }
 
     static let sourceKey = "com.osxphotocompressor.source"
 
@@ -526,6 +550,8 @@ public enum OriginalsCleaner {
     /// Alla riapertura: un verificato il cui originale non c'è più (eliminazione completata in Foto
     /// ma registro non aggiornato, o rimozione fatta dall'utente) viene registrato come eliminato.
     public static func reconcile(store: JobStore) async {
+        // copie importate in Foto ma non arrivate nel registro (chiusura tra commit e salvataggio)
+        await store.recoverImports(ImportJournal(storeURL: store.url)) { LibraryWriter.fetchAsset(localIdentifier: $0) != nil }
         // eliminazione interrotta da una chiusura dell'app prima del salvataggio dell'esito
         for j in await store.verified() where j.deletionRequested == true {
             let origGone = LibraryWriter.fetchAsset(localIdentifier: j.originalId) == nil
