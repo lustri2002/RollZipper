@@ -94,14 +94,16 @@ struct ExcludedSection: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16, pinnedViews: []) {
+            // VStack, non LazyVStack: una griglia pigra dentro una pila pigra non viene disegnata scorrendo in fondo
+            VStack(alignment: .leading, spacing: 16) {
                 SectionHeader("Esclusi", subtitle: "Video che l'app non comprime, con il motivo.")
                 ForEach(model.excludedByReason, id: \.reason) { group in
                     Text("\(group.reason.label) · \(group.videos.count)").font(.title3.bold()).padding(.top, 6)
                     VideoGrid(group.videos) { c in
                         VStack(alignment: .leading, spacing: 3) {
                             VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
-                            Text(c.fileSize.bytes).font(.caption).foregroundStyle(.secondary)
+                            // i video condivisi non hanno una dimensione nota (Foto dà 0)
+                            if c.fileSize > 0 { Text(c.fileSize.bytes).font(.caption).foregroundStyle(.secondary) }
                         }
                     }
                 }

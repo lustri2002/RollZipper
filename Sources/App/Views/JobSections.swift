@@ -143,7 +143,7 @@ struct CompletedSection: View {
     var body: some View {
         let groups = model.completedGroups
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
                 SectionHeader("Completati", subtitle: groups.isEmpty ? "Ancora nessun video compresso in Foto." : nil)
                 if let n = model.lastDeletedCount, n > 0 {
                     // mai un invito a svuotare "Eliminati di recente": lì può esserci l'unica copia di un video
