@@ -166,9 +166,13 @@ struct CompletedSection: View {
                                          detail: "si ottiene eliminando gli originali", highlight: true)
                             }
                             if !model.verifiedJobs.isEmpty {
-                                Button("Elimina \(model.verifiedJobs.count) originali verificati…") { Task { await model.deleteOriginals() } }
-                                    .glassButton(prominent: true)
-                                    .disabled(!model.canStart)
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Button("Elimina \(model.verifiedJobs.count) originali verificati…") { Task { await model.deleteOriginals() } }
+                                        .glassButton(prominent: true)
+                                        .disabled(!model.canStart)
+                                    SpaceWarning()
+                                }
+                                .frame(maxWidth: 380, alignment: .leading)
                             }
                         }
                     }
