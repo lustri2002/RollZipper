@@ -25,7 +25,7 @@ public final class ComparisonSettings: @unchecked Sendable {
 }
 
 /// Istruzione unica per tutta la composizione: le due tracce e come raddrizzarle.
-final class ComparisonInstruction: NSObject, AVVideoCompositionInstructionProtocol {
+final class ComparisonInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
     let timeRange: CMTimeRange
     let enablePostProcessing = false
     let containsTweening = true

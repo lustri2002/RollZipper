@@ -257,22 +257,6 @@ struct AnalysisView: View {
     }
 }
 
-struct StatTile: View {
-    let title: String, value: String, detail: String
-    var highlight = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 26, weight: .semibold, design: .rounded))
-                .foregroundStyle(highlight ? Color.accentColor : .primary)
-            Text(detail).font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(0.5)))
-    }
-}
-
 // MARK: - avanzamento
 
 struct RunView: View {
