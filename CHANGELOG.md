@@ -1,5 +1,14 @@
 # Changelog
 
+## Non pubblicato
+
+- Nuova interfaccia in stile macOS: barra laterale con Panoramica, Da comprimere, Esclusi, Prova, In corso, Completati e Originali da rivedere; colori dell'icona e, su macOS 26, materiale Liquid Glass (su macOS 14 e 15 un materiale traslucido equivalente).
+- Miniature dei video come in Foto, lette solo dalla cache locale (nessun download da iCloud). Dopo l'eliminazione dell'originale si vede la miniatura della copia.
+- In corso: griglia dei video del lotto con l'avanzamento di ciascuno. Completati: lavori raggruppati per lotto, con i video non compressi e il motivo.
+- Confronto originale/copia per i video della prova: affiancati o a tendina, zoom fino a 4× con spostamento, fotogramma per fotogramma, colore e HDR come nell'originale.
+- La barra d'avanzamento della prova locale conta anche le copie verificate nella cartella (prima restava ferma).
+- Da provare su macOS 14 e 15: l'interfaccia è stata provata solo su macOS 27.
+
 ## 0.2.0-beta.1
 
 Prima beta pubblica (SPEC §12, fase 2).
