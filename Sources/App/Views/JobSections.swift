@@ -57,6 +57,12 @@ private func sizeLine(_ j: Job) -> some View {
     .font(.caption)
 }
 
+/// Motivo per cui un video non è stato compresso, sotto la cella.
+private func leftOutNote(_ j: Job) -> some View {
+    Text(j.note ?? (j.state == .failed ? "errore" : "saltato"))
+        .font(.caption).foregroundStyle(j.state == .failed ? .orange : .secondary).lineLimit(2)
+}
+
 // MARK: - In corso
 
 struct RunningSection: View {
@@ -118,13 +124,15 @@ struct TestSection: View {
                         .font(.callout).foregroundStyle(.secondary)
                     VideoGrid(items) { j in
                         JobCell(job: j) {
-                            HStack {
-                                sizeLine(j)
-                                Spacer(minLength: 2)
-                                if j.state == .checkedLocally {
+                            if j.state == .checkedLocally {
+                                HStack {
+                                    sizeLine(j)
+                                    Spacer(minLength: 2)
                                     Button("Confronta") { openWindow(id: "compare", value: j.originalId) }
                                         .controlSize(.small).glassButton()
                                 }
+                            } else {
+                                leftOutNote(j)
                             }
                         }
                     }
@@ -190,10 +198,7 @@ struct CompletedSection: View {
                     if !left.isEmpty {
                         Text("Non compressi · \(left.count)").font(.headline).padding(.top, 4)
                         VideoGrid(left) { j in
-                            JobCell(job: j) {
-                                Text(j.note ?? (j.state == .failed ? "errore" : "saltato"))
-                                    .font(.caption).foregroundStyle(j.state == .failed ? .orange : .secondary).lineLimit(2)
-                            }
+                            JobCell(job: j) { leftOutNote(j) }
                         }
                     }
                 }

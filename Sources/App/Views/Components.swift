@@ -20,7 +20,9 @@ struct VideoThumbnail: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image {
-                    Image(nsImage: image).resizable().scaledToFill()
+                    // scaledToFill esce dal quadrato: il ritaglio nasconde l'eccesso ma non lo rende
+                    // trasparente ai clic, che finirebbero sui pulsanti delle celle vicine
+                    Image(nsImage: image).resizable().scaledToFill().allowsHitTesting(false)
                 } else {
                     ZStack {
                         Rectangle().fill(.quaternary)
@@ -39,6 +41,7 @@ struct VideoThumbnail: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .opacity(dimmed ? 0.45 : 1)
             .task(id: id) { image = await ThumbnailLoader.shared.image(for: id) }
     }
@@ -192,7 +195,8 @@ struct JobBadge: View {
                 if let saved = savedPercent { caption("−\(saved) %").frame(maxHeight: .infinity, alignment: .bottom) }
             } else if job.state == .skipped {
                 corner("minus", .gray)
-                caption(job.note ?? "saltato").frame(maxHeight: .infinity, alignment: .bottom)
+                // il motivo è lungo e coprirebbe la durata: sta sotto la cella e nei dettagli
+                caption("saltato").frame(maxHeight: .infinity, alignment: .bottom)
             } else if job.state == .failed {
                 corner("exclamationmark", .orange)
                 caption("errore").frame(maxHeight: .infinity, alignment: .bottom)
