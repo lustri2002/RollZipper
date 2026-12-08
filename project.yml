@@ -23,6 +23,9 @@ targets:
     sources:
       - Sources/App
       - Sources/Core
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
       path: Sources/App/Info.plist
       properties:
