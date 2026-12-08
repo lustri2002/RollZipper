@@ -56,7 +56,7 @@ legge sia quello sia questo piano.
 
 ---
 
-### Compito 1: Conteggi del lotto, prova ricostruita, completati per lotto (Core)
+### Task 1: Conteggi del lotto, prova ricostruita, completati per lotto (Core)
 
 **File:**
 - Crea: `Sources/Core/BatchViews.swift`
@@ -134,7 +134,7 @@ final class InterfaceLogicTests: XCTestCase {
 - [ ] **Passo 4:** si rieseguono gli stessi test. Atteso: PASS.
 - [ ] **Passo 5:** commit `Conteggi del lotto, prova ricostruita dal registro, completati per lotto`.
 
-### Compito 2: Geometria del confronto (Core)
+### Task 2: Geometria del confronto (Core)
 
 **File:**
 - Crea: `Sources/Core/CompareLayout.swift`
@@ -184,7 +184,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
 - [ ] **Passo 4:** si eseguono i test. Atteso: PASS.
 - [ ] **Passo 5:** commit `Geometria del confronto: dimensioni, zoom, tendina`.
 
-### Compito 3: Compositore e composizione del confronto (Core)
+### Task 3: Compositore e composizione del confronto (Core)
 
 **File:**
 - Crea: `Sources/Core/ComparisonCompositor.swift` (impostazioni, istruzione, compositore)
@@ -262,7 +262,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
 - [ ] **Passo 5:** si esegue la suite completa. Atteso: i 65 test di prima più quelli nuovi passano.
 - [ ] **Passo 6:** commit `Compositore del confronto: stesso fotogramma, affiancati, tendina, zoom, HDR`.
 
-### Compito 4: Palette e strato di vetro (App)
+### Task 4: Palette e strato di vetro (App)
 
 **File:**
 - Crea: `Sources/App/Assets.xcassets/AccentColor.colorset`, `Gold.colorset`, `BackgroundTop.colorset`,
@@ -303,7 +303,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
   Atteso: nessun risultato.
 - [ ] **Passo 3:** commit `Palette dell'icona e strato di vetro compatibile con macOS 14`.
 
-### Compito 5: Stato della finestra in AppModel
+### Task 5: Stato della finestra in AppModel
 
 **File:**
 - Modifica: `Sources/App/AppModel.swift`
@@ -347,7 +347,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
   `BUILD SUCCEEDED`, tutti i test passano. Le viste vecchie compilano ancora: questo compito non le tocca.
 - [ ] **Passo 2:** commit `AppModel: sezione scelta, analisi dentro la finestra e a fine lavoro, avanzamento che conta la prova locale`.
 
-### Compito 6: Miniature e componenti condivisi (App)
+### Task 6: Miniature e componenti condivisi (App)
 
 **File:**
 - Crea: `Sources/App/ThumbnailLoader.swift`
@@ -389,7 +389,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
 - [ ] **Passo 2:** `grep -n "isNetworkAccessAllowed" Sources/App/ThumbnailLoader.swift`. Atteso: una riga con `= false`.
 - [ ] **Passo 3:** commit `Miniature da Foto senza download e componenti condivisi`.
 
-### Compito 7: Finestra con barra laterale e sezioni della libreria (App)
+### Task 7: Finestra con barra laterale e sezioni della libreria (App)
 
 **File:**
 - Crea: `Sources/App/Views/RootView.swift`, `Sources/App/Views/WelcomeCards.swift`,
@@ -441,7 +441,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
   e la CPU torna a riposo appena ci si ferma.
 - [ ] **Passo 7:** commit `Finestra con barra laterale, schede iniziali e sezioni della libreria`.
 
-### Compito 8: Foglio "Comprimi…" (App)
+### Task 8: Foglio "Comprimi…" (App)
 
 **File:**
 - Crea: `Sources/App/Views/CompressSheet.swift`
@@ -462,7 +462,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
   insieme alla scelta degli originali. Si chiude con Annulla, **senza avviare** il lavoro definitivo.
 - [ ] **Passo 3:** commit `Foglio di conferma con la scelta degli originali e tutti gli avvisi`.
 
-### Compito 9: Sezioni dei lavori (App)
+### Task 9: Sezioni dei lavori (App)
 
 **File:**
 - Crea: `Sources/App/Views/JobSections.swift`
@@ -503,7 +503,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
     mostra i video con "Confronta". Uno screenshot.
 - [ ] **Passo 3:** commit `Sezioni In corso, Prova, Completati e Originali da rivedere`.
 
-### Compito 10: Finestra del confronto (App)
+### Task 10: Finestra del confronto (App)
 
 **File:**
 - Crea: `Sources/App/Views/Compare/CompareView.swift`, `ComparePlayerModel.swift`, `PlayerLayerView.swift`
@@ -550,7 +550,7 @@ XCTAssertEqual(CompareLayout.wipeFraction(x: 2000, in: d), 1)
   messaggio, e l'app non si chiude.
 - [ ] **Passo 4:** commit `Confronto originale/copia: affiancati, tendina, zoom, fotogramma per fotogramma`.
 
-### Compito 11: Verifica finale e note
+### Task 11: Verifica finale e note
 
 **File:**
 - Modifica: `CHANGELOG.md` (una voce: nuova interfaccia, miniature, confronto, avanzamento della prova locale
