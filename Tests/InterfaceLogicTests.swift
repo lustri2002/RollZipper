@@ -56,6 +56,25 @@ final class InterfaceLogicTests: XCTestCase {
         XCTAssertEqual(g[1].jobs.map(\.originalId), ["a"])
     }
 
+    /// Dopo l'eliminazione l'originale è in "Eliminati di recente" e Foto non lo restituisce: la miniatura è della copia.
+    func testDisplayAssetUsesTheCopyOnceCompressedInPhotos() {
+        var deleted = job("o1", .originalDeleted, batch: "B"); deleted.newId = "c1"
+        var verified = job("o2", .verified, batch: "B"); verified.newId = "c2"
+        let local = job("o3", .checkedLocally, batch: "B")
+        let failed = job("o4", .failed, batch: "B", new: nil)
+        XCTAssertEqual(deleted.displayAssetId, "c1")
+        XCTAssertEqual(verified.displayAssetId, "c2")
+        XCTAssertEqual(local.displayAssetId, "o3")
+        XCTAssertEqual(failed.displayAssetId, "o4")
+    }
+
+    /// Completati mostra anche i video del lotto non compressi (saltati o falliti), con il motivo.
+    func testLeftOutListsSkippedAndFailedOfTheBatch() {
+        let all = [job("a", .verified, batch: "B"), job("c", .failed, batch: "B", new: nil),
+                   job("b", .skipped, batch: "B", new: nil), job("d", .skipped, batch: "X", new: nil)]
+        XCTAssertEqual(CompletedBatches.leftOut(all, batch: "B").map(\.originalId), ["b", "c"])
+    }
+
     // MARK: - geometria del confronto
 
     func testRenderSize() {

@@ -33,7 +33,7 @@ final class AppModel: ObservableObject {
     @Published var summary: LibrarySummary?
     @Published var settings = PipelineSettings()
     @Published var live: [String: LiveItem] = [:]
-    @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover(); updateLastTest() } }
+    @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover(); updateLastTest(); updateBatchCache() } }
     @Published var section: SidebarSection = .overview
     /// Video dell'ultima prova locale i cui file sono ancora nella cartella (saltati e falliti compresi).
     @Published private(set) var lastTestJobs: [Job] = []
@@ -47,7 +47,7 @@ final class AppModel: ObservableObject {
     @Published var message: String?
     @Published var lastDeletedCount: Int?
     /// Lotto del lavoro corrente: avanzamento, pulizia e ripresa agiscono solo su questo.
-    @Published var currentBatch: String?
+    @Published var currentBatch: String? { didSet { updateBatchCache() } }
     /// Lavoro interrotto trovato all'avvio (pausa, chiusura o crash), con le sue impostazioni salvate.
     @Published var resumable: PipelineSettings?
     /// Pausa chiesta prima che la pipeline esistesse: applicata appena parte.
@@ -138,7 +138,16 @@ final class AppModel: ObservableObject {
         guard !cleaning else { return false }
         switch phase { case .ready, .paused, .finished: return true; default: return false }
     }
-    var progress: BatchProgress { BatchProgress(jobs: batchJobs) }
+    /// Lotto corrente ordinato per nome e suo avanzamento: ricalcolati quando cambia il registro,
+    /// non a ogni aggiornamento d'avanzamento (che arriva a ogni fotogramma codificato).
+    private(set) var progress = BatchProgress(jobs: [])
+    private(set) var sortedBatchJobs: [Job] = []
+
+    private func updateBatchCache() {
+        let b = batchJobs
+        progress = BatchProgress(jobs: b)
+        sortedBatchJobs = b.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
+    }
     var completedGroups: [(batch: String, jobs: [Job])] { CompletedBatches.groups(jobs) }
 
     private func indexCandidates() {
@@ -260,14 +269,15 @@ final class AppModel: ObservableObject {
             return
         }
         phase = .finished(isTest: isTest)
+        // si guarda il risultato già durante la conferma di eliminazione (non "In corso" a lavoro finito)
+        section = isTest ? .test : .completed
         // eliminazione automatica: un'unica conferma di sistema per tutto il lotto (RF-15)
         if !isTest, s.deleteMode == .automatic, !jobs.filter({ $0.batch == batch && $0.state == .verified }).isEmpty {
             await deleteOriginals(batch: batch)
         } else if !isTest, s.deleteMode == .manualReview {
             await collectOriginals(batch: batch)
         }
-        // dopo l'eliminazione (o la raccolta): si guarda il risultato e si aggiorna l'analisi della libreria
-        section = isTest ? .test : .completed
+        // dopo l'eliminazione (o la raccolta) si aggiorna l'analisi della libreria
         await scan()
     }
 
@@ -284,6 +294,8 @@ final class AppModel: ObservableObject {
         case .step(let id, let s):
             live[id]?.step = s; live[id]?.progress = 0
         case .progress(let id, let p):
+            // al massimo un ridisegno per punto percentuale: l'evento arriva a ogni fotogramma
+            if let old = live[id]?.progress, abs(p - old) < 0.01, p < 1 { return }
             live[id]?.progress = p
         case .finished(let j):
             live[j.originalId] = nil
@@ -337,7 +349,8 @@ final class AppModel: ObservableObject {
     var potentialBytes: Int64 { batchJobs.filter { $0.state == .verified || $0.state == .checkedLocally }.reduce(0) { $0 + $1.savedBytes } }
 
     func deleteOriginals(batch explicit: String? = nil) async {
-        guard let batch = explicit ?? currentBatch, !cleaning else { return }
+        // mai durante un'analisi: `reconcile` riscriverebbe gli stati che l'eliminazione sta impostando
+        guard let batch = explicit ?? currentBatch, !cleaning, !scanning else { return }
         cleaning = true
         defer { cleaning = false }
         do {
@@ -349,7 +362,7 @@ final class AppModel: ObservableObject {
     }
 
     func collectOriginals(batch explicit: String? = nil) async {
-        guard let batch = explicit ?? currentBatch, !cleaning else { return }
+        guard let batch = explicit ?? currentBatch, !cleaning, !scanning else { return }
         cleaning = true
         defer { cleaning = false }
         do {

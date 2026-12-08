@@ -15,6 +15,15 @@ extension JobState {
     public var isCompressed: Bool { self == .verified || self == .originalDeleted || self == .checkedLocally }
 }
 
+extension Job {
+    /// Video di Foto da mostrare come miniatura: la copia quando è in Foto (dopo l'eliminazione l'originale
+    /// è in "Eliminati di recente" e Foto non lo restituisce), altrimenti l'originale.
+    public var displayAssetId: String {
+        if state == .verified || state == .originalDeleted, let n = newId { return n }
+        return originalId
+    }
+}
+
 /// Avanzamento di un lotto: conta anche i video della prova locale.
 public struct BatchProgress: Equatable {
     public let total: Int
@@ -59,5 +68,11 @@ public enum CompletedBatches {
         return Dictionary(grouping: done, by: { $0.batch! })
             .map { (batch: $0.key, jobs: $0.value.sorted { $0.updatedAt > $1.updatedAt }) }
             .sorted { ($0.jobs.first?.updatedAt ?? .distantPast) > ($1.jobs.first?.updatedAt ?? .distantPast) }
+    }
+
+    /// Video del lotto non compressi (saltati o falliti), per nome file: si mostrano con il motivo.
+    public static func leftOut(_ all: [Job], batch: String) -> [Job] {
+        all.filter { $0.batch == batch && ($0.state == .skipped || $0.state == .failed) }
+            .sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
     }
 }

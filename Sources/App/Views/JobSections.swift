@@ -16,7 +16,8 @@ private struct JobCell<Footer: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            VideoThumbnail(id: job.originalId, duration: model.candidatesById[job.originalId]?.durationSeconds,
+            VideoThumbnail(id: job.displayAssetId,
+                           duration: (model.candidatesById[job.originalId] ?? model.candidatesById[job.displayAssetId])?.durationSeconds,
                            dimmed: job.state == .pending)
                 .overlay { JobBadge(job: job, live: model.live[job.originalId]) }
                 .onTapGesture { showDetails = true }
@@ -63,7 +64,7 @@ struct RunningSection: View {
 
     var body: some View {
         let p = model.progress
-        let items = model.batchJobs.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
+        let items = model.sortedBatchJobs
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SectionHeader(model.isRunning ? "In corso" : "In pausa",
@@ -167,7 +168,7 @@ struct CompletedSection: View {
                             if !model.verifiedJobs.isEmpty {
                                 Button("Elimina \(model.verifiedJobs.count) originali verificati…") { Task { await model.deleteOriginals() } }
                                     .glassButton(prominent: true)
-                                    .disabled(model.cleaning || model.isWorking)
+                                    .disabled(!model.canStart)
                             }
                         }
                     }
@@ -178,6 +179,16 @@ struct CompletedSection: View {
                                 if j.state == .originalDeleted {
                                     Image(systemName: "trash").font(.caption2).foregroundStyle(.secondary).help("Originale eliminato")
                                 }
+                            }
+                        }
+                    }
+                    let left = CompletedBatches.leftOut(model.jobs, batch: g.batch)
+                    if !left.isEmpty {
+                        Text("Non compressi · \(left.count)").font(.headline).padding(.top, 4)
+                        VideoGrid(left) { j in
+                            JobCell(job: j) {
+                                Text(j.note ?? (j.state == .failed ? "errore" : "saltato"))
+                                    .font(.caption).foregroundStyle(j.state == .failed ? .orange : .secondary).lineLimit(2)
                             }
                         }
                     }
