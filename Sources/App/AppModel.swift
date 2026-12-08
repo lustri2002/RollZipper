@@ -42,6 +42,7 @@ final class AppModel: ObservableObject {
     /// Indici sui video della libreria, ricalcolati solo quando cambia l'analisi (non a ogni disegno).
     private(set) var candidatesById: [String: VideoCandidate] = [:]
     private(set) var eligibleBySize: [VideoCandidate] = []
+    private(set) var eligibleByDate: [VideoCandidate] = []
     private(set) var excludedByReason: [(reason: SkipReason, videos: [VideoCandidate])] = []
     @Published var message: String?
     @Published var lastDeletedCount: Int?
@@ -143,6 +144,7 @@ final class AppModel: ObservableObject {
     private func indexCandidates() {
         candidatesById = Dictionary(candidates.map { ($0.localIdentifier, $0) }, uniquingKeysWith: { a, _ in a })
         eligibleBySize = candidates.filter(\.isEligible).sorted { $0.fileSize > $1.fileSize }
+        eligibleByDate = eligibleBySize.sorted { ($0.creationDate ?? .distantPast) > ($1.creationDate ?? .distantPast) }
         excludedByReason = Dictionary(grouping: candidates.filter { $0.skipReason != nil }, by: { $0.skipReason! })
             .map { (reason: $0.key, videos: $0.value.sorted { $0.fileSize > $1.fileSize }) }
             .sorted { $0.videos.count > $1.videos.count }

@@ -1,0 +1,112 @@
+import SwiftUI
+
+// Sezioni della libreria: Panoramica, Da comprimere, Esclusi.
+
+struct OverviewSection: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                SectionHeader("Panoramica")
+                if let r = model.resumable {
+                    HStack {
+                        Image(systemName: "pause.circle").font(.title2).foregroundStyle(Palette.gold)
+                        Text(r.isTest ? "Una prova è rimasta a metà." : "Un lavoro di compressione è rimasto a metà.")
+                        Spacer()
+                        Button("Riprendi") { Task { await model.resume() } }
+                            .glassButton(prominent: true)
+                            .disabled(model.phase != .ready || model.cleaning)
+                    }
+                    .padding(12)
+                    .glassSurface(tint: Palette.gold)
+                }
+                if let s = model.summary {
+                    GlassGroup {
+                        HStack(alignment: .top, spacing: 12) {
+                            StatTile(title: "Video nella libreria", value: "\(s.videoCount)", detail: s.videoBytes.bytes)
+                            StatTile(title: "Da comprimere", value: "\(s.eligibleCount)", detail: s.eligibleBytes.bytes)
+                            StatTile(title: "Spazio recuperabile (stima)", value: s.estimatedSavings.bytes,
+                                     detail: s.eligibleBytes > 0 ? "−\(Int(Double(s.estimatedSavings) / Double(s.eligibleBytes) * 100)) % sui video compressi" : "",
+                                     highlight: true)
+                        }
+                    }
+                }
+                if !model.topVideos.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("I video più pesanti").font(.headline)
+                        ForEach(model.topVideos) { c in
+                            HStack(spacing: 10) {
+                                VideoThumbnail(id: c.localIdentifier).frame(width: 44)
+                                VStack(alignment: .leading) {
+                                    Text(c.filename).font(.system(.body, design: .monospaced))
+                                    Text(c.creationDate.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(c.fileSize.bytes)
+                                Text("→ ~\(c.estimatedOutputSize.bytes)").foregroundStyle(Palette.crimson)
+                            }
+                            .font(.callout)
+                        }
+                    }
+                    .padding(14)
+                    .glassSurface()
+                }
+                SafetyWarnings(expanded: false)
+            }
+            .padding(24)
+        }
+    }
+}
+
+struct ToCompressSection: View {
+    @EnvironmentObject var model: AppModel
+    @State private var byDate = false
+
+    var body: some View {
+        let items = byDate ? model.eligibleByDate : model.eligibleBySize
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader("Da comprimere",
+                              subtitle: model.summary.map { "\($0.eligibleCount) video · \($0.eligibleBytes.bytes) → circa \(($0.eligibleBytes - $0.estimatedSavings).bytes)" }) {
+                    Picker("Ordina", selection: $byDate) {
+                        Text("Per peso").tag(false)
+                        Text("Per data").tag(true)
+                    }
+                    .pickerStyle(.segmented).fixedSize()
+                }
+                VideoGrid(items) { c in
+                    VStack(alignment: .leading, spacing: 3) {
+                        VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
+                        Text(c.fileSize.bytes).font(.caption.weight(.semibold))
+                        Text("risparmio ~\(c.estimatedSavings.bytes)").font(.caption2).foregroundStyle(Palette.crimson)
+                    }
+                }
+            }
+            .padding(24)
+        }
+    }
+}
+
+struct ExcludedSection: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16, pinnedViews: []) {
+                SectionHeader("Esclusi", subtitle: "Video che l'app non comprime, con il motivo.")
+                ForEach(model.excludedByReason, id: \.reason) { group in
+                    Text("\(group.reason.label) · \(group.videos.count)").font(.title3.bold()).padding(.top, 6)
+                    VideoGrid(group.videos) { c in
+                        VStack(alignment: .leading, spacing: 3) {
+                            VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
+                            Text(c.fileSize.bytes).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .padding(24)
+        }
+    }
+}
