@@ -3,6 +3,11 @@ import Foundation
 import Photos
 import SwiftUI
 
+/// Voce selezionata nella barra laterale: decide solo cosa si guarda, non cosa è possibile (lo decide `phase`).
+enum SidebarSection: Hashable, CaseIterable {
+    case overview, toCompress, excluded, test, running, completed, review
+}
+
 /// Stato dell'app e orchestrazione dei passi del flusso (SPEC §5).
 @MainActor
 final class AppModel: ObservableObject {
@@ -24,11 +29,20 @@ final class AppModel: ObservableObject {
     }
 
     @Published var phase: Phase = .needsPermission
-    @Published var candidates: [VideoCandidate] = []
+    @Published var candidates: [VideoCandidate] = [] { didSet { indexCandidates() } }
     @Published var summary: LibrarySummary?
     @Published var settings = PipelineSettings()
     @Published var live: [String: LiveItem] = [:]
-    @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover() } }
+    @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover(); updateLastTest() } }
+    @Published var section: SidebarSection = .overview
+    /// Video dell'ultima prova locale i cui file sono ancora nella cartella (saltati e falliti compresi).
+    @Published private(set) var lastTestJobs: [Job] = []
+    /// Originali nell'album da rivedere, contati alla fine di ogni analisi.
+    @Published private(set) var reviewAlbumCount = 0
+    /// Indici sui video della libreria, ricalcolati solo quando cambia l'analisi (non a ogni disegno).
+    private(set) var candidatesById: [String: VideoCandidate] = [:]
+    private(set) var eligibleBySize: [VideoCandidate] = []
+    private(set) var excludedByReason: [(reason: SkipReason, videos: [VideoCandidate])] = []
     @Published var message: String?
     @Published var lastDeletedCount: Int?
     /// Lotto del lavoro corrente: avanzamento, pulizia e ripresa agiscono solo su questo.
@@ -91,7 +105,9 @@ final class AppModel: ObservableObject {
         await refreshJobs()
         if let e = await store.loadError { message = e }
         resumable = await store.resumableBatch()
+        reviewAlbumCount = OriginalsCleaner.reviewAlbumCount()
         phase = .ready
+        if section == .running, !isWorking { section = .overview }
         // sviluppo: `--autotest` avvia la prova dopo la prima analisi (nessuna eliminazione)
         if CommandLine.arguments.contains("--autotest"), !autotestStarted {
             autotestStarted = true
@@ -101,7 +117,40 @@ final class AppModel: ObservableObject {
     private var autotestStarted = false
 
     var eligible: [VideoCandidate] { candidates.filter(\.isEligible) }
-    var topVideos: [VideoCandidate] { Array(eligible.sorted { $0.fileSize > $1.fileSize }.prefix(15)) }
+    var topVideos: [VideoCandidate] { Array(eligibleBySize.prefix(15)) }
+
+    // MARK: - stato della finestra
+
+    /// Prima analisi all'avvio: si mostra a tutta finestra. Le successive avvengono dentro la finestra.
+    var isFirstScan: Bool { if case .scanning = phase { return summary == nil } else { return false } }
+    /// Avanzamento di un'analisi dentro la finestra (nil se non ce n'è una).
+    var inlineScanProgress: Double? {
+        if case .scanning(let p) = phase, summary != nil { return p } else { return nil }
+    }
+    var isWorking: Bool {
+        switch phase { case .running, .paused: return true; default: return false }
+    }
+    var isRunning: Bool { if case .running = phase { return true } else { return false } }
+    var canStart: Bool { phase == .ready && !cleaning }
+    /// "Rianalizza": fuori da un lavoro in corso e da un'analisi.
+    var canRescan: Bool {
+        guard !cleaning else { return false }
+        switch phase { case .ready, .paused, .finished: return true; default: return false }
+    }
+    var progress: BatchProgress { BatchProgress(jobs: batchJobs) }
+    var completedGroups: [(batch: String, jobs: [Job])] { CompletedBatches.groups(jobs) }
+
+    private func indexCandidates() {
+        candidatesById = Dictionary(candidates.map { ($0.localIdentifier, $0) }, uniquingKeysWith: { a, _ in a })
+        eligibleBySize = candidates.filter(\.isEligible).sorted { $0.fileSize > $1.fileSize }
+        excludedByReason = Dictionary(grouping: candidates.filter { $0.skipReason != nil }, by: { $0.skipReason! })
+            .map { (reason: $0.key, videos: $0.value.sorted { $0.fileSize > $1.fileSize }) }
+            .sorted { $0.videos.count > $1.videos.count }
+    }
+
+    private func updateLastTest() {
+        lastTestJobs = LastLocalTest.jobs(in: jobs, fileExists: { FileManager.default.fileExists(atPath: $0) })
+    }
     /// La prova sceglie solo video non ancora compressi: quelli già verificati (anche in una prova
     /// precedente) o in corso non entrerebbero nel lotto, che resterebbe vuoto.
     var testSet: [VideoCandidate] {
@@ -136,10 +185,15 @@ final class AppModel: ObservableObject {
         guard phase == .ready || isPaused else { return }
         let previous = phase
         phase = .running(isTest: false)   // prenota prima del primo await: un secondo clic non fa nulla
+        section = .running
         var s: PipelineSettings?
         if let r = resumable { s = r }
         else if let b = currentBatch { s = await store.settings(batch: b) }
-        guard let s else { message = "Impostazioni del lavoro interrotto non trovate."; phase = previous; return }
+        guard let s else {
+            message = "Impostazioni del lavoro interrotto non trovate."; phase = previous
+            if !isWorking { section = .overview }
+            return
+        }
         resumable = nil
         await run(s)
     }
@@ -149,6 +203,7 @@ final class AppModel: ObservableObject {
     private func start(_ items: [VideoCandidate], isTest: Bool) async {
         // la fase cambia prima del primo await: un secondo clic non avvia un secondo lavoro
         phase = .running(isTest: isTest)
+        section = .running
         pauseRequested = false
         var s = settings
         s.batch = UUID().uuidString
@@ -159,6 +214,7 @@ final class AppModel: ObservableObject {
         } catch {
             message = "Registro non scrivibile: \(error.localizedDescription)"
             phase = .ready
+            section = .overview
             return
         }
         resumable = nil
@@ -166,6 +222,7 @@ final class AppModel: ObservableObject {
         if await store.jobs(batch: s.batch).isEmpty {
             message = isTest ? "Tutti i video scelti per la prova sono già stati compressi." : "Nessun video da comprimere: sono già tutti compressi."
             phase = .ready
+            section = .overview
             return
         }
         // nuova prova locale: si svuota la cartella, così resta solo l'ultima prova
@@ -207,6 +264,9 @@ final class AppModel: ObservableObject {
         } else if !isTest, s.deleteMode == .manualReview {
             await collectOriginals(batch: batch)
         }
+        // dopo l'eliminazione (o la raccolta): si guarda il risultato e si aggiorna l'analisi della libreria
+        section = isTest ? .test : .completed
+        await scan()
     }
 
     func pause() async {

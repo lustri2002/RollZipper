@@ -848,6 +848,12 @@ public enum OriginalsCleaner {
         do { _ = try await updateReviewAlbum(store: store, adding: []); return true } catch { return false }
     }
 
+    /// Quanti originali sono nell'album da rivedere (0 se l'album non c'è).
+    public static func reviewAlbumCount() -> Int {
+        guard let album = existingReviewAlbum() else { return 0 }
+        return PHAsset.fetchAssets(in: album, options: LibraryWriter.includingHidden).count
+    }
+
     private static func existingReviewAlbum() -> PHAssetCollection? {
         (UserDefaults.standard.dictionary(forKey: technicalKey) as? [String: String])?[reviewAlbumTitle]
             .flatMap { PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject }
