@@ -16,10 +16,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "873DAD8E0B508F2E0280B8FD"
-               BuildableName = "OSxPhotoCompressor.app"
-               BlueprintName = "OSxPhotoCompressor"
-               ReferencedContainer = "container:OSxPhotoCompressor.xcodeproj">
+               BlueprintIdentifier = "DFCF91059EA57C6F04953F00"
+               BuildableName = "RollZipper.app"
+               BlueprintName = "RollZipper"
+               ReferencedContainer = "container:RollZipper.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,10 +33,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "873DAD8E0B508F2E0280B8FD"
-            BuildableName = "OSxPhotoCompressor.app"
-            BlueprintName = "OSxPhotoCompressor"
-            ReferencedContainer = "container:OSxPhotoCompressor.xcodeproj">
+            BlueprintIdentifier = "DFCF91059EA57C6F04953F00"
+            BuildableName = "RollZipper.app"
+            BlueprintName = "RollZipper"
+            ReferencedContainer = "container:RollZipper.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -45,10 +45,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "A2BB5543D2F558D2348A0F06"
-               BuildableName = "OSxPhotoCompressorTests.xctest"
-               BlueprintName = "OSxPhotoCompressorTests"
-               ReferencedContainer = "container:OSxPhotoCompressor.xcodeproj">
+               BlueprintIdentifier = "A365D0817C14EB0C62209CAD"
+               BuildableName = "RollZipperTests.xctest"
+               BlueprintName = "RollZipperTests"
+               ReferencedContainer = "container:RollZipper.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -69,10 +69,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "873DAD8E0B508F2E0280B8FD"
-            BuildableName = "OSxPhotoCompressor.app"
-            BlueprintName = "OSxPhotoCompressor"
-            ReferencedContainer = "container:OSxPhotoCompressor.xcodeproj">
+            BlueprintIdentifier = "DFCF91059EA57C6F04953F00"
+            BuildableName = "RollZipper.app"
+            BlueprintName = "RollZipper"
+            ReferencedContainer = "container:RollZipper.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -86,10 +86,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "873DAD8E0B508F2E0280B8FD"
-            BuildableName = "OSxPhotoCompressor.app"
-            BlueprintName = "OSxPhotoCompressor"
-            ReferencedContainer = "container:OSxPhotoCompressor.xcodeproj">
+            BlueprintIdentifier = "DFCF91059EA57C6F04953F00"
+            BuildableName = "RollZipper.app"
+            BlueprintName = "RollZipper"
+            ReferencedContainer = "container:RollZipper.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

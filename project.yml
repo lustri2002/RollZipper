@@ -1,6 +1,6 @@
-name: OSxPhotoCompressor
+name: RollZipper
 options:
-  bundleIdPrefix: com.osxphotocompressor
+  bundleIdPrefix: com.rollzipper
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
@@ -14,10 +14,10 @@ settings:
     ENABLE_HARDENED_RUNTIME: NO
     MARKETING_VERSION: "0.2.0"
     # versione completa con eventuale pre-release (es. 0.2.0-beta.1): la CI la imposta dal tag
-    OSXPC_RELEASE: "0.2.0-beta.1"
+    ROLLZIPPER_RELEASE: "0.2.0-beta.1"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  OSxPhotoCompressor:
+  RollZipper:
     type: application
     platform: macOS
     sources:
@@ -29,13 +29,13 @@ targets:
     info:
       path: Sources/App/Info.plist
       properties:
-        CFBundleDisplayName: OSxPhotoCompressor
+        CFBundleDisplayName: RollZipper
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        OSXPCRelease: "$(OSXPC_RELEASE)"
+        RollZipperRelease: "$(ROLLZIPPER_RELEASE)"
         LSApplicationCategoryType: public.app-category.photography
-        NSPhotoLibraryUsageDescription: "OSxPhotoCompressor analizza e comprime i video della tua libreria Foto. Tutto avviene sul tuo Mac."
-        NSPhotoLibraryAddUsageDescription: "OSxPhotoCompressor aggiunge alla libreria le versioni compresse dei tuoi video."
+        NSPhotoLibraryUsageDescription: "RollZipper analizza e comprime i video della tua libreria Foto. Tutto avviene sul tuo Mac."
+        NSPhotoLibraryAddUsageDescription: "RollZipper aggiunge alla libreria le versioni compresse dei tuoi video."
 
   # Fase 0 (SPEC §11/§12): app di verifica tecnica per R1/R2/R3 ed encoder nativo.
   PhotoKitSpike:
@@ -51,7 +51,7 @@ targets:
         NSPhotoLibraryUsageDescription: "Spike: legge e scarica i video di test dalla libreria Foto."
         NSPhotoLibraryAddUsageDescription: "Spike: importa i video compressi di test."
 
-  OSxPhotoCompressorTests:
+  RollZipperTests:
     type: bundle.unit-test
     platform: macOS
     sources:
@@ -62,10 +62,10 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
 
 schemes:
-  OSxPhotoCompressor:
+  RollZipper:
     build:
       targets:
-        OSxPhotoCompressor: all
+        RollZipper: all
     test:
       targets:
-        - OSxPhotoCompressorTests
+        - RollZipperTests

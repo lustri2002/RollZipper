@@ -42,7 +42,7 @@ jobs:
           if [ -n "$(git status --porcelain)" ]; then git status --short; echo "::error::file generati diversi da project.yml"; exit 1; fi
 
       - name: Test
-        run: xcodebuild test -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor -derivedDataPath build
+        run: xcodebuild test -project RollZipper.xcodeproj -scheme RollZipper -derivedDataPath build
 
       - name: Build Release (firma ad-hoc)
         env:
@@ -50,19 +50,19 @@ jobs:
           SHORT: ${{ steps.v.outputs.short }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          xcodebuild -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor -configuration Release \
+          xcodebuild -project RollZipper.xcodeproj -scheme RollZipper -configuration Release \
             -derivedDataPath build \
-            MARKETING_VERSION="$SHORT" OSXPC_RELEASE="$FULL" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            MARKETING_VERSION="$SHORT" ROLLZIPPER_RELEASE="$FULL" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             CODE_SIGN_IDENTITY=- build
-          codesign --verify --deep --strict build/Build/Products/Release/OSxPhotoCompressor.app
+          codesign --verify --deep --strict build/Build/Products/Release/RollZipper.app
 
       - name: Zip e SHA-256
         env:
           FULL: ${{ steps.v.outputs.full }}
         run: |
           mkdir -p dist
-          ditto -c -k --keepParent build/Build/Products/Release/OSxPhotoCompressor.app "dist/OSxPhotoCompressor-$FULL.zip"
-          (cd dist && shasum -a 256 "OSxPhotoCompressor-$FULL.zip" > "OSxPhotoCompressor-$FULL.zip.sha256")
+          ditto -c -k --keepParent build/Build/Products/Release/RollZipper.app "dist/RollZipper-$FULL.zip"
+          (cd dist && shasum -a 256 "RollZipper-$FULL.zip" > "RollZipper-$FULL.zip.sha256")
 
       - name: Note di rilascio dal CHANGELOG
         env:
@@ -72,13 +72,13 @@ jobs:
             /^## / { if (found) exit; if ($0 == h) { found=1; next } }
             found { print }' CHANGELOG.md > dist/notes.md
           if ! [ -s dist/notes.md ]; then echo "::error::manca la sezione '## $FULL' in CHANGELOG.md"; exit 1; fi
-          SHA="$(cut -d' ' -f1 "dist/OSxPhotoCompressor-$FULL.zip.sha256")"
+          SHA="$(cut -d' ' -f1 "dist/RollZipper-$FULL.zip.sha256")"
           cat >> dist/notes.md <<NOTES
 
           ---
           **Installazione (beta, non notarizzata):** scompatta lo zip e apri l'app; macOS la blocca. Vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**. Concedi l'accesso completo a Foto: con la firma ad-hoc va ridato a ogni aggiornamento. Inizia dalla **Prova**.
 
-          SHA-256 dello zip: \`$SHA\` — verifica con \`shasum -a 256 OSxPhotoCompressor-$FULL.zip\`
+          SHA-256 dello zip: \`$SHA\` — verifica con \`shasum -a 256 RollZipper-$FULL.zip\`
           NOTES
 
       - uses: actions/upload-artifact@v4
@@ -108,5 +108,5 @@ jobs:
           args=()
           [ "$PRE" = "true" ] && args+=(--prerelease)
           gh release create "$TAG" "${args[@]}" --verify-tag \
-            --title "OSxPhotoCompressor $FULL" --notes-file dist/notes.md \
-            "dist/OSxPhotoCompressor-$FULL.zip" "dist/OSxPhotoCompressor-$FULL.zip.sha256"
+            --title "RollZipper $FULL" --notes-file dist/notes.md \
+            "dist/RollZipper-$FULL.zip" "dist/RollZipper-$FULL.zip.sha256"

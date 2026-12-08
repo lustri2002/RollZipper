@@ -32,7 +32,7 @@ jobs:
           fi
 
       - name: Build
-        run: xcodebuild -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor -configuration Release -derivedDataPath build build
+        run: xcodebuild -project RollZipper.xcodeproj -scheme RollZipper -configuration Release -derivedDataPath build build
 
       - name: Test (i test d'integrazione si saltano senza video di prova)
-        run: xcodebuild test -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor -derivedDataPath build
+        run: xcodebuild test -project RollZipper.xcodeproj -scheme RollZipper -derivedDataPath build

@@ -88,7 +88,7 @@ public class ComparisonCompositor: NSObject, AVVideoCompositing {
               let ob = request.sourceFrame(byTrackID: ins.originalID),
               let cb = request.sourceFrame(byTrackID: ins.copyID),
               let out = request.renderContext.newPixelBuffer() else {
-            request.finish(with: NSError(domain: "OSxPhotoCompressor.Confronto", code: 1,
+            request.finish(with: NSError(domain: "RollZipper.Confronto", code: 1,
                                          userInfo: [NSLocalizedDescriptionKey: "Fotogramma del confronto non disponibile"]))
             return
         }

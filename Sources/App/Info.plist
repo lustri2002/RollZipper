@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>OSxPhotoCompressor</string>
+	<string>RollZipper</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,10 +23,10 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.photography</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>OSxPhotoCompressor aggiunge alla libreria le versioni compresse dei tuoi video.</string>
+	<string>RollZipper aggiunge alla libreria le versioni compresse dei tuoi video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>OSxPhotoCompressor analizza e comprime i video della tua libreria Foto. Tutto avviene sul tuo Mac.</string>
-	<key>OSXPCRelease</key>
-	<string>$(OSXPC_RELEASE)</string>
+	<string>RollZipper analizza e comprime i video della tua libreria Foto. Tutto avviene sul tuo Mac.</string>
+	<key>RollZipperRelease</key>
+	<string>$(ROLLZIPPER_RELEASE)</string>
 </dict>
 </plist>

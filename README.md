@@ -1,4 +1,4 @@
-# OSxPhotoCompressor
+# RollZipper
 
 **Free up iCloud space by re-compressing the videos in your Apple Photos library — on your Mac, with every date, place and album kept intact.**
 
@@ -32,10 +32,10 @@ In our tests the verified copies were **~79 % smaller** (1.97 GB → 0.41 GB on 
 
 ## Install (beta)
 
-1. Download `OSxPhotoCompressor-<version>.zip` from [Releases](https://github.com/lustri2002/OSxPhotoCompressor/releases) and unzip it.
+1. Download `RollZipper-<version>.zip` from [Releases](https://github.com/lustri2002/RollZipper/releases) and unzip it.
 2. Optional: check the download against the SHA-256 published in the release notes:
    ```bash
-   shasum -a 256 OSxPhotoCompressor-<version>.zip
+   shasum -a 256 RollZipper-<version>.zip
    ```
 3. The app is **not notarized**: it is a free open-source project without a paid Apple Developer ID, so macOS blocks it the first time. Try to open it, then go to **System Settings → Privacy & Security** and click **Open Anyway**. If you prefer, build it yourself from the source.
 4. Grant **Full Access** to Photos. Because the app is ad-hoc signed, macOS will ask again after each update.
@@ -49,8 +49,8 @@ In the app: **Help → Copia rapporto diagnostico** (or the button at the end of
 ```bash
 brew install xcodegen
 xcodegen generate
-xcodebuild -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor -configuration Release build
-xcodebuild test -project OSxPhotoCompressor.xcodeproj -scheme OSxPhotoCompressor
+xcodebuild -project RollZipper.xcodeproj -scheme RollZipper -configuration Release build
+xcodebuild test -project RollZipper.xcodeproj -scheme RollZipper
 ```
 
 Integration tests run only if sample videos are present (see `Tests/TranscodeIntegrationTests.swift`); otherwise they are skipped.
@@ -65,9 +65,9 @@ To check copies independently of the app, `tools/confronta-metadati.py` compares
 
 ## Italiano
 
-**OSxPhotoCompressor libera spazio su iCloud ricomprimendo i video della libreria Foto, sul tuo Mac, senza perdere date, luoghi e album.**
+**RollZipper libera spazio su iCloud ricomprimendo i video della libreria Foto, sul tuo Mac, senza perdere date, luoghi e album.**
 
-- **Beta pubblica:** inizia con la **Prova**, che comprime pochi video e li mette nell'album "OSxPhotoCompressor — Prova" senza eliminare nulla.
+- **Beta pubblica:** inizia con la **Prova**, che comprime pochi video e li mette nell'album "RollZipper — Prova" senza eliminare nulla.
 - Ogni copia viene verificata (fotogrammi, durata, colore, qualità visiva, metadati) e riletta da Foto prima che l'originale possa essere eliminato, con **un'unica conferma** di sistema. Gli originali restano 30 giorni in "Eliminati di recente" **Se lo spazio iCloud è pieno, Foto può eliminare subito, sia quando elimina l'app sia quando elimini tu: libera spazio iCloud prima di eliminare.**
 - L'elaborazione avviene sul tuo Mac e l'app non invia video, foto o metadati; le copie finiscono in Foto e, se usi Foto di iCloud, si sincronizzano come gli altri video. L'unica connessione dell'app è il controllo degli aggiornamenti su GitHub, senza cookie né identificativi (GitHub vede l'indirizzo IP); si disattiva in **Impostazioni** (⌘,).
 - **Libreria foto condivisa di iCloud:** le app non possono riconoscerla; se la usi, durante la beta scegli "Raccogli in un album".

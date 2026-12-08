@@ -1,6 +1,6 @@
 # Specifica — App macOS per comprimere i video della libreria Foto / iCloud
 
-> Nome di lavoro: **OSxPhotoCompressor** (provvisorio, da verificare disponibilità marchio e dominio)
+> Nome: **RollZipper** (dall'8 dicembre 2026; nome di lavoro precedente: OSxPhotoCompressor)
 > Versione documento: 0.1 — 6 dicembre 2026
 > Origine: prototipo testato su una libreria reale (34.680 elementi, 144 GB su iCloud, 4.684 video = 94,7 GB)
 
@@ -263,7 +263,7 @@ L'app **non** va sul Mac App Store: è un progetto **open source pubblicato su G
     - gratis, ma Gatekeeper blocca la prima apertura (tasto destro → Apri, oppure `xattr -dr com.apple.quarantine`);
     - il permesso a Foto va riconcesso a ogni aggiornamento;
     - va spiegato chiaramente nel README.
-- **Homebrew:** cask `brew install --cask osxphotocompressor`, prima in un tap personale e poi, con abbastanza utenti, in `homebrew/cask`.
+- **Homebrew:** cask `brew install --cask rollzipper`, prima in un tap personale e poi, con abbastanza utenti, in `homebrew/cask`.
 - **Aggiornamenti:** controllo all'avvio dell'ultima release via API GitHub, con un avviso "nuova versione disponibile". In seguito si può passare a Sparkle con un appcast generato dalla CI.
 
 ### Sostenibilità
@@ -326,7 +326,7 @@ L'app **non** va sul Mac App Store: è un progetto **open source pubblicato su G
 
 ## 13. Domande aperte
 
-1. Nome definitivo e verifica del marchio.
+1. ~~Nome definitivo~~: **RollZipper** (8/12/2026). Resta da verificare il marchio.
 2. Licenza: MIT (massima libertà) o GPL-3.0 (le versioni derivate restano aperte)? Con solo framework Apple nessuna delle due è imposta.
 3. Iscriversi all'Apple Developer Program (99 €/anno) per firma e notarizzazione, o partire con firma ad-hoc?
 4. Repository personale o organizzazione GitHub dedicata?

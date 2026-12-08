@@ -2,7 +2,7 @@ import AVFoundation
 import XCTest
 
 /// Test d'integrazione su video reali. Si eseguono solo se esiste la cartella indicata da
-/// OSXPC_SAMPLES (default: spike-output/samples nella radice del repo), con i file chiamati per ruolo:
+/// ROLLZIPPER_SAMPLES (default: spike-output/samples nella radice del repo), con i file chiamati per ruolo:
 /// - `sdr-1440p30-fullrange.mov`: 1440p30 H.264 full range
 /// - `hdr-4k60-hlg.mov`: 4K60 HEVC HLG 10 bit
 /// - `sdr-1080p30-hevc.mov`: 1080p30 HEVC
@@ -20,7 +20,7 @@ import XCTest
 final class TranscodeIntegrationTests: XCTestCase {
 
     private var samplesDir: URL {
-        if let p = ProcessInfo.processInfo.environment["OSXPC_SAMPLES"] { return URL(fileURLWithPath: p) }
+        if let p = ProcessInfo.processInfo.environment["ROLLZIPPER_SAMPLES"] { return URL(fileURLWithPath: p) }
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("spike-output/samples")
     }
@@ -33,7 +33,7 @@ final class TranscodeIntegrationTests: XCTestCase {
         return f
     }
 
-    private var tmp: URL { FileManager.default.temporaryDirectory.appendingPathComponent("osxpc-it-\(UUID().uuidString)") }
+    private var tmp: URL { FileManager.default.temporaryDirectory.appendingPathComponent("rollzipper-it-\(UUID().uuidString)") }
 
     /// Qualità costante su SDR 8 bit: il writer accetta la chiave, la qualità misurata cresce con q.
     func testConstantQualitySDRSampleAndPSNR() async throws {

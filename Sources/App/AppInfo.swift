@@ -4,7 +4,7 @@ import OSLog
 
 /// Informazioni sul progetto e controllo degli aggiornamenti (SPEC §9).
 enum AppInfo {
-    static let repository = "lustri2002/OSxPhotoCompressor"
+    static let repository = "lustri2002/RollZipper"
     static var repositoryURL: URL { URL(string: "https://github.com/\(repository)")! }
     static var newIssueURL: URL { URL(string: "https://github.com/\(repository)/issues/new/choose")! }
 
@@ -14,7 +14,7 @@ enum AppInfo {
     }
     /// Versione completa, con l'eventuale pre-release (es. 0.2.0-beta.1).
     static var release: String {
-        Bundle.main.object(forInfoDictionaryKey: "OSXPCRelease") as? String
+        Bundle.main.object(forInfoDictionaryKey: "RollZipperRelease") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 }
@@ -24,7 +24,7 @@ enum AppInfo {
 /// GitHub (che vede comunque l'indirizzo IP), disattivabile. Qualunque errore equivale a "nessun avviso".
 enum UpdateChecker {
     static let enabledKey = "checkForUpdates"
-    private static let log = Logger(subsystem: "OSxPhotoCompressor", category: "updates")
+    private static let log = Logger(subsystem: "RollZipper", category: "updates")
 
     struct Release: Decodable { let tag_name: String; let html_url: String; let draft: Bool }
 
@@ -37,7 +37,7 @@ enum UpdateChecker {
         guard enabled else { return nil }
         var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(AppInfo.repository)/releases?per_page=10")!)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("OSxPhotoCompressor", forHTTPHeaderField: "User-Agent")
+        req.setValue("RollZipper", forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 10
         req.httpShouldHandleCookies = false
         let session = URLSession(configuration: .ephemeral)   // niente cookie, cache o credenziali

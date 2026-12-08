@@ -82,7 +82,7 @@ final class SpikeRunner: ObservableObject {
                 let name = item.original?.originalFilename ?? "\(uuid).MOV"
                 let dst = compressed.appendingPathComponent(uuid).appendingPathComponent(((name as NSString).deletingPathExtension) + ".MOV")
 
-                var extra = [VideoTranscoder.metadataItem(key: "com.osxphotocompressor.source", value: uuid)]
+                var extra = [VideoTranscoder.metadataItem(key: "com.rollzipper.source", value: uuid)]
                 if doImport {   // R2: titolo/didascalia/keyword scritti nel file
                     extra += [
                         VideoTranscoder.metadataItem(identifier: .quickTimeMetadataTitle, value: "Spike titolo"),
