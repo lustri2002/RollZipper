@@ -43,7 +43,11 @@ struct VideoThumbnail: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .opacity(dimmed ? 0.45 : 1)
-            .task(id: id) { image = await ThumbnailLoader.shared.image(for: id) }
+            .task(id: id) {
+                // una richiesta annullata (cambio di video nella cella) non sovrascrive quella nuova
+                let img = await ThumbnailLoader.shared.image(for: id)
+                if !Task.isCancelled { image = img }
+            }
     }
 }
 

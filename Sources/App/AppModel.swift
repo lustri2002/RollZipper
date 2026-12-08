@@ -33,12 +33,15 @@ final class AppModel: ObservableObject {
     @Published var summary: LibrarySummary?
     @Published var settings = PipelineSettings()
     @Published var live: [String: LiveItem] = [:]
-    @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover(); updateLastTest(); updateBatchCache() } }
+    @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover(); updateLastTest(); updateBatchCache(); updateCompleted() } }
     @Published var section: SidebarSection = .overview
     /// Video dell'ultima prova locale i cui file sono ancora nella cartella (saltati e falliti compresi).
     @Published private(set) var lastTestJobs: [Job] = []
     /// Originali nell'album da rivedere, contati alla fine di ogni analisi.
     @Published private(set) var reviewAlbumCount = 0
+    /// L'ultimo controllo dell'album da rivedere non è riuscito: finché un'analisi non riesce,
+    /// la sezione non invita a eliminarne i video.
+    @Published private(set) var reviewAlbumCheckFailed = false
     /// Indici sui video della libreria, ricalcolati solo quando cambia l'analisi (non a ogni disegno).
     private(set) var candidatesById: [String: VideoCandidate] = [:]
     private(set) var eligibleBySize: [VideoCandidate] = []
@@ -92,7 +95,8 @@ final class AppModel: ObservableObject {
         defer { scanning = false }
         phase = .scanning(0)
         await OriginalsCleaner.reconcile(store: store)
-        if await !OriginalsCleaner.sanitizeReviewAlbum(store: store) {
+        reviewAlbumCheckFailed = await !OriginalsCleaner.sanitizeReviewAlbum(store: store)
+        if reviewAlbumCheckFailed {
             message = "Non è stato possibile ricontrollare l'album \"\(OriginalsCleaner.reviewAlbumTitle)\": non eliminarne i video finché un'altra analisi non riesce."
         }
         let produced = await store.producedIdentifiers()
@@ -148,7 +152,18 @@ final class AppModel: ObservableObject {
         progress = BatchProgress(jobs: b)
         sortedBatchJobs = b.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
     }
-    var completedGroups: [(batch: String, jobs: [Job])] { CompletedBatches.groups(jobs) }
+    /// Completati: gruppi e non compressi ricalcolati quando cambia il registro, non a ogni ridisegno
+    /// (durante un lavoro la finestra si ridisegna a ogni punto percentuale di ogni video).
+    private(set) var completedGroups: [(batch: String, jobs: [Job], date: Date)] = []
+    private(set) var leftOutByBatch: [String: [Job]] = [:]
+
+    private func updateCompleted() {
+        completedGroups = CompletedBatches.groups(jobs)
+        leftOutByBatch = Dictionary(uniqueKeysWithValues: completedGroups.map { ($0.batch, CompletedBatches.leftOut(jobs, batch: $0.batch)) })
+    }
+
+    /// Il lotto corrente è concluso (nessun video da elaborare): solo allora si eliminano o raccolgono gli originali.
+    var currentBatchIsComplete: Bool { progress.isComplete }
 
     private func indexCandidates() {
         candidatesById = Dictionary(candidates.map { ($0.localIdentifier, $0) }, uniquingKeysWith: { a, _ in a })
@@ -179,21 +194,21 @@ final class AppModel: ObservableObject {
     // MARK: - compressione
 
     func startTest() async {
-        guard phase == .ready else { return }
+        guard phase == .ready, !cleaning else { return }
         let set = testSet
         guard !set.isEmpty else { message = "Nessun video adatto alla prova."; return }
         await start(set, isTest: true)
     }
 
     func startAll() async {
-        guard phase == .ready else { return }
+        guard phase == .ready, !cleaning else { return }
         await start(eligible, isTest: false)
     }
 
     /// Riprende il lavoro interrotto **con le impostazioni salvate del suo lotto**
     /// (preset, modalità di eliminazione, prova o definitivo), non con quelle a schermo.
     func resume() async {
-        guard phase == .ready || isPaused else { return }
+        guard phase == .ready || isPaused, !cleaning else { return }
         let previous = phase
         phase = .running(isTest: false)   // prenota prima del primo await: un secondo clic non fa nulla
         section = .running
@@ -208,6 +223,8 @@ final class AppModel: ObservableObject {
         resumable = nil
         await run(s)
     }
+
+    private func isComplete(_ batch: String) -> Bool { BatchProgress(jobs: jobs.filter { $0.batch == batch }).isComplete }
 
     private var isPaused: Bool { if case .paused = phase { return true } else { return false } }
 
@@ -349,8 +366,9 @@ final class AppModel: ObservableObject {
     var potentialBytes: Int64 { batchJobs.filter { $0.state == .verified || $0.state == .checkedLocally }.reduce(0) { $0 + $1.savedBytes } }
 
     func deleteOriginals(batch explicit: String? = nil) async {
-        // mai durante un'analisi: `reconcile` riscriverebbe gli stati che l'eliminazione sta impostando
-        guard let batch = explicit ?? currentBatch, !cleaning, !scanning else { return }
+        // mai durante un'analisi: `reconcile` riscriverebbe gli stati che l'eliminazione sta impostando;
+        // mai su un lotto in pausa (dopo "Pausa" e "Rianalizza" l'app torna pronta con il lotto a metà)
+        guard let batch = explicit ?? currentBatch, !cleaning, !scanning, isComplete(batch) else { return }
         cleaning = true
         defer { cleaning = false }
         do {
@@ -362,7 +380,7 @@ final class AppModel: ObservableObject {
     }
 
     func collectOriginals(batch explicit: String? = nil) async {
-        guard let batch = explicit ?? currentBatch, !cleaning, !scanning else { return }
+        guard let batch = explicit ?? currentBatch, !cleaning, !scanning, isComplete(batch) else { return }
         cleaning = true
         defer { cleaning = false }
         do {

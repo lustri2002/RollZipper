@@ -48,7 +48,8 @@ final class ThumbnailLoader {
 
     private func asset(for id: String) -> PHAsset? {
         if let a = assets[id] { return a }
-        let a = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
+        // come l'analisi: anche i video nascosti (le opzioni predefinite li escludono)
+        let a = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: LibraryWriter.includingHidden).firstObject
         assets[id] = a
         return a
     }

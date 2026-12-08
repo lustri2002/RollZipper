@@ -24,6 +24,8 @@ final class ComparePlayerModel: ObservableObject {
     private let settings = ComparisonSettings()
     private var composition: ComparisonComposition?
     private var timeObserver: Any?
+    /// Finestra chiusa: un caricamento ancora in corso non installa più nulla.
+    private var stopped = false
 
     init(original: URL, copy: URL) {
         self.original = original
@@ -34,14 +36,17 @@ final class ComparePlayerModel: ObservableObject {
         guard composition == nil else { return }
         do {
             let c = try await ComparisonComposition.make(original: original, copy: copy, settings: settings)
+            let d = try await c.asset.load(.duration).seconds
+            // tutto ciò che attende è finito: da qui niente sospensioni fino all'osservatore
+            guard !stopped, !Task.isCancelled else { return }
             composition = c
             isHDR = c.isHDR
+            duration = d
             let item = AVPlayerItem(asset: c.asset)
             let vc = c.videoComposition()
             item.videoComposition = vc
             renderSize = vc.renderSize
             player.replaceCurrentItem(with: item)
-            duration = try await c.asset.load(.duration).seconds
             timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
                 MainActor.assumeIsolated {
                     guard let self else { return }
@@ -55,6 +60,7 @@ final class ComparePlayerModel: ObservableObject {
     }
 
     func stop() {
+        stopped = true
         player.pause()
         if let o = timeObserver { player.removeTimeObserver(o); timeObserver = nil }
     }

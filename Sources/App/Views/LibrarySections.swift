@@ -20,6 +20,12 @@ struct OverviewSection: View {
                     }
                     .padding(12)
                     .glassSurface(tint: Palette.gold)
+                    // riprendere un lavoro automatico può portare dritto alla conferma di eliminazione
+                    if !r.isTest, r.deleteMode == .automatic {
+                        Text("Alla fine del lavoro gli originali verificati verranno eliminati, con un'unica conferma di macOS.")
+                            .font(.callout)
+                        SpaceWarning()
+                    }
                 }
                 if let s = model.summary {
                     GlassGroup {

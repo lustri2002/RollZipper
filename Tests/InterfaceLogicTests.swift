@@ -5,8 +5,8 @@ import XCTest
 /// ricostruzione della prova locale, lotti completati, geometria del confronto.
 final class InterfaceLogicTests: XCTestCase {
     private func job(_ id: String, _ s: JobState, batch: String, bytes: Int64 = 100, new: Int64? = 40,
-                     copy: String? = nil, orig: String? = nil, at t: TimeInterval = 0) -> Job {
-        var j = Job(originalId: id, filename: "\(id).MOV", originalBytes: bytes, batch: batch)
+                     copy: String? = nil, orig: String? = nil, at t: TimeInterval = 0, test: Bool = false) -> Job {
+        var j = Job(originalId: id, filename: "\(id).MOV", originalBytes: bytes, isTest: test, batch: batch)
         j.state = s; j.newBytes = new; j.localCopyPath = copy; j.localOriginalPath = orig
         j.updatedAt = Date(timeIntervalSince1970: t); return j
     }
@@ -26,10 +26,10 @@ final class InterfaceLogicTests: XCTestCase {
 
     /// La sezione Prova è l'ultimo lotto di prova i cui file sono ancora nella cartella, saltati e falliti compresi.
     func testLastLocalTestIsTheNewestBatchWithFiles() {
-        let all = [job("old", .checkedLocally, batch: "B1", copy: "/x/old-c", orig: "/x/old-o", at: 10),
-                   job("n1", .checkedLocally, batch: "B2", copy: "/x/n1-c", orig: "/x/n1-o", at: 20),
-                   job("n3", .failed, batch: "B2", new: nil, at: 22),
-                   job("n2", .skipped, batch: "B2", new: nil, at: 21),
+        let all = [job("old", .checkedLocally, batch: "B1", copy: "/x/old-c", orig: "/x/old-o", at: 10, test: true),
+                   job("n1", .checkedLocally, batch: "B2", copy: "/x/n1-c", orig: "/x/n1-o", at: 20, test: true),
+                   job("n3", .failed, batch: "B2", new: nil, at: 22, test: true),
+                   job("n2", .skipped, batch: "B2", new: nil, at: 21, test: true),
                    job("def", .verified, batch: "B3", at: 30)]
         let present: Set = ["/x/n1-c", "/x/n1-o"]
         let r = LastLocalTest.jobs(in: all, fileExists: present.contains)
@@ -38,11 +38,39 @@ final class InterfaceLogicTests: XCTestCase {
 
     /// Un video della prova con un file sparito (cancellato a mano, cartella svuotata) esce dalla Prova.
     func testLastLocalTestSkipsJobsWithMissingFiles() {
-        let all = [job("a", .checkedLocally, batch: "B", copy: "/x/a-c", orig: "/x/a-o"),
-                   job("b", .checkedLocally, batch: "B", copy: "/x/b-c", orig: "/x/b-o")]
+        let all = [job("a", .checkedLocally, batch: "B", copy: "/x/a-c", orig: "/x/a-o", test: true),
+                   job("b", .checkedLocally, batch: "B", copy: "/x/b-c", orig: "/x/b-o", test: true)]
         let present: Set = ["/x/a-c", "/x/a-o", "/x/b-c"]
         XCTAssertEqual(LastLocalTest.jobs(in: all, fileExists: present.contains).map(\.originalId), ["a"])
         XCTAssertTrue(LastLocalTest.jobs(in: all, fileExists: { _ in false }).isEmpty)
+    }
+
+    /// Una prova in cui nessun video è stato compresso (tutti saltati) resta visibile con i motivi,
+    /// invece delle istruzioni iniziali; la prova in corso conta solo con video conclusi.
+    func testLastLocalTestWithoutCopiesShowsTheSkippedOnes() {
+        let all = [job("old", .checkedLocally, batch: "B1", copy: "/x/old-c", orig: "/x/old-o", at: 10, test: true),
+                   job("s2", .skipped, batch: "B2", new: nil, at: 21, test: true),
+                   job("s1", .failed, batch: "B2", new: nil, at: 20, test: true),
+                   job("p", .pending, batch: "B3", new: nil, at: 30, test: true)]
+        let r = LastLocalTest.jobs(in: all, fileExists: { _ in true })
+        XCTAssertEqual(r.map(\.originalId), ["s1", "s2"])
+    }
+
+    /// Un lotto definitivo senza copie riuscite compare comunque in Completati (vuoto, con i non compressi).
+    func testCompletedGroupsIncludeBatchesWithoutCopies() {
+        let all = [job("a", .verified, batch: "B1", at: 10), job("s", .skipped, batch: "B2", new: nil, at: 50),
+                   job("t", .skipped, batch: "T", new: nil, at: 60, test: true)]
+        let g = CompletedBatches.groups(all)
+        XCTAssertEqual(g.map(\.batch), ["B2", "B1"])
+        XCTAssertTrue(g[0].jobs.isEmpty)
+        XCTAssertEqual(g[0].date, Date(timeIntervalSince1970: 50))
+    }
+
+    /// Eliminazione e raccolta solo su un lotto concluso: un lotto in pausa ha ancora video da elaborare.
+    func testBatchIsCompleteOnlyWhenEveryVideoIsFinished() {
+        XCTAssertTrue(BatchProgress(jobs: [job("a", .verified, batch: "B"), job("b", .skipped, batch: "B", new: nil)]).isComplete)
+        XCTAssertFalse(BatchProgress(jobs: [job("a", .verified, batch: "B"), job("b", .pending, batch: "B", new: nil)]).isComplete)
+        XCTAssertFalse(BatchProgress(jobs: []).isComplete)
     }
 
     /// Completati: solo i video compressi in Foto, il lotto più recente in cima.

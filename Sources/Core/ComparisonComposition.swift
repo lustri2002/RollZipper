@@ -85,6 +85,8 @@ public final class ComparisonComposition {
         let vc = AVMutableVideoComposition()
         vc.customVideoCompositorClass = isHDR ? ComparisonCompositorHDR.self : ComparisonCompositor.self
         vc.frameDuration = frameDuration
+        // i tempi dei fotogrammi sono quelli dell'originale (anche a cadenza variabile): un passo è un fotogramma vero
+        vc.sourceTrackIDForFrameTiming = instruction.originalID
         vc.renderSize = CompareLayout.renderSize(source: orientedSize, mode: settings.snapshot.mode)
         vc.instructions = [instruction]
         if let p = color.primaries { vc.colorPrimaries = p }

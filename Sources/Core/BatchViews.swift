@@ -43,31 +43,45 @@ public struct BatchProgress: Equatable {
     }
 
     public var fraction: Double { total > 0 ? Double(done) / Double(total) : 0 }
+    /// Ogni video del lotto è concluso: solo allora si possono eliminare o raccogliere gli originali.
+    public var isComplete: Bool { total > 0 && done == total }
 }
 
-/// L'ultima prova locale, ricostruita dal registro: il lotto dell'ultima copia ancora presente nella
-/// cartella della prova (che si svuota a ogni nuova prova).
+/// L'ultima prova locale, ricostruita dal registro: il lotto di prova con il video concluso più di recente
+/// (anche senza copie riuscite, così i motivi dei saltati restano visibili). Le copie i cui file non sono
+/// più nella cartella (che si svuota a ogni nuova prova) restano fuori.
 public enum LastLocalTest {
     public static func jobs(in all: [Job], fileExists: (String) -> Bool) -> [Job] {
         func hasFiles(_ j: Job) -> Bool {
             guard let c = j.localCopyPath, let o = j.localOriginalPath else { return false }
             return fileExists(c) && fileExists(o)
         }
-        let kept = all.filter { $0.state == .checkedLocally && hasFiles($0) }
-        guard let batch = kept.max(by: { $0.updatedAt < $1.updatedAt })?.batch else { return [] }
-        return all
-            .filter { $0.batch == batch && ($0.state != .checkedLocally || hasFiles($0)) }
-            .sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
+        let finished = all.filter { $0.isTest && $0.state.isFinished && $0.batch != nil }
+        guard let batch = finished.max(by: { $0.updatedAt < $1.updatedAt })?.batch else { return [] }
+        let kept = finished.filter { $0.batch == batch && ($0.state != .checkedLocally || hasFiles($0)) }
+        // tutte le copie sparite (cartella svuotata a mano): non resta niente da confrontare
+        if !kept.contains(where: { $0.state == .checkedLocally }),
+           finished.contains(where: { $0.batch == batch && $0.state == .checkedLocally }) { return [] }
+        return kept.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
     }
 }
 
-/// Video compressi in Foto raggruppati per lotto, il più recente prima.
+/// Lotti definitivi raggruppati, il più recente prima: i video compressi in Foto e, a parte, quelli
+/// non compressi con il motivo. Un lotto senza copie riuscite compare lo stesso.
 public enum CompletedBatches {
-    public static func groups(_ all: [Job]) -> [(batch: String, jobs: [Job])] {
-        let done = all.filter { ($0.state == .verified || $0.state == .originalDeleted) && $0.batch != nil }
-        return Dictionary(grouping: done, by: { $0.batch! })
-            .map { (batch: $0.key, jobs: $0.value.sorted { $0.updatedAt > $1.updatedAt }) }
-            .sorted { ($0.jobs.first?.updatedAt ?? .distantPast) > ($1.jobs.first?.updatedAt ?? .distantPast) }
+    public static func groups(_ all: [Job]) -> [(batch: String, jobs: [Job], date: Date)] {
+        let shown = all.filter { j in
+            guard j.batch != nil else { return false }
+            if j.state == .verified || j.state == .originalDeleted { return true }
+            return !j.isTest && (j.state == .skipped || j.state == .failed)
+        }
+        var result: [(batch: String, jobs: [Job], date: Date)] = []
+        for (batch, js) in Dictionary(grouping: shown, by: { $0.batch! }) {
+            let compressed = js.filter { $0.state == .verified || $0.state == .originalDeleted }
+            let newest: Date = js.map(\.updatedAt).max() ?? .distantPast
+            result.append((batch: batch, jobs: compressed.sorted { $0.updatedAt > $1.updatedAt }, date: newest))
+        }
+        return result.sorted { $0.date > $1.date }
     }
 
     /// Video del lotto non compressi (saltati o falliti), per nome file: si mostrano con il motivo.

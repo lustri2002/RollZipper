@@ -168,7 +168,12 @@ final class ComparisonIntegrationTests: XCTestCase {
         let d = try await cmp.asset.load(.duration).seconds
         XCTAssertEqual(d, 29.0 / 30.0, accuracy: 0.002)
         let img = try await frame(cmp.asset, cmp.videoComposition(), at: 28.0 / 30.0)
-        XCTAssertLessThan(meanAbsDiff(img, inPane(marker, right: false), img, inPane(marker, right: true)), 4)
+        // ciascun riquadro mostra proprio l'ultimo fotogramma comune (non il penultimo in entrambi)
+        let ro = try await frame(AVURLAsset(url: o), nil, at: 28.0 / 30.0), rc = try await frame(AVURLAsset(url: c), nil, at: 28.0 / 30.0)
+        let early = try await frame(AVURLAsset(url: o), nil, at: 27.0 / 30.0)
+        XCTAssertGreaterThan(meanAbsDiff(ro, marker, early, marker), 4, "i due fotogrammi di riferimento devono distinguersi")
+        XCTAssertLessThan(meanAbsDiff(img, inPane(marker, right: false), ro, marker), 4)
+        XCTAssertLessThan(meanAbsDiff(img, inPane(marker, right: true), rc, marker), 4)
     }
 
     func testMissingFileThrows() async throws {

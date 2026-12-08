@@ -37,8 +37,8 @@ In our tests the verified copies were **~79 % smaller** (1.97 GB → 0.41 GB on 
    ```bash
    shasum -a 256 OSxPhotoCompressor-<version>.zip
    ```
-3. The beta is **not notarized** (no Apple Developer ID yet), so macOS blocks it the first time. Try to open it, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
-4. Grant **Full Access** to Photos. Because the beta is ad-hoc signed, macOS will ask again after each update.
+3. The app is **not notarized**: it is a free open-source project without a paid Apple Developer ID, so macOS blocks it the first time. Try to open it, then go to **System Settings → Privacy & Security** and click **Open Anyway**. If you prefer, build it yourself from the source.
+4. Grant **Full Access** to Photos. Because the app is ad-hoc signed, macOS will ask again after each update.
 
 ## Report a problem
 

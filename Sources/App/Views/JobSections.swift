@@ -163,9 +163,13 @@ struct CompletedSection: View {
                 }
                 ForEach(groups, id: \.batch) { g in
                     let isCurrent = g.batch == model.currentBatch
-                    let date = g.jobs.first?.updatedAt.formatted(date: .abbreviated, time: .shortened) ?? ""
-                    Text("Lavoro del \(date) · \(g.jobs.count) video").font(.title3.bold()).padding(.top, 6)
-                    if isCurrent, !model.batchJobs.contains(where: \.isTest) {
+                    let date = g.date.formatted(date: .abbreviated, time: .shortened)
+                    Text("Lavoro del \(date) · \(g.jobs.count) video compressi").font(.title3.bold()).padding(.top, 6)
+                    if isCurrent, !model.batchJobs.contains(where: \.isTest), !model.currentBatchIsComplete {
+                        Text("Lavoro in pausa: gli originali si potranno eliminare quando tutti i video del lavoro saranno elaborati.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    if isCurrent, !model.batchJobs.contains(where: \.isTest), model.currentBatchIsComplete {
                         HStack(spacing: 12) {
                             if model.freedBytes > 0 {
                                 StatTile(title: "Spazio liberato", value: model.freedBytes.bytes, detail: "", highlight: true)
@@ -194,7 +198,7 @@ struct CompletedSection: View {
                             }
                         }
                     }
-                    let left = CompletedBatches.leftOut(model.jobs, batch: g.batch)
+                    let left = model.leftOutByBatch[g.batch] ?? []
                     if !left.isEmpty {
                         Text("Non compressi · \(left.count)").font(.headline).padding(.top, 4)
                         VideoGrid(left) { j in
@@ -226,6 +230,11 @@ struct ReviewSection: View {
                 SectionHeader("Originali da rivedere")
                 VStack(alignment: .leading, spacing: 10) {
                     Text("\(model.reviewAlbumCount) originali nell'album \"\(OriginalsCleaner.reviewAlbumTitle)\"").font(.title3.bold())
+                    if model.reviewAlbumCheckFailed {
+                        Label("L'ultimo controllo dell'album non è riuscito: non eliminarne i video finché un'altra analisi (\"Rianalizza\") non riesce.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
                     Text("Con la scelta \"Raccogli in un album, li elimino io\" gli originali dei video compressi e verificati finiscono in questo album. Controlla in Foto le copie compresse, poi elimina gli originali dall'album quando vuoi.")
                     SpaceWarning()
                     Button("Apri Foto") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }
