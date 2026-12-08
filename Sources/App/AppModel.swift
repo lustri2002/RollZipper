@@ -42,6 +42,10 @@ final class AppModel: ObservableObject {
     let store = JobStore(url: JobStore.defaultURL())
     private var pipeline: CompressionPipeline?
     static let testAlbum = OriginalsCleaner.testAlbumTitle
+    /// Beta: la prova non importa nulla in Foto (e quindi in iCloud). Copie e originali restano nella
+    /// cartella della prova, svuotata a ogni nuova prova, per confrontarli.
+    static let localTests = true
+    static var localTestFolder: URL { CompressionPipeline.localTestFolder }
 
     /// Nuova versione disponibile su GitHub (controllo all'avvio, disattivabile).
     @Published var update: (version: String, url: URL)?
@@ -88,7 +92,7 @@ final class AppModel: ObservableObject {
         if let e = await store.loadError { message = e }
         resumable = await store.resumableBatch()
         phase = .ready
-        // sviluppo: `--autotest` avvia la prova dopo la prima analisi (solo album di prova, nessuna eliminazione)
+        // sviluppo: `--autotest` avvia la prova dopo la prima analisi (nessuna eliminazione)
         if CommandLine.arguments.contains("--autotest"), !autotestStarted {
             autotestStarted = true
             await startTest()
@@ -101,8 +105,15 @@ final class AppModel: ObservableObject {
     /// La prova sceglie solo video non ancora compressi: quelli già verificati (anche in una prova
     /// precedente) o in corso non entrerebbero nel lotto, che resterebbe vuoto.
     var testSet: [VideoCandidate] {
-        let done = Set(jobs.filter { [.verified, .originalDeleted, .running].contains($0.state) }.map(\.originalId))
-        return LibraryScanner.pickTestSet(candidates.filter { !done.contains($0.localIdentifier) })
+        let done = Set(jobs.filter { [.verified, .originalDeleted, .running, .checkedLocally].contains($0.state) }.map(\.originalId))
+        let open = candidates.filter { !done.contains($0.localIdentifier) }
+        // sviluppo: `--prova-ampia N` sceglie N video brevi e vari invece dei 5 rappresentativi
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--prova-ampia") {
+            let n = args.indices.contains(i + 1) ? Int(args[i + 1]) ?? 40 : 40
+            return LibraryScanner.pickVariedSet(open, count: n)
+        }
+        return LibraryScanner.pickTestSet(open)
     }
 
     // MARK: - compressione
@@ -141,7 +152,8 @@ final class AppModel: ObservableObject {
         pauseRequested = false
         var s = settings
         s.batch = UUID().uuidString
-        s.testAlbumTitle = isTest ? Self.testAlbum : nil
+        s.testAlbumTitle = isTest && !Self.localTests ? Self.testAlbum : nil
+        s.localTestFolder = isTest && Self.localTests ? Self.localTestFolder.path : nil
         do {
             try await store.enqueue(items.map { ($0.localIdentifier, $0.filename, $0.fileSize) }, batch: s.batch, settings: s)
         } catch {
@@ -156,11 +168,16 @@ final class AppModel: ObservableObject {
             phase = .ready
             return
         }
+        // nuova prova locale: si svuota la cartella, così resta solo l'ultima prova
+        if let folder = s.localTestFolder {
+            do { try CompressionPipeline.emptyLocalTestFolder(URL(fileURLWithPath: folder, isDirectory: true)) }
+            catch { message = "Impossibile svuotare la cartella della prova: \(error.localizedDescription)" }
+        }
         await run(s)
     }
 
     private func run(_ s: PipelineSettings) async {
-        let isTest = s.testAlbumTitle != nil
+        let isTest = s.isTest
         let batch = s.batch          // il lotto di questa esecuzione: la pulizia usa questo, non `currentBatch`
         phase = .running(isTest: isTest)
         currentBatch = batch
@@ -255,7 +272,7 @@ final class AppModel: ObservableObject {
 
     /// Spazio già liberato (originali eliminati) e risparmio ancora potenziale (copie verificate).
     var freedBytes: Int64 { batchJobs.filter { $0.state == .originalDeleted }.reduce(0) { $0 + $1.savedBytes } }
-    var potentialBytes: Int64 { batchJobs.filter { $0.state == .verified }.reduce(0) { $0 + $1.savedBytes } }
+    var potentialBytes: Int64 { batchJobs.filter { $0.state == .verified || $0.state == .checkedLocally }.reduce(0) { $0 + $1.savedBytes } }
 
     func deleteOriginals(batch explicit: String? = nil) async {
         guard let batch = explicit ?? currentBatch, !cleaning else { return }

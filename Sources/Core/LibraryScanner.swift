@@ -11,6 +11,7 @@ public enum SkipReason: String, Codable, CaseIterable {
     case alreadyProcessed     // prodotto da questa app
     case alreadyEfficient     // bitrate già vicino all'obiettivo
     case unknownSize
+    case nonStandardMetadata  // riscritto da ffmpeg o simili: metadati che la copia perderebbe
 
     public var label: String {
         switch self {
@@ -22,6 +23,7 @@ public enum SkipReason: String, Codable, CaseIterable {
         case .alreadyProcessed: return "Già compresso"
         case .alreadyEfficient: return "Già leggero"
         case .unknownSize: return "Dimensione sconosciuta"
+        case .nonStandardMetadata: return "Metadati non standard"
         }
     }
 }
@@ -178,6 +180,36 @@ public enum LibraryScanner {
         add(short.filter(\.hasLocation).max { $0.estimatedSavings < $1.estimatedSavings })
         add(short.first { min($0.pixelWidth, $0.pixelHeight) < 1000 })
         for c in short.sorted(by: { $0.estimatedSavings > $1.estimatedSavings }) { add(c) }
+        return picked
+    }
+
+    /// Prova ampia (solo sviluppo): `count` video brevi il più possibile diversi tra loro. I video si
+    /// dividono in gruppi per risoluzione, anno (dispositivi e app diversi), luogo e durata, e si
+    /// prende a turno uno per gruppo; dentro un gruppo l'ordine è fisso ma mescolato, così due avvii
+    /// scelgono gli stessi video e il lotto non pesca solo i più recenti o i più grandi.
+    public static func pickVariedSet(_ candidates: [VideoCandidate], count: Int, maxDuration: Double = 90) -> [VideoCandidate] {
+        let e = candidates.filter { $0.isEligible && $0.durationSeconds > 0 && $0.durationSeconds <= maxDuration }
+        func resolution(_ c: VideoCandidate) -> Int {
+            switch min(c.pixelWidth, c.pixelHeight) { case 2000...: 3; case 1000..<2000: 2; case 700..<1000: 1; default: 0 }
+        }
+        func year(_ c: VideoCandidate) -> Int {
+            c.creationDate.map { Calendar(identifier: .gregorian).component(.year, from: $0) } ?? 0
+        }
+        func key(_ c: VideoCandidate) -> String {
+            "\(resolution(c))-\(year(c))-\(c.hasLocation)-\(c.durationSeconds <= 15)"
+        }
+        // FNV-1a: stabile tra un avvio e l'altro (hashValue di Swift cambia a ogni esecuzione)
+        func mix(_ s: String) -> UInt64 {
+            s.utf8.reduce(0xcbf29ce484222325) { ($0 ^ UInt64($1)) &* 0x100000001b3 }
+        }
+        var groups = Dictionary(grouping: e, by: key).mapValues { $0.sorted { mix($0.localIdentifier) < mix($1.localIdentifier) } }
+        let order = groups.keys.sorted { mix($0) < mix($1) }
+        var picked: [VideoCandidate] = []
+        while picked.count < count, groups.values.contains(where: { !$0.isEmpty }) {
+            for k in order where picked.count < count {
+                if let c = groups[k]?.first { picked.append(c); groups[k]?.removeFirst() }
+            }
+        }
         return picked
     }
 }

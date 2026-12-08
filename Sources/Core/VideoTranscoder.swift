@@ -17,6 +17,10 @@ public struct SourceVideoInfo: Codable {
     public var yCbCrMatrix: String?
     public var rotationDegrees: Int
     public var audioTrackCount: Int
+    /// Pixel non quadrati: [orizzontale, verticale] come nell'originale; nil se 1:1.
+    public var pixelAspect: [Int]? = nil
+    /// Apertura pulita (zona da mostrare): larghezza, altezza e scostamenti; nil se assente.
+    public var cleanAperture: [String: Double]? = nil
 
     public var currentBitrate: Double { durationSeconds > 0 ? Double(fileSize) * 8 / durationSeconds : 0 }
     public var isHDR: Bool {
@@ -61,6 +65,8 @@ public enum VideoTranscoder {
         let fileSize = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
 
         var info = SourceVideoInfo(
+            // solo di riserva: `naturalSize` è già corretta per i pixel non quadrati (640 → 639), sotto si
+            // prendono le dimensioni codificate dal formato
             width: Int(size.width), height: Int(size.height), nominalFPS: Double(fps),
             durationSeconds: duration, fileSize: fileSize ?? 0, codec: "?",
             tenBit: false, fullRange: false, colorPrimaries: nil, transferFunction: nil, yCbCrMatrix: nil,
@@ -70,7 +76,23 @@ public enum VideoTranscoder {
         if let fd = formats.first {
             let sub = CMFormatDescriptionGetMediaSubType(fd)
             info.codec = fourCC(sub)
+            let dim = CMVideoFormatDescriptionGetDimensions(fd)
+            if dim.width > 0, dim.height > 0 { info.width = Int(dim.width); info.height = Int(dim.height) }
             let ext = CMFormatDescriptionGetExtensions(fd) as? [String: Any] ?? [:]
+            if let par = ext[kCMFormatDescriptionExtension_PixelAspectRatio as String] as? [String: Any],
+               let h = (par[kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing as String] as? NSNumber)?.intValue,
+               let v = (par[kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String] as? NSNumber)?.intValue,
+               h > 0, v > 0, h != v {
+                info.pixelAspect = [h, v]
+            }
+            if let clap = ext[kCMFormatDescriptionExtension_CleanAperture as String] as? [String: Any] {
+                var c: [String: Double] = [:]
+                for k in [kCMFormatDescriptionKey_CleanApertureWidth, kCMFormatDescriptionKey_CleanApertureHeight,
+                          kCMFormatDescriptionKey_CleanApertureHorizontalOffset, kCMFormatDescriptionKey_CleanApertureVerticalOffset] {
+                    if let n = clap[k as String] as? NSNumber { c[k as String] = n.doubleValue }
+                }
+                info.cleanAperture = c
+            }
             info.colorPrimaries = ext[kCMFormatDescriptionExtension_ColorPrimaries as String] as? String
             info.transferFunction = ext[kCMFormatDescriptionExtension_TransferFunction as String] as? String
             info.yCbCrMatrix = ext[kCMFormatDescriptionExtension_YCbCrMatrix as String] as? String
@@ -79,6 +101,27 @@ public enum VideoTranscoder {
             info.tenBit = (bpc ?? 8) > 8 || info.isHDR
         }
         return info
+    }
+
+    /// Apertura pulita che conta: nessuna se assente o se copre tutto il fotogramma senza spostarlo
+    /// (alcuni file ne dichiarano una più larga dell'immagine, es. 607 su 606: i player mostrano tutto).
+    static func effectiveCleanAperture(_ i: SourceVideoInfo) -> [String: Double]? {
+        guard let c = i.cleanAperture else { return nil }
+        let w = c[kCMFormatDescriptionKey_CleanApertureWidth as String] ?? 0
+        let h = c[kCMFormatDescriptionKey_CleanApertureHeight as String] ?? 0
+        let x = c[kCMFormatDescriptionKey_CleanApertureHorizontalOffset as String] ?? 0
+        let y = c[kCMFormatDescriptionKey_CleanApertureVerticalOffset as String] ?? 0
+        if w >= Double(i.width), h >= Double(i.height), x == 0, y == 0 { return nil }
+        return c
+    }
+
+    /// L'apertura (centrata, con scostamento dal centro) sta dentro il fotogramma codificato.
+    static func cleanApertureFits(_ c: [String: Double], width: Int, height: Int) -> Bool {
+        guard let w = c[kCMFormatDescriptionKey_CleanApertureWidth as String],
+              let h = c[kCMFormatDescriptionKey_CleanApertureHeight as String], w > 0, h > 0 else { return false }
+        let x = c[kCMFormatDescriptionKey_CleanApertureHorizontalOffset as String] ?? 0
+        let y = c[kCMFormatDescriptionKey_CleanApertureVerticalOffset as String] ?? 0
+        return abs(x) + w / 2 <= Double(width) / 2 && abs(y) + h / 2 <= Double(height) / 2
     }
 
     /// Compatibilità con lo spike: bitrate medio.
@@ -157,6 +200,27 @@ public enum VideoTranscoder {
             AVVideoHeightKey: info.height,
             AVVideoCompressionPropertiesKey: compression,
         ]
+        // geometria come l'originale: stessi pixel codificati, stesso rapporto dei pixel e stessa zona visibile
+        if let par = info.pixelAspect {
+            vSettings[AVVideoPixelAspectRatioKey] = [
+                AVVideoPixelAspectRatioHorizontalSpacingKey: par[0], AVVideoPixelAspectRatioVerticalSpacingKey: par[1],
+            ]
+        }
+        // un'apertura fuori dai limiti farebbe lanciare un'eccezione ad AVAssetWriterInput (chiusura dell'app);
+        // valori frazionari non si possono esprimere qui: in entrambi i casi la copia ne resta senza e la verifica
+        // la scarta, lasciando il video intatto
+        if let c = Self.effectiveCleanAperture(info), Self.cleanApertureFits(c, width: info.width, height: info.height),
+           let w = c[kCMFormatDescriptionKey_CleanApertureWidth as String],
+           let h = c[kCMFormatDescriptionKey_CleanApertureHeight as String] {
+            let x = c[kCMFormatDescriptionKey_CleanApertureHorizontalOffset as String] ?? 0
+            let y = c[kCMFormatDescriptionKey_CleanApertureVerticalOffset as String] ?? 0
+            if [w, h, x, y].allSatisfy({ $0 == $0.rounded() }) {
+                vSettings[AVVideoCleanApertureKey] = [
+                    AVVideoCleanApertureWidthKey: Int(w), AVVideoCleanApertureHeightKey: Int(h),
+                    AVVideoCleanApertureHorizontalOffsetKey: Int(x), AVVideoCleanApertureVerticalOffsetKey: Int(y),
+                ]
+            }
+        }
         if let p = info.colorPrimaries, let t = info.transferFunction, let m = info.yCbCrMatrix {
             vSettings[AVVideoColorPropertiesKey] = [
                 AVVideoColorPrimariesKey: p, AVVideoTransferFunctionKey: t, AVVideoYCbCrMatrixKey: m,
@@ -235,7 +299,7 @@ public enum VideoTranscoder {
         }
 
         // --- metadati del contenitore: tutti quelli QuickTime dell'originale + extra
-        let sourceMetadata = try await asset.load(.metadata)
+        let sourceMetadata = try await Self.portableMetadata(asset.load(.metadata))
         writer.metadata = sourceMetadata + extraMetadata
 
         guard writer.startWriting() else { throw TranscodeError.writerFailed(writer.error) }
@@ -267,6 +331,8 @@ public enum VideoTranscoder {
         await writer.finishWriting()
         if writer.status != .completed { throw TranscodeError.writerFailed(writer.error) }
 
+        // ogni traccia finisce dove finisce nell'originale (AVAssetWriter le chiude tutte insieme, arrotondando)
+        if timeRange == nil { try TrackEnds.copy(from: source, to: destination) }
         // date di creazione di filmato, tracce e media = originale (AVAssetWriter mette l'ora della compressione)
         try ContainerDates.copy(from: ContainerDates.read(source), to: destination)
 
@@ -299,6 +365,37 @@ public enum VideoTranscoder {
                     }
                 }
             }
+        }
+    }
+
+    /// Metadati del file adatti a un .mov. Quelli in formato ISO (`uiso/…`, dei file MP4 scritti da altre app)
+    /// AVAssetWriter non li scrive: l'unico che si sa convertire è il software che ha creato il file
+    /// (Instagram scrive `swre`), che diventa la voce software di QuickTime (©swr) con lo stesso testo e la
+    /// stessa lingua. Gli altri (date, codici tempo) li esclude `hasUnportableMetadata` prima della compressione.
+    static func portableMetadata(_ items: [AVMetadataItem]) async throws -> [AVMetadataItem] {
+        var out: [AVMetadataItem] = []
+        for item in items {
+            guard isISOSoftware(item) else { out.append(item); continue }
+            guard let text = try await item.load(.stringValue) else { continue }
+            let m = AVMutableMetadataItem()
+            m.identifier = .quickTimeUserDataSoftware
+            m.value = text as NSString
+            m.dataType = kCMMetadataBaseDataType_UTF8 as String
+            m.extendedLanguageTag = item.extendedLanguageTag
+            m.locale = item.locale
+            out.append(m)
+        }
+        return out
+    }
+
+    static func isISOSoftware(_ item: AVMetadataItem) -> Bool { item.identifier?.rawValue == "uiso/swre" }
+
+    /// Metadati del file che una copia .mov perderebbe: chiavi numeriche non risolte (`itsk/…`, file riscritti
+    /// da ffmpeg o simili) e chiavi ISO (`uiso/…`) diverse dal software, che si converte.
+    static func hasUnportableMetadata(_ items: [AVMetadataItem]) -> Bool {
+        items.contains { item in
+            let id = item.identifier?.rawValue ?? ""
+            return id.hasPrefix("itsk/") || (id.hasPrefix("uiso/") && !isISOSoftware(item))
         }
     }
 

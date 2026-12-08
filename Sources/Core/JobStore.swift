@@ -8,6 +8,7 @@ public enum JobState: String, Codable {
     case originalDeleted   // originale eliminato (in Eliminati di recente)
     case skipped
     case failed
+    case checkedLocally    // prova locale: copia verificata e salvata in una cartella, mai entrata in Foto
 }
 
 public struct Job: Codable, Identifiable, Equatable {
@@ -41,6 +42,9 @@ public struct Job: Codable, Identifiable, Equatable {
     public static let lostCopyNote = "copia sparita durante la conferma: recupera l'originale da Eliminati di recente"
     /// Lavoro (lotto) a cui appartiene: pulizia e ripresa agiscono solo sul proprio lotto.
     public var batch: String?
+    /// Prova locale: dove sono la copia e l'originale.
+    public var localCopyPath: String?
+    public var localOriginalPath: String?
 
     public init(originalId: String, filename: String, originalBytes: Int64, isTest: Bool = false, batch: String? = nil) {
         self.originalId = originalId; self.filename = filename
@@ -48,7 +52,7 @@ public struct Job: Codable, Identifiable, Equatable {
     }
 
     public var savedBytes: Int64 {
-        guard state == .verified || state == .originalDeleted, let n = newBytes else { return 0 }
+        guard [.verified, .originalDeleted, .checkedLocally].contains(state), let n = newBytes else { return 0 }
         return max(0, originalBytes - n)
     }
 }
@@ -116,7 +120,7 @@ public actor JobStore {
     /// - verificati **durante una prova** → adottati da un lavoro definitivo, senza ricodificare;
     /// - verificati in un lavoro definitivo (es. in revisione manuale), in corso o già eliminati → lasciati stare.
     public func enqueue(_ items: [(id: String, filename: String, bytes: Int64)], batch: String, settings: PipelineSettings) throws {
-        let isTest = settings.testAlbumTitle != nil
+        let isTest = settings.isTest
         var next = jobs
         for it in items {
             if var j = next[it.id] {
@@ -135,7 +139,7 @@ public actor JobStore {
                             ? "copia di prova creata da una versione precedente: ricompressa (la copia di prova resta nell'album di prova)"
                             : "copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)"
                     }
-                case .pending, .failed, .skipped:
+                case .pending, .failed, .skipped, .checkedLocally:
                     // copia di una prova interrotta dopo l'import, sotto il preset del lavoro definitivo:
                     // resta nell'album di prova, archiviata (mai trattata come originale), e si ricomprime
                     // (verso un lavoro definitivo sempre: la copia è nell'album di prova, mai da riusare)
@@ -145,6 +149,7 @@ public actor JobStore {
                         j.copyVersion = nil
                     }
                     if j.state != .pending { j.note = nil }
+                    j.localCopyPath = nil; j.localOriginalPath = nil
                     j.state = .pending; j.batch = batch; j.isTest = isTest
                 }
                 j.updatedAt = Date()
@@ -208,7 +213,7 @@ public actor JobStore {
     public func resumableBatch() -> PipelineSettings? {
         if let b = pending().last(where: { $0.batch != nil })?.batch, let s = batches[b] { return s }
         let waiting = batches.values.filter { s in
-            s.testAlbumTitle == nil && !s.cleanupDone && isBatchFinished(s.batch)
+            !s.isTest && !s.cleanupDone && isBatchFinished(s.batch)
                 && jobs.values.contains { $0.batch == s.batch && $0.state == .verified }
         }
         return waiting.first

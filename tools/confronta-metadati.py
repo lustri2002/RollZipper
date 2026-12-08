@@ -8,7 +8,8 @@ a parte. I valori non si stampano se non con --valori (possono contenere luoghi 
 Uso:
   tools/confronta-metadati.py ORIGINALE COPIA            una coppia di file
   tools/confronta-metadati.py --registro                  tutte le copie verificate del registro dell'app,
-                                                          lette (in sola lettura) dalla libreria di Foto
+                                                          lette (in sola lettura) dalla libreria di Foto,
+                                                          e quelle dell'ultima prova locale (cartella della prova)
 Opzioni: --libreria PERCORSO (default ~/Pictures/Photos Library.photoslibrary), --valori, --tutti (anche attese)
 Esce con codice 1 se trova differenze inattese.
 """
@@ -38,6 +39,10 @@ ATTESE = [
     # è copiato senza ricodifica); l'originale a volte dichiara 2 per un audio mono
     r":AudioChannels$",
     r":(Com)?OsxphotocompressorSource$",   # marcatore dell'app nella copia
+    r":TrackID$",   # numerazione: la copia scrive il video per primo (le tracce si confrontano per tipo)
+    # volume di una traccia video: senza effetto (non ha suono); alcune app (WhatsApp) scrivono 100 %,
+    # AVAssetWriter 0 come prevede QuickTime. Il volume delle tracce audio resta confrontato.
+    r"^Track\[vide\d+\]:TrackVolume$",
 ]
 # Campi numerici confrontati con tolleranza (secondi o fotogrammi al secondo).
 TOLLERANZA = {r":(Duration|TrackDuration)$": 0.05}
@@ -51,7 +56,22 @@ def leggi(percorsi):
                          capture_output=True, text=True)
     if out.returncode not in (0, 1) or not out.stdout.strip():
         raise SystemExit("exiftool non ha letto i file: " + out.stderr.strip())
-    return {Path(r.pop("SourceFile")).resolve(): r for r in json.loads(out.stdout)}
+    return {Path(r.pop("SourceFile")).resolve(): per_tipo(r) for r in json.loads(out.stdout)}
+
+
+def per_tipo(r):
+    """Track1, Track2… → Track[vide1], Track[soun1]…: le tracce si confrontano per tipo e posizione tra quelle
+    dello stesso tipo, non per numero (un .mp4 con l'audio per primo diventa una copia con il video per primo)."""
+    nomi, visti = {}, Counter()
+    for n in sorted({k.split(":")[0] for k in r if re.match(r"Track\d+:", k)}, key=lambda g: int(g[5:])):
+        h = r.get(n + ":HandlerType", "?")
+        # in un .mov ogni traccia ha anche l'handler dei dati ("alis"), e a volte exiftool riporta quello:
+        # il tipo si ricava dai campi della traccia
+        if h in ("alis", "url "):
+            h = "soun" if n + ":AudioFormat" in r else "vide" if n + ":CompressorID" in r else h
+        visti[h] += 1
+        nomi[n] = f"Track[{h}{visti[h]}]"
+    return {(nomi[k.split(":")[0]] + k[k.index(":"):] if k.split(":")[0] in nomi else k): v for k, v in r.items()}
 
 
 def uguali(campo, a, b):
@@ -67,11 +87,29 @@ def uguali(campo, a, b):
 def equivalenti(k, o, c):
     """Differenze di forma con lo stesso significato."""
     gruppo = k.split(":")[0]
-    # colore "nclx" con range video (0) = "nclc", dove il range video è il predefinito
+    # colore "nclx" dell'originale, "nclc" nella copia .mov: primari, trasferimento e matrice restano confrontati.
+    # "nclc" non ha il campo del range: per un video full range il range sta nel flusso HEVC, che exiftool non
+    # legge; l'app lo verifica sul formato decodificato (fullRange) e scarta la copia se cambia.
     if k == gruppo + ":ColorProfiles" and {o.get(k), c.get(k)} == {"nclx", "nclc"}:
-        return o.get(gruppo + ":VideoFullRangeFlag", 0) == 0 and c.get(gruppo + ":VideoFullRangeFlag", 0) == 0
-    if k == gruppo + ":VideoFullRangeFlag":
-        return o.get(k, 0) == 0 and c.get(k, 0) == 0
+        return True
+    if k == gruppo + ":VideoFullRangeFlag" and c.get(gruppo + ":ColorProfiles") == "nclc" and k not in c:
+        return True
+    # handler dei dati riportato al posto di quello della traccia, in uno dei due file (il tipo è nel nome del gruppo)
+    if k == gruppo + ":HandlerType":
+        dati = ("alis", "url ")
+        if (c.get(k) in dati and gruppo.startswith(f"Track[{o.get(k)}")) or (o.get(k) in dati and gruppo.startswith(f"Track[{c.get(k)}")):
+            return True
+    # apertura pulita che copre tutto il fotogramma (alcuni file ne dichiarano una più larga, es. 607 su 606):
+    # equivale a nessuna, i player mostrano l'immagine intera; la copia non la scrive
+    if re.fullmatch(re.escape(gruppo) + r":CleanAperture(Width|Height|OffsetX|OffsetY)", k) and k not in c:
+        try:
+            if (float(o[gruppo + ":CleanApertureWidth"]) >= float(o[gruppo + ":ImageWidth"])
+                    and float(o[gruppo + ":CleanApertureHeight"]) >= float(o[gruppo + ":ImageHeight"])
+                    and float(o.get(gruppo + ":CleanApertureOffsetX", 0)) == 0
+                    and float(o.get(gruppo + ":CleanApertureOffsetY", 0)) == 0):
+                return True
+        except (KeyError, TypeError, ValueError):
+            pass
     return False
 
 
@@ -114,6 +152,11 @@ def main():
         reg = Path.home() / "Library/Application Support/OSxPhotoCompressor/jobs.json"
         lib = Path(a.libreria)
         for j in json.loads(reg.read_text()):
+            if j.get("state") == "checkedLocally":   # prova locale: i due file sono nella cartella della prova
+                o, c = Path(j.get("localOriginalPath") or "-"), Path(j.get("localCopyPath") or "-")
+                if o.is_file() and c.is_file():
+                    coppie.append((j["filename"] + f" (prova locale, formato copia {j.get('copyVersion', 1)})", o, c))
+                continue
             if j.get("state") not in ("verified", "originalDeleted") or not j.get("newId"):
                 continue
             o, c = file_in_libreria(lib, j["originalId"]), file_in_libreria(lib, j["newId"])

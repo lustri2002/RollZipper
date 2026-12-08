@@ -100,7 +100,7 @@ public enum DiagnosticReport {
         lines.append("- macOS: \(osVersion)")
         var counts: [JobState: Int] = [:]
         for j in jobs { counts[j.state, default: 0] += 1 }
-        lines.append("- Video: " + [JobState.verified, .originalDeleted, .skipped, .failed, .pending, .running]
+        lines.append("- Video: " + [JobState.verified, .originalDeleted, .checkedLocally, .skipped, .failed, .pending, .running]
             .map { "\($0.rawValue) \(counts[$0] ?? 0)" }.joined(separator: ", "))
         if !excluded.isEmpty {
             lines.append("- Esclusi dall'analisi: " + excluded.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))

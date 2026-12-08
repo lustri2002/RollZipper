@@ -177,7 +177,7 @@ final class JobStoreTests: XCTestCase {
         var maximum = PipelineSettings(); maximum.preset = .maximum
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "tutto", settings: maximum)
         let j = await s.job("A/L0/001")
-        XCTAssertEqual(j?.state, .pending)
+        XCTAssertEqual(j?.state, JobState.pending)
         XCTAssertNil(j?.newId, "la copia di prova non va riusata né eliminata")
     }
 
@@ -225,7 +225,7 @@ final class JobStoreTests: XCTestCase {
         try await s.update("A/L0/001") { $0.state = .failed; $0.newId = "N/L0/001" }
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "b2", settings: PipelineSettings())
         let j = await s.job("A/L0/001")
-        XCTAssertEqual(j?.state, .pending)
+        XCTAssertEqual(j?.state, JobState.pending)
         XCTAssertEqual(j?.newId, "N/L0/001")
     }
 
@@ -485,7 +485,7 @@ final class InterruptedTestCopyTests: XCTestCase {
         let j = await s.job("A/L0/001")
         XCTAssertNil(j?.newId)
         XCTAssertEqual(j?.archivedCopyIds, ["COPIA/L0/001"])
-        XCTAssertEqual(j?.state, .pending)
+        XCTAssertEqual(j?.state, JobState.pending)
         XCTAssertEqual(j?.isTest, true)   // la nuova esecuzione è anch'essa una prova
     }
 
@@ -571,5 +571,127 @@ final class RobustnessTests: XCTestCase {
         XCTAssertEqual(a?.newId, "NUOVA/L0/001")
         XCTAssertEqual(a?.archivedCopyIds, ["VECCHIA/L0/001"])
         XCTAssertEqual(a?.testCopy, true)
+    }
+
+    func testVariedSetSpreadsAcrossGroupsAndIsStable() {
+        func c(_ id: String, w: Int, year: Int, gps: Bool, d: Double, skip: SkipReason? = nil) -> VideoCandidate {
+            VideoCandidate(localIdentifier: id, filename: id + ".mov",
+                           creationDate: Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: 6, day: 1)),
+                           durationSeconds: d, pixelWidth: w, pixelHeight: w * 9 / 16, fileSize: 100_000_000,
+                           isFavorite: false, hasLocation: gps, skipReason: skip, estimatedOutputSize: 10_000_000)
+        }
+        var all: [VideoCandidate] = []
+        for i in 0..<20 { all.append(c("recenti\(i)", w: 1920, year: 2024, gps: true, d: 30)) }
+        all.append(c("vecchio", w: 640, year: 2012, gps: false, d: 20))
+        all.append(c("4k", w: 3840, year: 2020, gps: true, d: 40))
+        all.append(c("breve", w: 1280, year: 2018, gps: false, d: 5))
+        all.append(c("lungo", w: 640, year: 2012, gps: false, d: 600))
+        all.append(c("modificato", w: 640, year: 2010, gps: false, d: 20, skip: .edited))
+        let set = LibraryScanner.pickVariedSet(all.shuffled(), count: 6)
+        let ids = Set(set.map(\.localIdentifier))
+        XCTAssertEqual(set.count, 6)
+        XCTAssertTrue(ids.isSuperset(of: ["vecchio", "4k", "breve"]))
+        XCTAssertFalse(ids.contains("lungo"))
+        XCTAssertFalse(ids.contains("modificato"))
+        XCTAssertEqual(Set(LibraryScanner.pickVariedSet(all.shuffled(), count: 6).map(\.localIdentifier)), ids)
+        XCTAssertEqual(LibraryScanner.pickVariedSet(all, count: 100).count, 23)
+    }
+
+    func testColorComparison() {
+        func info(_ p: String?, _ t: String?, _ m: String?, full: Bool = false, ten: Bool = false) -> SourceVideoInfo {
+            SourceVideoInfo(width: 1920, height: 1080, nominalFPS: 30, durationSeconds: 10, fileSize: 1, codec: "avc1",
+                            tenBit: ten, fullRange: full, colorPrimaries: p, transferFunction: t, yCbCrMatrix: m,
+                            rotationDegrees: 0, audioTrackCount: 1)
+        }
+        let bt709 = info("ITU_R_709_2", "ITU_R_709_2", "ITU_R_709_2")
+        let untagged = info(nil, nil, nil)
+        XCTAssertFalse(CompressionPipeline.colorDiffers(bt709, bt709))
+        XCTAssertFalse(CompressionPipeline.colorDiffers(untagged, info("SMPTE_C", "ITU_R_709_2", "ITU_R_601_4")))
+        XCTAssertTrue(CompressionPipeline.colorDiffers(untagged, info("SMPTE_C", "ITU_R_709_2", "ITU_R_601_4", full: true)))
+        XCTAssertTrue(CompressionPipeline.colorDiffers(bt709, info("SMPTE_C", "ITU_R_709_2", "ITU_R_601_4")))
+        XCTAssertTrue(CompressionPipeline.colorDiffers(bt709, info("ITU_R_709_2", "ITU_R_709_2", "ITU_R_709_2", ten: true)))
+        XCTAssertTrue(CompressionPipeline.colorDiffers(untagged, info("ITU_R_2020", "ITU_R_2100_HLG", "ITU_R_2020", ten: true)))
+    }
+
+    func testGeometryComparison() {
+        func info(_ w: Int, _ h: Int, par: [Int]? = nil, clap: [String: Double]? = nil) -> SourceVideoInfo {
+            SourceVideoInfo(width: w, height: h, nominalFPS: 30, durationSeconds: 10, fileSize: 1, codec: "avc1",
+                            tenBit: false, fullRange: false, colorPrimaries: nil, transferFunction: nil, yCbCrMatrix: nil,
+                            rotationDegrees: 0, audioTrackCount: 1, pixelAspect: par, cleanAperture: clap)
+        }
+        XCTAssertFalse(CompressionPipeline.geometryDiffers(info(640, 1136, par: [639, 640]), info(640, 1136, par: [1278, 1280])))
+        XCTAssertTrue(CompressionPipeline.geometryDiffers(info(640, 1136, par: [639, 640]), info(638, 1136)))
+        XCTAssertTrue(CompressionPipeline.geometryDiffers(info(640, 1136, par: [639, 640]), info(640, 1136)))
+        XCTAssertFalse(CompressionPipeline.geometryDiffers(info(1920, 1080), info(1920, 1080, par: nil)))
+        XCTAssertTrue(CompressionPipeline.geometryDiffers(info(1920, 1080, clap: ["Width": 1916, "Height": 1080]), info(1920, 1080)))
+        // apertura più larga dell'immagine (607 su 606): i player mostrano tutto, equivale a nessuna
+        let wide = info(606, 1080, clap: ["Width": 607, "Height": 1080, "HorizontalOffset": 0, "VerticalOffset": 0])
+        XCTAssertNil(VideoTranscoder.effectiveCleanAperture(wide))
+        XCTAssertFalse(CompressionPipeline.geometryDiffers(wide, info(606, 1080)))
+        XCTAssertTrue(VideoTranscoder.cleanApertureFits(["Width": 1744, "Height": 1308], width: 1920, height: 1440))
+        XCTAssertFalse(VideoTranscoder.cleanApertureFits(["Width": 1744, "Height": 1308, "HorizontalOffset": 100], width: 1920, height: 1440))
+        XCTAssertFalse(VideoTranscoder.cleanApertureFits(["Width": 607, "Height": 1080], width: 606, height: 1080))
+    }
+
+    /// Prova locale: lo stato "verificato in locale" non rende mai eliminabile l'originale, la prova
+    /// successiva sceglie altri video e il lavoro definitivo lo rimette in coda (in Foto non c'è nessuna copia).
+    func testLocalTestNeverMakesOriginalsDeletable() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("jobs-\(UUID().uuidString).json"); defer { try? FileManager.default.removeItem(at: url) }
+        let s = JobStore(url: url)
+        var local = PipelineSettings(); local.localTestFolder = "/tmp/prova"
+        XCTAssertTrue(local.isTest)
+        try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "prova", settings: local)
+        try await s.update("A/L0/001") {
+            $0.state = .checkedLocally; $0.newBytes = 400; $0.localCopyPath = "/tmp/prova/IMG_1 — compresso.MOV"
+            $0.localOriginalPath = "/tmp/prova/IMG_1.MOV"
+        }
+        let verified = await s.verified().count
+        XCTAssertEqual(verified, 0)
+        let resumable = await s.resumableBatch()
+        XCTAssertNil(resumable)
+        try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "tutto", settings: PipelineSettings())
+        let j = await s.job("A/L0/001")
+        XCTAssertEqual(j?.state, JobState.pending)
+        XCTAssertNil(j?.newId)
+        XCTAssertNil(j?.localCopyPath)
+    }
+
+    /// Cartella della prova: originale col suo nome, copia "— compresso", numerati se il nome c'è già;
+    /// svuotarla toglie tutto il contenuto.
+    func testLocalTestFolderNamesAndEmptying() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("prova-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let folder = root.appendingPathComponent("cartella")
+        func files() throws -> (URL, URL) {
+            let a = root.appendingPathComponent(UUID().uuidString + ".MOV"), b = root.appendingPathComponent(UUID().uuidString + ".mp4")
+            try fm.createDirectory(at: root, withIntermediateDirectories: true)
+            try Data("c".utf8).write(to: a); try Data("o".utf8).write(to: b)
+            return (a, b)
+        }
+        var (c, o) = try files()
+        let first = try CompressionPipeline.keepLocally(copy: c, original: o, filename: "IMG_1.mp4", in: folder)
+        XCTAssertEqual(first.copy.lastPathComponent, "IMG_1 — compresso.MOV")
+        XCTAssertEqual(first.original.lastPathComponent, "IMG_1.mp4")
+        (c, o) = try files()
+        let second = try CompressionPipeline.keepLocally(copy: c, original: o, filename: "IMG_1.mp4", in: folder)
+        XCTAssertEqual(second.copy.lastPathComponent, "IMG_1 (2) — compresso.MOV")
+        XCTAssertEqual(try String(contentsOf: second.original, encoding: .utf8), "o")
+        try CompressionPipeline.emptyLocalTestFolder(folder)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: folder.path), [])
+    }
+
+    /// Metadati che una copia .mov perderebbe: chiavi ffmpeg (`itsk/`) e chiavi ISO tranne il software.
+    func testUnportableMetadataDetection() {
+        func item(_ key: String, _ space: AVMetadataKeySpace) -> AVMetadataItem {
+            let m = AVMutableMetadataItem()
+            m.identifier = AVMetadataItem.identifier(forKey: key as NSString, keySpace: space)
+            m.value = "x" as NSString
+            return m
+        }
+        let iso = AVMetadataKeySpace(rawValue: "uiso")
+        XCTAssertFalse(VideoTranscoder.hasUnportableMetadata([item("swre", iso), item("com.apple.quicktime.make", .quickTimeMetadata)]))
+        XCTAssertTrue(VideoTranscoder.hasUnportableMetadata([item("swre", iso), item("date", iso)]))
+        XCTAssertTrue(VideoTranscoder.hasUnportableMetadata([item("\0\0\0\u{1}", AVMetadataKeySpace(rawValue: "itsk"))]))
     }
 }

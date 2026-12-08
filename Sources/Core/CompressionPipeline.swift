@@ -7,7 +7,10 @@ public struct PipelineSettings: Codable, Equatable {
     public var preset: QualityPreset = .balanced
     public var deleteMode: DeleteMode = .automatic
     public var concurrency = 2
-    public var testAlbumTitle: String?            // se presente: modalità prova
+    public var testAlbumTitle: String?            // se presente: modalità prova con le copie in Foto
+    /// Se presente: prova solo locale. Copia e originale finiscono in questa cartella, niente entra in Foto.
+    public var localTestFolder: String?
+    public var isTest: Bool { testAlbumTitle != nil || localTestFolder != nil }
     public var batch = ""                         // lotto da elaborare (JobStore)
     public var cleanupDone = false                // pulizia del lotto già eseguita
     public init() {}
@@ -18,6 +21,7 @@ public struct PipelineSettings: Codable, Equatable {
         deleteMode = try c.decodeIfPresent(DeleteMode.self, forKey: .deleteMode) ?? .automatic
         concurrency = try c.decodeIfPresent(Int.self, forKey: .concurrency) ?? 2
         testAlbumTitle = try c.decodeIfPresent(String.self, forKey: .testAlbumTitle)
+        localTestFolder = try c.decodeIfPresent(String.self, forKey: .localTestFolder)
         batch = try c.decodeIfPresent(String.self, forKey: .batch) ?? ""
         cleanupDone = try c.decodeIfPresent(Bool.self, forKey: .cleanupDone) ?? false
     }
@@ -144,7 +148,9 @@ public actor CompressionPipeline {
                     $0.testCopy = nil; $0.copyVersion = nil
                 }
             }
-            if let prev = await store.job(id), let prevId = prev.newId, LibraryWriter.fetchAsset(localIdentifier: prevId) != nil {
+            // (non nella prova locale: lì non si tocca nulla in Foto, si ricomprime sempre)
+            if settings.localTestFolder == nil, let prev = await store.job(id), let prevId = prev.newId,
+               LibraryWriter.fetchAsset(localIdentifier: prevId) != nil {
                 onEvent(.step(id, "Verifica della copia già creata"))
                 guard JobStore.meets(prev, settings.preset) else {
                     throw PipelineError.verification("esiste già una copia compressa (\(prevId)) con qualità non registrata o sotto l'obiettivo: controllala ed eliminala in Foto prima di riprovare")
@@ -177,6 +183,8 @@ public actor CompressionPipeline {
             }
             let info = try await VideoTranscoder.probe(url: src)
             try await store.update(id) { $0.traits = VideoTraits(info) }
+            // file riscritto da ffmpeg o simili: data e luogo in chiavi che AVFoundation non sa copiare
+            if try await Self.hasNonStandardMetadata(src) { throw PipelineError.excluded(.nonStandardMetadata) }
 
             // 2) ricerca della qualità sui campioni
             onEvent(.step(id, "Ricerca della qualità"))
@@ -216,6 +224,20 @@ public actor CompressionPipeline {
                 throw PipelineError.notWorthIt(info.fileSize, outInfo.fileSize)
             }
 
+            // prova locale: copia e originale restano in una cartella, per confrontarli; Foto non si tocca
+            if let folder = settings.localTestFolder {
+                onEvent(.step(id, "Salvataggio nella cartella della prova"))
+                let (copyURL, originalURL) = try Self.keepLocally(copy: out, original: src, filename: filename,
+                                                                  in: URL(fileURLWithPath: folder, isDirectory: true))
+                try await store.update(id) {
+                    $0.state = .checkedLocally; $0.newBytes = outInfo.fileSize; $0.wasHDR = info.isHDR
+                    $0.quality = quality; $0.meanPSNR = check.meanPSNR; $0.lowPSNR = check.lowPSNR
+                    $0.copyVersion = Job.currentCopyVersion
+                    $0.localCopyPath = copyURL.path; $0.localOriginalPath = originalURL.path
+                }
+                throw LocalDone()
+            }
+
             // 5) import: l'id della copia si registra subito, prima della verifica dei metadati,
             //    così una copia non verificata non resta mai fuori dal registro
             onEvent(.step(id, "Importazione in Foto"))
@@ -244,6 +266,8 @@ public actor CompressionPipeline {
             }
             // copia di prova solo se è davvero nell'album di prova
             try await store.update(id) { $0.state = .verified; $0.testCopy = self.testAlbum != nil }
+        } catch is LocalDone {
+            // prova locale conclusa: stato già salvato
         } catch let e as PipelineError {
             try? await store.update(id) { $0.state = e.isSkip ? .skipped : .failed; $0.note = e.description }
         } catch {
@@ -255,6 +279,38 @@ public actor CompressionPipeline {
     }
 
     private var isCancelled: Bool { cancelled }
+
+    private struct LocalDone: Error {}
+
+    /// Cartella della prova locale: una sola, svuotata all'inizio di ogni prova (resta solo l'ultima).
+    public static let localTestFolder = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Movies/OSxPhotoCompressor — Prova", isDirectory: true)
+
+    /// Svuota la cartella della prova locale: contiene solo file creati dall'app (copie e originali scaricati).
+    public static func emptyLocalTestFolder(_ folder: URL = localTestFolder) throws {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: folder.path) { try fm.removeItem(at: folder) }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    /// Sposta copia e originale nella cartella della prova: "nome.ext" (originale) e "nome — compresso.MOV".
+    /// Un nome già presente (due video con lo stesso nome) riceve un numero.
+    static func keepLocally(copy: URL, original: URL, filename: String, in folder: URL) throws -> (copy: URL, original: URL) {
+        let fm = FileManager.default
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let base = (filename as NSString).deletingPathExtension
+        let ext = original.pathExtension.isEmpty ? (filename as NSString).pathExtension : original.pathExtension
+        var n = 1
+        func names() -> (URL, URL) {
+            let b = n == 1 ? base : "\(base) (\(n))"
+            return (folder.appendingPathComponent("\(b) — compresso.MOV"), folder.appendingPathComponent(b).appendingPathExtension(ext))
+        }
+        var (c, o) = names()
+        while fm.fileExists(atPath: c.path) || fm.fileExists(atPath: o.path) { n += 1; (c, o) = names() }
+        try fm.moveItem(at: copy, to: c)
+        try fm.moveItem(at: original, to: o)
+        return (c, o)
+    }
 
     static let sourceKey = "com.osxphotocompressor.source"
 
@@ -279,9 +335,10 @@ public actor CompressionPipeline {
             throw PipelineError.verification("tracce audio \(srcInfo.audioTrackCount) vs \(outInfo.audioTrackCount)")
         }
         if srcInfo.rotationDegrees != outInfo.rotationDegrees { throw PipelineError.verification("rotazione diversa") }
-        if srcInfo.isHDR != outInfo.isHDR || srcInfo.tenBit != outInfo.tenBit || srcInfo.fullRange != outInfo.fullRange
-            || srcInfo.colorPrimaries != outInfo.colorPrimaries || srcInfo.transferFunction != outInfo.transferFunction
-            || srcInfo.yCbCrMatrix != outInfo.yCbCrMatrix {
+        if Self.geometryDiffers(srcInfo, outInfo) {
+            throw PipelineError.verification("geometria diversa (dimensioni, rapporto dei pixel o zona visibile)")
+        }
+        if Self.colorDiffers(srcInfo, outInfo) {
             throw PipelineError.verification("proprietà del colore diverse (HDR, profondità, range o primari)")
         }
         // ogni traccia (video e audio) deve coprire lo stesso intervallo: un audio accorciato non passa
@@ -311,7 +368,7 @@ public actor CompressionPipeline {
         let missing = try await Self.missingFileMetadata(source: source, output: output)
         // metadati con chiavi numeriche non risolte (file riscritto da ffmpeg o simili): AVFoundation non sa
         // copiarli e la copia perderebbe data e luogo. Il video resta com'è.
-        if !missing.isEmpty, missing.allSatisfy({ $0.hasPrefix("itsk/") }) {
+        if !missing.isEmpty, missing.allSatisfy({ $0.hasPrefix("itsk/") || $0.hasPrefix("uiso/") }) {
             throw PipelineError.verification("metadati in formato non standard (file riscritto da un altro programma): video lasciato intatto")
         }
         if !missing.isEmpty { throw PipelineError.verification("metadati del file mancanti: " + missing.joined(separator: ", ")) }
@@ -361,8 +418,33 @@ public actor CompressionPipeline {
     /// Metadati del contenitore presenti nell'originale e assenti o diversi nella copia.
     /// Ogni occorrenza conta (stesso identificatore in più lingue): si confrontano multinsiemi
     /// di identificatore + lingua + valore.
+    /// Colore: HDR, profondità e range sempre uguali; primari, trasferimento e matrice uguali se l'originale li
+    /// dichiara. Un originale senza etichette di colore (alcuni video salvati dal web) riceve dal codificatore
+    /// quelle che i player gli attribuiscono comunque (BT.601 per i video piccoli, BT.709 per gli HD): i pixel
+    /// passano senza conversioni, cambia solo che l'etichetta ora è scritta.
+    /// Stessi pixel codificati, stesso rapporto dei pixel (anche se scritto con numeri diversi) e stessa zona visibile.
+    static func geometryDiffers(_ a: SourceVideoInfo, _ b: SourceVideoInfo) -> Bool {
+        if a.width != b.width || a.height != b.height { return true }
+        let pa = a.pixelAspect ?? [1, 1], pb = b.pixelAspect ?? [1, 1]
+        if pa[0] * pb[1] != pa[1] * pb[0] { return true }
+        return VideoTranscoder.effectiveCleanAperture(a) != VideoTranscoder.effectiveCleanAperture(b)
+    }
+
+    static func colorDiffers(_ a: SourceVideoInfo, _ b: SourceVideoInfo) -> Bool {
+        if a.isHDR != b.isHDR || a.tenBit != b.tenBit || a.fullRange != b.fullRange { return true }
+        let untagged = a.colorPrimaries == nil && a.transferFunction == nil && a.yCbCrMatrix == nil
+        if untagged { return false }
+        return a.colorPrimaries != b.colorPrimaries || a.transferFunction != b.transferFunction || a.yCbCrMatrix != b.yCbCrMatrix
+    }
+
+    /// Metadati che la copia perderebbe (`itsk/…` di ffmpeg e simili, chiavi ISO `uiso/…` tranne il software).
+    static func hasNonStandardMetadata(_ url: URL) async throws -> Bool {
+        try await VideoTranscoder.hasUnportableMetadata(AVURLAsset(url: url).load(.metadata))
+    }
+
     static func missingFileMetadata(source: URL, output: URL) async throws -> [String] {
-        let a = try await metadataEntries(AVURLAsset(url: source).load(.metadata))
+        // l'originale come la copia deve scriverlo (il software in formato ISO diventa ©swr)
+        let a = try await metadataEntries(VideoTranscoder.portableMetadata(AVURLAsset(url: source).load(.metadata)))
         let b = try await metadataEntries(AVURLAsset(url: output).load(.metadata))
         return a.keys.sorted().filter { (b[$0] ?? 0) < a[$0]! }.map { String($0.prefix(120)) }
     }
@@ -390,7 +472,10 @@ public actor CompressionPipeline {
             let lang = (item.extendedLanguageTag ?? item.locale?.identifier ?? "")
                 .replacingOccurrences(of: "_", with: "-").lowercased()
             let typed: String
-            if let data = value as? Data ?? (value as? NSData).map({ Data(referencing: $0) }) {
+            if item.identifier == .quickTimeUserDataSoftware {
+                // il tipo del testo convertito si legge dalla copia come non dichiarato: conta il testo
+                typed = "testo:\(try await item.load(.stringValue) ?? "nil")"
+            } else if let data = value as? Data ?? (value as? NSData).map({ Data(referencing: $0) }) {
                 typed = "\(item.dataType ?? "data"):\(data.base64EncodedString())"   // byte per byte
             } else {
                 typed = "\(item.dataType ?? "\(value.map { "\(type(of: $0))" } ?? "nil")"):\(value.map { "\($0)" } ?? "nil")"

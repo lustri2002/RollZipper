@@ -9,6 +9,13 @@ import XCTest
 /// - `preroll-dolbyvision.mov`: iPhone con pre-roll nella edit list (es. iPhone 13, Dolby Vision)
 /// - `metadata-edit-offset.mov`: iPhone con una traccia di metadati (volti) la cui edit list parte da 1/30 s nel media
 /// - `last-frame-trimmed.mov`: iPhone a 600 tick/s con l'ultimo fotogramma tagliato dalla edit list e tracce di metadati temporizzati
+/// - `video-ends-early.mov`: iPhone in cui la traccia video finisce un tick prima del filmato (una traccia di metadati è più lunga)
+/// - `metadata-10000.mov`: iPhone con una traccia di metadati a 10000 tick/s in un filmato a 600
+/// - `untagged-color.mov`: video salvato dal web, H.264 senza etichette di colore
+/// - `non-square-pixels.mov`: H.264 640×1136 con pixel non quadrati (639:640)
+/// - `clean-aperture.mov`: 1920×1440 con apertura pulita 1744×1308
+/// - `clean-aperture-too-wide.mov`: 606×1080 che dichiara un'apertura di 607×1080 (più larga dell'immagine)
+/// - `iso-software.mov`: video di Instagram con il software in formato ISO (`udta/swre`)
 /// Senza file il test viene saltato. Nessun video è incluso nel repository.
 final class TranscodeIntegrationTests: XCTestCase {
 
@@ -112,6 +119,92 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001)
         let trackMissing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
         XCTAssertEqual(trackMissing, [])
+    }
+
+    /// Prova reale: ogni traccia della copia finisce esattamente dove finisce nell'originale, anche quando la
+    /// traccia video è più corta del filmato o una traccia ha una scala dei tempi diversa da quella del filmato.
+    func testEveryTrackEndsWhereTheOriginalEnds() async throws {
+        for role in ["video-ends-early", "metadata-10000"] {
+            let src = try sample(role)
+            let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+            let out = dir.appendingPathComponent(role + ".mov")
+            try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
+            let s = try TrackEnds.read(src), o = try TrackEnds.read(out)
+            XCTAssertEqual(o.scale, s.scale, role)
+            for h in Set(s.tracks.map(\.handler)) {
+                XCTAssertEqual(o.tracks.filter { $0.handler == h }.map(\.duration),
+                               s.tracks.filter { $0.handler == h }.map(\.duration), "\(role): fine delle tracce \(h)")
+            }
+            let a = try await CompressionPipeline.displayedFrames(src), b = try await CompressionPipeline.displayedFrames(out)
+            XCTAssertEqual(a.count, b.count, role)
+            XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001, role)
+            let problems = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
+            XCTAssertEqual(problems, [], role)
+        }
+    }
+
+    /// Prova reale: un originale senza etichette di colore riceve quelle che i player gli attribuiscono già,
+    /// e la verifica lo accetta; range e profondità restano confrontati.
+    func testUntaggedColorIsAccepted() async throws {
+        let src = try sample("untagged-color")
+        let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+        let out = dir.appendingPathComponent("untagged.mov")
+        try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
+        let si = try await VideoTranscoder.probe(url: src), oi = try await VideoTranscoder.probe(url: out)
+        XCTAssertNil(si.colorPrimaries)
+        XCTAssertFalse(CompressionPipeline.colorDiffers(si, oi))
+    }
+
+    /// Prova reale: pixel non quadrati. La copia deve avere gli stessi pixel codificati (640, non i 639 di
+    /// `naturalSize` arrotondati a 638) e lo stesso rapporto dei pixel, così i fotogrammi si confrontano.
+    func testNonSquarePixelsKeepTheirGeometry() async throws {
+        let src = try sample("non-square-pixels")
+        let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+        let out = dir.appendingPathComponent("par.mov")
+        try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
+        let si = try await VideoTranscoder.probe(url: src), oi = try await VideoTranscoder.probe(url: out)
+        XCTAssertEqual(si.width, 640)
+        XCTAssertEqual(si.pixelAspect, [639, 640])
+        XCTAssertFalse(CompressionPipeline.geometryDiffers(si, oi))
+        let natural = { (u: URL) in try await AVURLAsset(url: u).loadTracks(withMediaType: .video)[0].load(.naturalSize) }
+        let ns = try await natural(src), no = try await natural(out)
+        XCTAssertEqual(ns, no)
+        let m = try await FrameComparator.measure(reference: src, distorted: out, stride: 10)
+        XCTAssertGreaterThan(m.meanPSNR, 35)
+    }
+
+    /// La copia mostra la stessa zona dell'originale: l'apertura pulita passa alla copia; una più larga
+    /// dell'immagine (prima faceva lanciare un'eccezione ad AVAssetWriterInput e chiudere l'app) vale come assente.
+    func testCleanApertureIsKept() async throws {
+        for role in ["clean-aperture", "clean-aperture-too-wide"] {
+            let src = try sample(role)
+            let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+            let out = dir.appendingPathComponent("clap.mov")
+            try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
+            let si = try await VideoTranscoder.probe(url: src), oi = try await VideoTranscoder.probe(url: out)
+            XCTAssertNotNil(si.cleanAperture, role)
+            XCTAssertFalse(CompressionPipeline.geometryDiffers(si, oi), role)
+            let natural = { (u: URL) in try await AVURLAsset(url: u).loadTracks(withMediaType: .video)[0].load(.naturalSize) }
+            let ns = try await natural(src), no = try await natural(out)
+            XCTAssertEqual(ns, no, role)
+        }
+    }
+
+    /// Prova reale: il software che ha creato il file (Instagram, in formato ISO) passa alla copia come ©swr,
+    /// con lo stesso testo e la stessa lingua, e la verifica lo controlla.
+    func testISOSoftwareIsKept() async throws {
+        let src = try sample("iso-software")
+        let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+        let out = dir.appendingPathComponent("swre.mov")
+        let hasUnportable = try await CompressionPipeline.hasNonStandardMetadata(src)
+        XCTAssertFalse(hasUnportable)
+        try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
+        let missing = try await CompressionPipeline.missingFileMetadata(source: src, output: out)
+        XCTAssertEqual(missing, [])
+        let sw = try await AVURLAsset(url: out).load(.metadata).first { $0.identifier == .quickTimeUserDataSoftware }
+        let text = try await sw?.load(.stringValue)
+        XCTAssertEqual(text, "com.burbn.instagram")
+        XCTAssertEqual(sw?.extendedLanguageTag, "und")
     }
 
     /// Prova reale: la traccia dei volti dell'originale ha una edit list che salta i primi 20/600 s del media;

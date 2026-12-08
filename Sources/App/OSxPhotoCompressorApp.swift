@@ -159,7 +159,7 @@ struct AnalysisView: View {
                         GroupBox {
                             HStack {
                                 Image(systemName: "pause.circle").font(.title2)
-                                Text(r.testAlbumTitle != nil ? "Una prova è rimasta a metà." : "Un lavoro di compressione è rimasto a metà.")
+                                Text(r.isTest ? "Una prova è rimasta a metà." : "Un lavoro di compressione è rimasto a metà.")
                                 Spacer()
                                 Button("Riprendi") { Task { await model.resume() } }.buttonStyle(.borderedProminent)
                             }
@@ -215,7 +215,9 @@ struct AnalysisView: View {
                         Spacer()
                         Button("Rianalizza") { Task { await model.scan() } }.buttonStyle(.borderless)
                     }
-                    Text("La prova comprime pochi video rappresentativi e li mette nell'album \"\(AppModel.testAlbum)\", senza eliminare nulla.")
+                    Text(AppModel.localTests
+                         ? "La prova comprime pochi video rappresentativi e li salva nella cartella \"\(AppModel.localTestFolder.lastPathComponent)\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova."
+                         : "La prova comprime pochi video rappresentativi e li mette nell'album \"\(AppModel.testAlbum)\", senza eliminare nulla.")
                         .font(.footnote).foregroundStyle(.secondary)
 
                     if !s.skipped.isEmpty {
@@ -344,12 +346,12 @@ struct FinishedView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(isTest ? "Prova completata" : "Lavoro completato").font(.title.bold())
                 HStack(spacing: 14) {
-                    StatTile(title: "Compressi e verificati", value: "\(relevant.filter { $0.state == .verified || $0.state == .originalDeleted }.count)", detail: "")
+                    StatTile(title: "Compressi e verificati", value: "\(relevant.filter { [.verified, .originalDeleted, .checkedLocally].contains($0.state) }.count)", detail: "")
                     if model.freedBytes > 0 {
                         StatTile(title: "Spazio liberato", value: model.freedBytes.bytes, detail: "", highlight: true)
                     } else {
                         StatTile(title: "Risparmio potenziale", value: model.potentialBytes.bytes,
-                                 detail: "si ottiene eliminando gli originali", highlight: true)
+                                 detail: isTest && AppModel.localTests ? "sui video della prova" : "si ottiene eliminando gli originali", highlight: true)
                     }
                     StatTile(title: "Saltati / errori",
                              value: "\(relevant.filter { $0.state == .skipped }.count) / \(relevant.filter { $0.state == .failed }.count)", detail: "")
@@ -360,7 +362,13 @@ struct FinishedView: View {
                     Text("\(n) originali spostati in \"Eliminati di recente\": Foto li elimina definitivamente dopo 30 giorni e fino ad allora di norma si possono recuperare (non se lo spazio iCloud è pieno). Prima di svuotare \"Eliminati di recente\" a mano, controlla in Foto che le copie compresse ci siano.")
                     Button("Apri Foto") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }
                 }
-                if isTest {
+                if isTest, AppModel.localTests {
+                    Text("Copie e originali sono nella cartella \"\(AppModel.localTestFolder.lastPathComponent)\" in Filmati: confrontali con QuickTime o nel Finder. In Foto non è cambiato nulla.")
+                    HStack {
+                        Button("Mostra nel Finder") { NSWorkspace.shared.open(AppModel.localTestFolder) }
+                        Button("Torna all'analisi") { Task { await model.scan() } }.disabled(model.cleaning).buttonStyle(.borderedProminent)
+                    }
+                } else if isTest {
                     if model.lastDeletedCount == nil {
                         Text("Apri Foto e guarda l'album \"\(AppModel.testAlbum)\": confronta qualità, data, ora e luogo con gli originali. Gli originali non sono stati toccati.")
                     }
@@ -382,7 +390,7 @@ struct FinishedView: View {
                                 Image(systemName: icon(j.state)).foregroundStyle(color(j.state))
                                 Text(j.filename).font(.system(.body, design: .monospaced))
                                 Spacer()
-                                if let n = j.newBytes, j.state == .verified || j.state == .originalDeleted {
+                                if let n = j.newBytes, [.verified, .originalDeleted, .checkedLocally].contains(j.state) {
                                     Text("\(j.originalBytes.bytes) → \(n.bytes)")
                                     if let q = j.quality, let p = j.meanPSNR {
                                         Text(String(format: "q %.2f · %.1f dB", q, p)).foregroundStyle(.secondary)
@@ -410,7 +418,7 @@ struct FinishedView: View {
 
     private func icon(_ s: JobState) -> String {
         switch s {
-        case .verified, .originalDeleted: return "checkmark.circle.fill"
+        case .verified, .originalDeleted, .checkedLocally: return "checkmark.circle.fill"
         case .skipped: return "arrow.uturn.right.circle"
         case .failed: return "exclamationmark.triangle.fill"
         default: return "circle"
@@ -418,7 +426,7 @@ struct FinishedView: View {
     }
     private func color(_ s: JobState) -> Color {
         switch s {
-        case .verified, .originalDeleted: return .green
+        case .verified, .originalDeleted, .checkedLocally: return .green
         case .skipped: return .secondary
         case .failed: return .orange
         default: return .secondary
