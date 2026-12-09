@@ -95,7 +95,10 @@ struct BannerBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage)
-            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+            // niente fixedSize verticale: fuori da una vista a scorrimento, per la misura minima della finestra
+            // SwiftUI prova larghezza zero, il testo andrebbe a capo a ogni carattere e il contenuto
+            // diventerebbe più alto dello schermo (tagliato sopra e sotto). Va a capo da solo.
+            Text(text).font(.callout)
             Spacer()
             ForEach(actions.indices, id: \.self) { i in
                 Button(actions[i].0, action: actions[i].1).glassButton()

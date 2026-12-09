@@ -9,6 +9,7 @@
 - Confronto originale/copia per i video della prova: affiancati o a tendina, zoom fino a 4× con spostamento, fotogramma per fotogramma, colore e HDR come nell'originale.
 - La barra d'avanzamento della prova locale conta anche le copie verificate nella cartella (prima restava ferma).
 - L'ultimo fotogramma della copia conserva la sua durata. Prima il codificatore ne inventava una (l'intervallo precedente o il frame rate nominale) e la verifica scartava circa un video su 200, soprattutto quelli a frame rate variabile. Se con i B-frame la durata cambia comunque, il video si ricodifica una volta senza riordino dei fotogrammi.
+- Un messaggio in fondo alla finestra (per esempio "originali raccolti nell'album" a fine lavoro) non rende più il contenuto più alto dello schermo: prima barra laterale e titoli finivano sotto la barra della finestra e il messaggio stesso restava nascosto.
 - Da provare su macOS 14 e 15: l'interfaccia è stata provata solo su macOS 27.
 
 ## 0.2.0-beta.1
