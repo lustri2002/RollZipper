@@ -32,10 +32,12 @@ final class AppModel: ObservableObject {
     @Published var candidates: [VideoCandidate] = [] { didSet { indexCandidates() } }
     @Published var summary: LibrarySummary?
     @Published var settings = PipelineSettings() {
-        didSet { if oldValue.preset != settings.preset { Task { await applyRememberedSkips() } } }
+        didSet { if oldValue.preset != settings.preset { applyRememberedSkips() } }
     }
     @Published var live: [String: LiveItem] = [:]
-    @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover(); updateLastTest(); updateBatchCache(); updateCompleted() } }
+    @Published var jobs: [Job] = [] {
+        didSet { updateOriginalsToRecover(); updateLastTest(); updateBatchCache(); updateCompleted(); applyRememberedSkips() }
+    }
     @Published var section: SidebarSection = .overview
     /// Video dell'ultima prova locale i cui file sono ancora nella cartella (saltati e falliti compresi).
     @Published private(set) var lastTestJobs: [Job] = []
@@ -108,8 +110,8 @@ final class AppModel: ObservableObject {
                 Task { @MainActor in self?.phase = .scanning(n > 0 ? Double(i) / Double(n) : 0) }
             }
         }.value
-        let notWorthIt = await store.notWorthItIdentifiers(preset: settings.preset)
-        candidates = LibraryScanner.applyNotWorthIt(result, ids: notWorthIt)
+        appliedNotWorthIt = Job.notWorthItIdentifiers(jobs, preset: settings.preset)
+        candidates = LibraryScanner.applyNotWorthIt(result, ids: appliedNotWorthIt)
         summary = LibrarySummary(candidates)
         await refreshJobs()
         if let e = await store.loadError { message = e }
@@ -126,15 +128,22 @@ final class AppModel: ObservableObject {
     private var autotestStarted = false
 
     /// Video già provati senza risparmio sufficiente: escono da quelli da comprimere, o vi tornano con un preset
-    /// che comprime di più. Senza rifare l'analisi della libreria.
-    func applyRememberedSkips() async {
+    /// che comprime di più. Subito (dal registro in memoria), senza rifare l'analisi della libreria:
+    /// una prova avviata dopo il cambio di preset usa già la lista giusta.
+    func applyRememberedSkips() {
         guard summary != nil else { return }
-        let ids = await store.notWorthItIdentifiers(preset: settings.preset)
+        let ids = Job.notWorthItIdentifiers(jobs, preset: settings.preset)
+        // a ogni video concluso cambia il registro, quasi mai gli esclusi: niente giro sulla libreria
+        guard ids != appliedNotWorthIt else { return }
+        appliedNotWorthIt = ids
         let next = LibraryScanner.applyNotWorthIt(candidates, ids: ids)
         guard next != candidates else { return }
         candidates = next
         summary = LibrarySummary(next)
     }
+
+    /// Esclusi per risparmio insufficiente applicati ai candidati attuali.
+    private var appliedNotWorthIt: Set<String> = []
 
     var eligible: [VideoCandidate] { candidates.filter(\.isEligible) }
     var topVideos: [VideoCandidate] { Array(eligibleBySize.prefix(15)) }

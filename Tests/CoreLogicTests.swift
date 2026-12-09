@@ -846,11 +846,15 @@ final class RememberedSkipTests: XCTestCase {
         return d.appendingPathComponent("jobs.json")
     }
 
+    private func skip(_ j: inout Job, _ preset: QualityPreset) {
+        j.state = .skipped; j.note = PipelineError.notWorthIt(100, 95).description; j.markNotWorthIt(under: preset)
+    }
+
     func testNotWorthItIsRememberedUntilAPresetThatCompressesMore() async throws {
         let s = JobStore(url: tmpURL())
         try await s.enqueue([("A/L0/001", "a", 1), ("B/L0/001", "b", 1), ("C/L0/001", "c", 1)],
                             batch: "b1", settings: PipelineSettings())
-        try await s.update("A/L0/001") { $0.state = .skipped; $0.note = PipelineError.notWorthIt(100, 95).description }
+        try await s.update("A/L0/001") { self.skip(&$0, .balanced) }
         try await s.update("B/L0/001") { $0.state = .skipped; $0.note = PipelineError.excluded(.nonStandardMetadata).description }
         try await s.update("C/L0/001") { $0.state = .failed; $0.note = "verifica fallita: x" }
         let balanced = await s.notWorthItIdentifiers(preset: .balanced)
@@ -861,15 +865,44 @@ final class RememberedSkipTests: XCTestCase {
         XCTAssertEqual(lighter, [], "con Risparmio il video si riprova")
     }
 
-    /// Rimesso in coda (per esempio con Risparmio), il video non è più ricordato come saltato.
-    func testRequeuedVideoIsForgotten() async throws {
+    /// Rimesso in coda con Risparmio e mai concluso (pausa, download fallito): con Bilanciata resta escluso.
+    func testRequeuedVideoKeepsItsEarlierSkip() async throws {
         let s = JobStore(url: tmpURL())
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "b1", settings: PipelineSettings())
-        try await s.update("A/L0/001") { $0.state = .skipped; $0.note = PipelineError.notWorthIt(100, 95).description }
+        try await s.update("A/L0/001") { self.skip(&$0, .balanced) }
         var light = PipelineSettings(); light.preset = .maxSavings
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "b2", settings: light)
-        let ids = await s.notWorthItIdentifiers(preset: .balanced)
-        XCTAssertEqual(ids, [])
+        let balanced = await s.notWorthItIdentifiers(preset: .balanced)
+        let lighter = await s.notWorthItIdentifiers(preset: .maxSavings)
+        XCTAssertEqual(balanced, ["A/L0/001"])
+        XCTAssertEqual(lighter, [])
+        try await s.update("A/L0/001") { $0.state = .checkedLocally }
+        let tested = await s.notWorthItIdentifiers(preset: .balanced)
+        XCTAssertEqual(tested, ["A/L0/001"], "una prova locale riuscita non comprime l'originale in Foto")
+        try await s.update("A/L0/001") { $0.state = .verified }
+        let done = await s.notWorthItIdentifiers(preset: .balanced)
+        XCTAssertEqual(done, [], "compresso con Risparmio: non è più un escluso")
+    }
+
+    /// Vale il preset più leggero tra quelli con cui il video è stato scartato.
+    func testLightestPresetWins() {
+        var j = Job(originalId: "A", filename: "a", originalBytes: 1)
+        j.markNotWorthIt(under: .balanced); j.markNotWorthIt(under: .maxSavings); j.markNotWorthIt(under: .maximum)
+        XCTAssertEqual(j.notWorthItPreset, .maxSavings)
+    }
+
+    /// Registro scritto prima di questo campo: lo scarto si ricava dalla nota e dal preset del suo lotto.
+    func testOlderRegistryIsReadFromNoteAndBatch() async throws {
+        let url = tmpURL()
+        let s1 = JobStore(url: url)
+        var maximum = PipelineSettings(); maximum.preset = .maximum
+        try await s1.enqueue([("A/L0/001", "a", 1)], batch: "b1", settings: maximum)
+        try await s1.update("A/L0/001") { $0.state = .skipped; $0.note = PipelineError.notWorthIt(100, 95).description }
+        let s2 = JobStore(url: url)
+        let atMaximum = await s2.notWorthItIdentifiers(preset: .maximum)
+        let atBalanced = await s2.notWorthItIdentifiers(preset: .balanced)
+        XCTAssertEqual(atMaximum, ["A/L0/001"])
+        XCTAssertEqual(atBalanced, [], "scartato con Massima: con Bilanciata si riprova")
     }
 
     func testRememberedSkipsLeaveTheCandidateListAndComeBack() {

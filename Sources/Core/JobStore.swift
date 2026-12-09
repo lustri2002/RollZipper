@@ -45,10 +45,29 @@ public struct Job: Codable, Identifiable, Equatable {
     /// Prova locale: dove sono la copia e l'originale.
     public var localCopyPath: String?
     public var localOriginalPath: String?
+    /// Preset più leggero con cui la copia non veniva abbastanza più piccola. Con questo o con uno più pesante
+    /// il video non si riprova; resta anche se il video si rimette in coda con un preset più leggero.
+    public var notWorthItPreset: QualityPreset?
 
     public init(originalId: String, filename: String, originalBytes: Int64, isTest: Bool = false, batch: String? = nil) {
         self.originalId = originalId; self.filename = filename
         self.originalBytes = originalBytes; self.state = .pending; self.isTest = isTest; self.batch = batch
+    }
+
+    /// Scartato per risparmio insufficiente con `preset`: si tiene il più leggero dei preset provati.
+    public mutating func markNotWorthIt(under preset: QualityPreset) {
+        if let old = notWorthItPreset, old.multiplier <= preset.multiplier { return }
+        notWorthItPreset = preset
+    }
+
+    /// Video da non riprovare con `preset`: scartati per risparmio insufficiente con un preset che comprime quanto
+    /// o più (con più qualità la copia verrebbe ancora più grande) e non compressi in Foto in seguito
+    /// (una prova locale riuscita lascia l'originale com'è: non conta).
+    public static func notWorthItIdentifiers(_ jobs: [Job], preset: QualityPreset) -> Set<String> {
+        Set(jobs.filter { j in
+            guard let tried = j.notWorthItPreset, [.pending, .skipped, .failed, .checkedLocally].contains(j.state) else { return false }
+            return preset.multiplier >= tried.multiplier
+        }.map(\.originalId))
     }
 
     public var savedBytes: Int64 {
@@ -95,6 +114,12 @@ public actor JobStore {
                 writesBlocked = true
                 loadError = (loadError.map { $0 + " " } ?? "") + "Le impostazioni dei lavori (\(bURL.lastPathComponent)) non sono leggibili: l'app non scriverà nulla finché non vengono sistemate."
             }
+        }
+        // registro scritto prima di `notWorthItPreset`: lo scarto si ricava dalla nota e dal preset del lotto
+        let savedBatches = batches
+        for (k, j) in jobs where j.state == .skipped && j.notWorthItPreset == nil
+            && j.note?.hasPrefix(PipelineError.notWorthItPrefix) == true {
+            jobs[k]?.notWorthItPreset = j.batch.flatMap { savedBatches[$0]?.preset } ?? .balanced
         }
         // un lavoro rimasto "running" (crash/chiusura) torna in coda
         for (k, j) in jobs where j.state == .running { jobs[k]?.state = .pending }
@@ -167,15 +192,9 @@ public actor JobStore {
 
     public func settings(batch: String) -> PipelineSettings? { batches[batch] }
 
-    /// Video saltati per risparmio insufficiente che con `preset` non vale la pena riprovare: quelli provati
-    /// con un preset che comprime quanto o più di `preset` (con più qualità la copia verrebbe ancora più grande).
-    /// Lotto senza impostazioni salvate: si considera Bilanciata, il preset predefinito.
+    /// Video da non riprovare con `preset` (vedi `Job.notWorthItIdentifiers`).
     public func notWorthItIdentifiers(preset: QualityPreset) -> Set<String> {
-        Set(jobs.values.filter { j in
-            guard j.state == .skipped, j.note?.hasPrefix(PipelineError.notWorthItPrefix) == true else { return false }
-            let tried = j.batch.flatMap { batches[$0]?.preset } ?? .balanced
-            return preset.multiplier >= tried.multiplier
-        }.map(\.originalId))
+        Job.notWorthItIdentifiers(Array(jobs.values), preset: preset)
     }
 
     /// La copia verificata rispetta il preset (pavimento di qualità e soglie PSNR)?

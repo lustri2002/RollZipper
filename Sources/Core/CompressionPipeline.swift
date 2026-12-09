@@ -285,7 +285,11 @@ public actor CompressionPipeline {
         } catch is LocalDone {
             // prova locale conclusa: stato già salvato
         } catch let e as PipelineError {
-            try? await store.update(id) { $0.state = e.isSkip ? .skipped : .failed; $0.note = e.description }
+            let preset = settings.preset
+            try? await store.update(id) {
+                $0.state = e.isSkip ? .skipped : .failed; $0.note = e.description
+                if case .notWorthIt = e { $0.markNotWorthIt(under: preset) }
+            }
         } catch {
             try? await store.update(id) { $0.state = .failed; $0.note = "\(error)" }
         }
