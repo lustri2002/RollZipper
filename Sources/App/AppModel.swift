@@ -64,10 +64,16 @@ final class AppModel: ObservableObject {
     let store = JobStore(url: JobStore.defaultURL())
     private var pipeline: CompressionPipeline?
     static let testAlbum = OriginalsCleaner.testAlbumTitle
+    static var testAlbumDisplayTitle: String { OriginalsCleaner.displayTitle(testAlbum) }
     /// Beta: la prova non importa nulla in Foto (e quindi in iCloud). Copie e originali restano nella
     /// cartella della prova, svuotata a ogni nuova prova, per confrontarli.
     static let localTests = true
     static var localTestFolder: URL { CompressionPipeline.localTestFolder }
+    /// Cartella dei risultati mostrati nella sezione Prova: quella dove sono davvero le copie dell'ultima prova.
+    var lastTestFolder: URL {
+        lastTestJobs.lazy.compactMap(\.localCopyPath).first.map { URL(fileURLWithPath: $0).deletingLastPathComponent() }
+            ?? Self.localTestFolder
+    }
 
     /// Nuova versione disponibile su GitHub (controllo all'avvio, disattivabile).
     @Published var update: (version: String, url: URL)?
@@ -102,7 +108,7 @@ final class AppModel: ObservableObject {
         await OriginalsCleaner.reconcile(store: store)
         reviewAlbumCheckFailed = await !OriginalsCleaner.sanitizeReviewAlbum(store: store)
         if reviewAlbumCheckFailed {
-            message = "Non è stato possibile ricontrollare l'album \"\(OriginalsCleaner.reviewAlbumTitle)\": non eliminarne i video finché un'altra analisi non riesce."
+            message = String(localized: "Non è stato possibile ricontrollare l'album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\": non eliminarne i video finché un'altra analisi non riesce.")
         }
         let produced = await store.producedIdentifiers()
         let result = await Task.detached(priority: .userInitiated) { [weak self] in
@@ -220,7 +226,7 @@ final class AppModel: ObservableObject {
     func startTest() async {
         guard phase == .ready, !cleaning else { return }
         let set = testSet
-        guard !set.isEmpty else { message = "Nessun video adatto alla prova."; return }
+        guard !set.isEmpty else { message = String(localized: "Nessun video adatto alla prova."); return }
         await start(set, isTest: true)
     }
 
@@ -240,7 +246,7 @@ final class AppModel: ObservableObject {
         if let r = resumable { s = r }
         else if let b = currentBatch { s = await store.settings(batch: b) }
         guard let s else {
-            message = "Impostazioni del lavoro interrotto non trovate."; phase = previous
+            message = String(localized: "Impostazioni del lavoro interrotto non trovate."); phase = previous
             if !isWorking { section = .overview }
             return
         }
@@ -257,14 +263,24 @@ final class AppModel: ObservableObject {
         phase = .running(isTest: isTest)
         section = .running
         pauseRequested = false
+        // la cartella della prova si controlla prima di registrare il lotto: una cartella dell'utente con lo
+        // stesso nome non si svuota, e la prova non parte
+        if isTest && Self.localTests {
+            do { try CompressionPipeline.checkNewLocalTestFolder() } catch {
+                message = error.localizedDescription
+                phase = .ready
+                section = .overview
+                return
+            }
+        }
         var s = settings
         s.batch = UUID().uuidString
         s.testAlbumTitle = isTest && !Self.localTests ? Self.testAlbum : nil
-        s.localTestFolder = isTest && Self.localTests ? Self.localTestFolder.path : nil
+        s.localTestFolder = isTest && Self.localTests ? CompressionPipeline.currentLanguageTestFolder.path : nil
         do {
             try await store.enqueue(items.map { ($0.localIdentifier, $0.filename, $0.fileSize) }, batch: s.batch, settings: s)
         } catch {
-            message = "Registro non scrivibile: \(error.localizedDescription)"
+            message = String(localized: "Registro non scrivibile: \(error.localizedDescription)")
             phase = .ready
             section = .overview
             return
@@ -272,15 +288,23 @@ final class AppModel: ObservableObject {
         resumable = nil
         // nessun video entrato nel lotto (tutti già compressi o in corso): niente "completato" a vuoto
         if await store.jobs(batch: s.batch).isEmpty {
-            message = isTest ? "Tutti i video scelti per la prova sono già stati compressi." : "Nessun video da comprimere: sono già tutti compressi."
+            message = isTest ? String(localized: "Tutti i video scelti per la prova sono già stati compressi.")
+                : String(localized: "Nessun video da comprimere: sono già tutti compressi.")
             phase = .ready
             section = .overview
             return
         }
         // nuova prova locale: si svuota la cartella, così resta solo l'ultima prova
-        if let folder = s.localTestFolder {
-            do { try CompressionPipeline.emptyLocalTestFolder(URL(fileURLWithPath: folder, isDirectory: true)) }
-            catch { message = "Impossibile svuotare la cartella della prova: \(error.localizedDescription)" }
+        if s.localTestFolder != nil {
+            do { _ = try CompressionPipeline.newLocalTestFolder() }
+            catch {
+                // senza la cartella la prova non parte: i video restano in coda, «Riprendi» li riprova
+                message = String(localized: "Impossibile svuotare la cartella della prova: \(error.localizedDescription)")
+                resumable = await store.resumableBatch()
+                phase = .ready
+                section = .overview
+                return
+            }
         }
         await run(s)
     }
@@ -325,13 +349,13 @@ final class AppModel: ObservableObject {
     func pause() async {
         pauseRequested = true
         await pipeline?.cancel()
-        message = "Pausa: i video in corso vengono completati, poi il lavoro si ferma. Puoi riprendere quando vuoi, anche dopo aver chiuso l'app."
+        message = String(localized: "Pausa: i video in corso vengono completati, poi il lavoro si ferma. Puoi riprendere quando vuoi, anche dopo aver chiuso l'app.")
     }
 
     private func handle(_ ev: PipelineEvent) {
         switch ev {
         case .started(let j):
-            live[j.originalId] = LiveItem(id: j.originalId, filename: j.filename, step: "In avvio", progress: 0)
+            live[j.originalId] = LiveItem(id: j.originalId, filename: j.filename, step: String(localized: "In avvio"), progress: 0)
         case .step(let id, let s):
             live[id]?.step = s; live[id]?.progress = 0
         case .progress(let id, let p):
@@ -350,11 +374,11 @@ final class AppModel: ObservableObject {
     func copyDiagnostics() async {
         if jobs.isEmpty { await refreshJobs() }
         let list = batchJobs.isEmpty ? jobs : batchJobs
-        let excluded = (summary?.skipped ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.label, default: 0] += $1.value }
+        let excluded = (summary?.skipped ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.rawValue, default: 0] += $1.value }
         let report = DiagnosticReport.make(jobs: list, appVersion: AppInfo.version, excluded: excluded)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report, forType: .string)
-        message = "Rapporto diagnostico copiato: non contiene nomi di file, date, luoghi né identificativi. Incollalo nella segnalazione su GitHub."
+        message = String(localized: "Rapporto diagnostico copiato: non contiene nomi di file, date, luoghi né identificativi. Incollalo nella segnalazione su GitHub.")
     }
 
     // MARK: - pulizia
@@ -398,7 +422,7 @@ final class AppModel: ObservableObject {
         do {
             lastDeletedCount = try await OriginalsCleaner.deleteVerifiedOriginals(store: store, batch: batch)
         } catch {
-            message = "Eliminazione non completata: \(error.localizedDescription)"
+            message = String(localized: "Eliminazione non completata: \(error.localizedDescription)")
         }
         await refreshJobs()
     }
@@ -409,10 +433,10 @@ final class AppModel: ObservableObject {
         defer { cleaning = false }
         do {
             let n = try await OriginalsCleaner.collectForReview(store: store, batch: batch)
-            message = "\(n) originali raccolti nell'album \"\(OriginalsCleaner.reviewAlbumTitle)\"."
+            message = String(localized: "\(n) originali raccolti nell'album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\".")
             await refreshJobs()
         } catch {
-            message = "Album non creato: \(error.localizedDescription)"
+            message = String(localized: "Album non creato: \(error.localizedDescription)")
         }
     }
 }

@@ -99,10 +99,10 @@ public actor JobStore {
                 let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
                 let aside = url.deletingLastPathComponent().appendingPathComponent("jobs.corrotto-\(stamp).json")
                 if (try? fm.moveItem(at: url, to: aside)) != nil {
-                    loadError = "Il registro dei lavori non era leggibile ed è stato conservato in \(aside.lastPathComponent)."
+                    loadError = String(localized: "Il registro dei lavori non era leggibile ed è stato conservato in \(aside.lastPathComponent).")
                 } else {
                     writesBlocked = true
-                    loadError = "Il registro dei lavori (\(url.path)) non è leggibile e non è stato possibile metterlo da parte: l'app non scriverà nulla finché non viene sistemato."
+                    loadError = String(localized: "Il registro dei lavori (\(url.path)) non è leggibile e non è stato possibile metterlo da parte: l'app non scriverà nulla finché non viene sistemato.")
                 }
             }
         }
@@ -112,7 +112,7 @@ public actor JobStore {
                 batches = b
             } else {
                 writesBlocked = true
-                loadError = (loadError.map { $0 + " " } ?? "") + "Le impostazioni dei lavori (\(bURL.lastPathComponent)) non sono leggibili: l'app non scriverà nulla finché non vengono sistemate."
+                loadError = (loadError.map { $0 + " " } ?? "") + String(localized: "Le impostazioni dei lavori (\(bURL.lastPathComponent)) non sono leggibili: l'app non scriverà nulla finché non vengono sistemate.")
             }
         }
         // registro scritto prima di `notWorthItPreset`: lo scarto si ricava dalla nota e dal preset del lotto

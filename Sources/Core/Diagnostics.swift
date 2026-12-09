@@ -85,17 +85,29 @@ public enum DiagnosticReport {
         return re.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range, in: s).map { String(s[$0]) } }
     }
 
+    /// Versione di macOS in cifre, con la build ("27.2.0 (25C56)"): `operatingSystemVersionString` è nella lingua del Mac.
+    public static var osVersion: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        var size = 0
+        sysctlbyname("kern.osversion", nil, &size, nil, 0)
+        var build = [CChar](repeating: 0, count: max(size, 1))
+        sysctlbyname("kern.osversion", &build, &size, nil, 0)
+        let b = String(cString: build)
+        return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" + (b.isEmpty ? "" : " (\(b))")
+    }
+
+    /// Il rapporto è sempre in inglese, qualunque sia la lingua dell'app: lo leggono i manutentori nelle issue.
     /// - Parameter maxRows: righe di dettaglio al massimo (le issue GitHub hanno un limite di lunghezza);
     ///   prima i video falliti o saltati, che sono quelli utili per una segnalazione.
     public static func make(jobs allJobs: [Job], appVersion: String,
-                            osVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
+                            osVersion: String = DiagnosticReport.osVersion,
                             maxRows: Int = 150, excluded: [String: Int] = [:]) -> String {
         let jobs = allJobs
         func rank(_ s: JobState) -> Int { s == .failed ? 0 : s == .skipped ? 1 : 2 }
         let detailed = Array(allJobs.enumerated().sorted { (rank($0.element.state), $0.offset) < (rank($1.element.state), $1.offset) }
             .map(\.element).prefix(maxRows))
         var lines: [String] = []
-        lines.append("### Rapporto diagnostico RollZipper")
+        lines.append("### RollZipper diagnostic report")
         lines.append("- App: \(appVersion)")
         lines.append("- macOS: \(osVersion)")
         var counts: [JobState: Int] = [:]
@@ -103,30 +115,30 @@ public enum DiagnosticReport {
         lines.append("- Video: " + [JobState.verified, .originalDeleted, .checkedLocally, .skipped, .failed, .pending, .running]
             .map { "\($0.rawValue) \(counts[$0] ?? 0)" }.joined(separator: ", "))
         if !excluded.isEmpty {
-            lines.append("- Esclusi dall'analisi: " + excluded.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+            lines.append("- Excluded by the scan: " + excluded.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
         }
         let orig = jobs.reduce(Int64(0)) { $0 + $1.originalBytes }
         let new = jobs.compactMap(\.newBytes).reduce(Int64(0), +)
-        if orig > 0 { lines.append(String(format: "- Totale: %.1f GB in coda, %.1f GB di copie", Double(orig) / 1e9, Double(new) / 1e9)) }
+        if orig > 0 { lines.append(String(format: "- Total: %.1f GB queued, %.1f GB of copies", Double(orig) / 1e9, Double(new) / 1e9)) }
         lines.append("")
-        lines.append("| # | Esito | Codec | Risoluzione | fps | HDR | Durata | Mbit/s | q | PSNR | Risparmio | Nota |")
+        lines.append("| # | Result | Codec | Resolution | fps | HDR | Duration | Mbit/s | q | PSNR | Savings | Note |")
         lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
         for (i, j) in detailed.enumerated() {
             let t = j.traits
             let res = t.map { "\($0.width)×\($0.height)" } ?? "?"
-            let hdr = t.map { $0.hdr ? "sì" : ($0.tenBit ? "10 bit" : "no") } ?? "?"
+            let hdr = t.map { $0.hdr ? "yes" : ($0.tenBit ? "10 bit" : "no") } ?? "?"
             let dur = t.map { String(format: "%.0f s", $0.durationSeconds) } ?? "?"
             let ratio = j.newBytes.map { String(format: "−%.0f %%", (1 - Double($0) / Double(max(1, j.originalBytes))) * 100) } ?? "—"
             let fps: String = t.map { String(format: "%g", $0.fps) } ?? "?"
             let mbps: String = t.map { String(format: "%g", $0.mbps) } ?? "?"
             let q: String = j.quality.map { String(format: "%.2f", $0) } ?? "—"
             let psnr: String = j.meanPSNR.map { String(format: "%.1f", $0) } ?? "—"
-            let note: String = reportNote(j.note).replacingOccurrences(of: "|", with: "/")
+            let note: String = NoteText.english(reportNote(j.note)).replacingOccurrences(of: "|", with: "/")
             var row: [String] = ["\(i + 1)", j.state.rawValue, t?.codec ?? "?", res, fps, hdr, dur]
             row += [mbps, q, psnr, ratio, note]
             lines.append("| " + row.joined(separator: " | ") + " |")
         }
-        if jobs.count > detailed.count { lines.append("\n… altri \(jobs.count - detailed.count) video omessi (tutti nei conteggi sopra).") }
+        if jobs.count > detailed.count { lines.append("\n… \(jobs.count - detailed.count) more videos omitted (all included in the counts above).") }
         return lines.joined(separator: "\n")
     }
 }

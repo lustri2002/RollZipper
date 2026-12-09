@@ -30,8 +30,8 @@ struct OverviewSection: View {
                 if let s = model.summary {
                     GlassGroup {
                         HStack(alignment: .top, spacing: 12) {
-                            StatTile(title: "Video nella libreria", value: "\(s.videoCount)", detail: s.videoBytes.bytes)
-                            StatTile(title: "Da comprimere", value: "\(s.eligibleCount)", detail: s.eligibleBytes.bytes)
+                            StatTile(title: "Video nella libreria", value: "\(s.videoCount)", detail: "\(s.videoBytes.bytes)")
+                            StatTile(title: "Da comprimere", value: "\(s.eligibleCount)", detail: "\(s.eligibleBytes.bytes)")
                             StatTile(title: "Spazio recuperabile (stima)", value: s.estimatedSavings.bytes,
                                      detail: s.eligibleBytes > 0 ? "−\(Int(Double(s.estimatedSavings) / Double(s.eligibleBytes) * 100)) % sui video compressi" : "",
                                      highlight: true)
@@ -45,13 +45,13 @@ struct OverviewSection: View {
                             HStack(spacing: 10) {
                                 VideoThumbnail(id: c.localIdentifier).frame(width: 44)
                                 VStack(alignment: .leading) {
-                                    Text(c.filename).font(.system(.body, design: .monospaced))
-                                    Text(c.creationDate.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "")
+                                    Text(verbatim: c.filename).font(.system(.body, design: .monospaced))
+                                    Text(verbatim: c.creationDate.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(c.fileSize.bytes)
-                                Text("→ ~\(c.estimatedOutputSize.bytes)").foregroundStyle(Palette.crimson)
+                                Text(verbatim: c.fileSize.bytes)
+                                Text(verbatim: "→ ~\(c.estimatedOutputSize.bytes)").foregroundStyle(Palette.crimson)
                             }
                             .font(.callout)
                         }
@@ -75,7 +75,7 @@ struct ToCompressSection: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SectionHeader("Da comprimere",
-                              subtitle: model.summary.map { "\($0.eligibleCount) video · \($0.eligibleBytes.bytes) → circa \(($0.eligibleBytes - $0.estimatedSavings).bytes)" }) {
+                              subtitle: model.summary.map { s -> LocalizedStringKey in "\(s.eligibleCount) video · \(s.eligibleBytes.bytes) → circa \((s.eligibleBytes - s.estimatedSavings).bytes)" }) {
                     Picker("Ordina", selection: $byDate) {
                         Text("Per peso").tag(false)
                         Text("Per data").tag(true)
@@ -85,7 +85,7 @@ struct ToCompressSection: View {
                 VideoGrid(items) { c in
                     VStack(alignment: .leading, spacing: 3) {
                         VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
-                        Text(c.fileSize.bytes).font(.caption.weight(.semibold))
+                        Text(verbatim: c.fileSize.bytes).font(.caption.weight(.semibold))
                         Text("risparmio ~\(c.estimatedSavings.bytes)").font(.caption2).foregroundStyle(Palette.crimson)
                     }
                 }
@@ -104,12 +104,12 @@ struct ExcludedSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 SectionHeader("Esclusi", subtitle: "Video che l'app non comprime, con il motivo.")
                 ForEach(model.excludedByReason, id: \.reason) { group in
-                    Text("\(group.reason.label) · \(group.videos.count)").font(.title3.bold()).padding(.top, 6)
+                    Text(verbatim: "\(group.reason.displayLabel) · \(group.videos.count)").font(.title3.bold()).padding(.top, 6)
                     VideoGrid(group.videos) { c in
                         VStack(alignment: .leading, spacing: 3) {
                             VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
                             // i video condivisi non hanno una dimensione nota (Foto dà 0)
-                            if c.fileSize > 0 { Text(c.fileSize.bytes).font(.caption).foregroundStyle(.secondary) }
+                            if c.fileSize > 0 { Text(verbatim: c.fileSize.bytes).font(.caption).foregroundStyle(.secondary) }
                         }
                     }
                 }

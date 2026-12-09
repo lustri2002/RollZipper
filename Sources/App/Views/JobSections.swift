@@ -31,15 +31,15 @@ private struct JobDetails: View {
     let job: Job
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(job.filename).font(.headline.monospaced())
+            Text(verbatim: job.filename).font(.headline.monospaced())
             if let n = job.newBytes, job.state.isCompressed {
-                Text("\(job.originalBytes.bytes) → \(n.bytes)  \(percentSaved(job) ?? "")")
+                Text(verbatim: "\(job.originalBytes.bytes) → \(n.bytes)  \(percentSaved(job) ?? "")")
             } else {
-                Text(job.originalBytes.bytes)
+                Text(verbatim: job.originalBytes.bytes)
             }
-            if let q = job.quality { Text(String(format: "Qualità %.2f", q)).foregroundStyle(.secondary) }
-            if let p = job.meanPSNR { Text(String(format: "PSNR medio %.1f dB", p)).foregroundStyle(.secondary) }
-            if let note = job.note { Text(note).foregroundStyle(job.state == .failed ? .orange : .secondary) }
+            if let q = job.quality { Text("Qualità \(q, specifier: "%.2f")").foregroundStyle(.secondary) }
+            if let p = job.meanPSNR { Text("PSNR medio \(p, specifier: "%.1f") dB").foregroundStyle(.secondary) }
+            if let note = job.note { Text(verbatim: NoteText.display(note)).foregroundStyle(job.state == .failed ? .orange : .secondary) }
         }
         .font(.callout)
         .textSelection(.enabled)
@@ -49,9 +49,9 @@ private struct JobDetails: View {
 private func sizeLine(_ j: Job) -> some View {
     Group {
         if let n = j.newBytes, j.state.isCompressed {
-            Text("\(j.originalBytes.bytes) → \(n.bytes)")
+            Text(verbatim: "\(j.originalBytes.bytes) → \(n.bytes)")
         } else {
-            Text(j.originalBytes.bytes).foregroundStyle(.secondary)
+            Text(verbatim: j.originalBytes.bytes).foregroundStyle(.secondary)
         }
     }
     .font(.caption)
@@ -59,7 +59,7 @@ private func sizeLine(_ j: Job) -> some View {
 
 /// Motivo per cui un video non è stato compresso, sotto la cella.
 private func leftOutNote(_ j: Job) -> some View {
-    Text(j.note ?? (j.state == .failed ? "errore" : "saltato"))
+    (j.note.map { Text(verbatim: NoteText.display($0)) } ?? (j.state == .failed ? Text("errore") : Text("saltato")))
         .font(.caption).foregroundStyle(j.state == .failed ? .orange : .secondary).lineLimit(2)
 }
 
@@ -110,17 +110,17 @@ struct TestSection: View {
         let p = BatchProgress(jobs: items)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Prova", subtitle: items.isEmpty ? nil : "\(p.compressed) video compressi · risparmio \(p.savedBytes.bytes)") {
-                    Button { NSWorkspace.shared.open(AppModel.localTestFolder) } label: { Label("Mostra nel Finder", systemImage: "folder") }
+                SectionHeader("Prova", subtitle: items.isEmpty ? nil : LocalizedStringKey("\(p.compressed) video compressi · risparmio \(p.savedBytes.bytes)")) {
+                    Button { NSWorkspace.shared.open(model.lastTestFolder) } label: { Label("Mostra nel Finder", systemImage: "folder") }
                         .glassButton()
                 }
                 if items.isEmpty {
                     Text(AppModel.localTests
-                         ? "La prova comprime pochi video rappresentativi e li salva nella cartella \"\(AppModel.localTestFolder.lastPathComponent)\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova. Premi \"Prova\" nella barra in alto."
-                         : "La prova comprime pochi video rappresentativi e li mette nell'album \"\(AppModel.testAlbum)\", senza eliminare nulla.")
+                         ? "La prova comprime pochi video rappresentativi e li salva nella cartella \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova. Premi \"Prova\" nella barra in alto."
+                         : "La prova comprime pochi video rappresentativi e li mette nell'album \"\(AppModel.testAlbumDisplayTitle)\", senza eliminare nulla.")
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("Copie e originali sono nella cartella \"\(AppModel.localTestFolder.lastPathComponent)\" in Filmati. La cartella si svuota alla prova successiva. In Foto non è cambiato nulla.")
+                    Text("Copie e originali sono nella cartella \"\(model.lastTestFolder.lastPathComponent)\" in Filmati. La cartella si svuota alla prova successiva. In Foto non è cambiato nulla.")
                         .font(.callout).foregroundStyle(.secondary)
                     VideoGrid(items) { j in
                         JobCell(job: j) {
@@ -152,7 +152,7 @@ struct CompletedSection: View {
         let groups = model.completedGroups
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Completati", subtitle: groups.isEmpty ? "Ancora nessun video compresso in Foto." : nil)
+                SectionHeader("Completati", subtitle: groups.isEmpty ? LocalizedStringKey("Ancora nessun video compresso in Foto.") : nil)
                 if let n = model.lastDeletedCount, n > 0 {
                     // mai un invito a svuotare "Eliminati di recente": lì può esserci l'unica copia di un video
                     VStack(alignment: .leading, spacing: 8) {
@@ -229,7 +229,7 @@ struct ReviewSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 SectionHeader("Originali da rivedere")
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("\(model.reviewAlbumCount) originali nell'album \"\(OriginalsCleaner.reviewAlbumTitle)\"").font(.title3.bold())
+                    Text("\(model.reviewAlbumCount) originali nell'album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\"").font(.title3.bold())
                     if model.reviewAlbumCheckFailed {
                         Label("L'ultimo controllo dell'album non è riuscito: non eliminarne i video finché un'altra analisi (\"Rianalizza\") non riesce.",
                               systemImage: "exclamationmark.triangle.fill")

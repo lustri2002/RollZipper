@@ -383,6 +383,71 @@ final class QualitySearchBoundsTests: XCTestCase {
     }
 }
 
+final class LocalizationTests: XCTestCase {
+    /// Album dell'app rinominati nella lingua dell'app; mai un album che l'utente ha rinominato.
+    func testAppAlbumsFollowLanguage() {
+        let key = OriginalsCleaner.reviewAlbumTitle
+        XCTAssertEqual(LegacyName.renamedTitle(current: "RollZipper — Originali sostituiti", key: key, english: true), "RollZipper — Replaced Originals")
+        XCTAssertEqual(LegacyName.renamedTitle(current: "RollZipper — Replaced Originals", key: key, english: false), "RollZipper — Originali sostituiti")
+        XCTAssertEqual(LegacyName.renamedTitle(current: "OSxPhotoCompressor — Originali sostituiti", key: key, english: true), "RollZipper — Replaced Originals")
+        XCTAssertNil(LegacyName.renamedTitle(current: "RollZipper — Replaced Originals", key: key, english: true))
+        XCTAssertNil(LegacyName.renamedTitle(current: "Da eliminare", key: key, english: true))
+        XCTAssertEqual(OriginalsCleaner.displayTitle(OriginalsCleaner.testAlbumTitle, english: true), "RollZipper — Test")
+    }
+
+    /// Ogni testo del catalogo ha l'italiano e l'inglese. L'italiano va scritto anche se uguale alla chiave:
+    /// la lingua di ripiego dell'app è l'inglese, e senza la tabella italiana macOS mostrerebbe l'inglese
+    /// anche a chi usa l'app in italiano.
+    func testStringCatalogIsComplete() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../Sources/App/Localizable.xcstrings").standardizedFileURL
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        let strings = try XCTUnwrap(json?["strings"] as? [String: [String: Any]])
+        XCTAssertGreaterThan(strings.count, 100)
+        for (key, entry) in strings where entry["shouldTranslate"] as? Bool != false {
+            let locs = entry["localizations"] as? [String: Any] ?? [:]
+            for lang in ["it", "en"] { XCTAssertNotNil(locs[lang], "\(lang) mancante: \(key)") }
+            XCTAssertNil(entry["extractionState"].flatMap { $0 as? String == "stale" ? $0 : nil }, "testo non più usato: \(key)")
+        }
+    }
+
+    /// Le note restano in italiano nel registro e si traducono intere quando si mostrano.
+    func testNotesTranslateToEnglish() {
+        let cases = [
+            ("risparmio insufficiente (87 % dell'originale)", "not enough savings (87% of the original)"),
+            ("spazio su disco insufficiente: servono altri 3.2 GB liberi", "not enough disk space: another 3.2 GB of free space is needed"),
+            ("escluso: modalità cinema", "excluded: cinematic mode"),
+            ("verifica fallita: fotogramma 12 dura 0.0333 s invece di 0.0334 s", "verification failed: frame 12 lasts 0.0333 s instead of 0.0334 s"),
+            ("verifica fallita: qualità 38.2 dB (p5 35.0) sotto l'obiettivo 40.0 (p5 37.0)", "verification failed: quality 38.2 dB (p5 35.0) below the target 40.0 (p5 37.0)"),
+            ("verifica fallita: metadati: data mancante, posizione, preferito", "verification failed: metadata: missing date, location, favorite"),
+            ("verifica fallita: traccia di metadati 2: campione 4 diverso", "verification failed: metadata track 2: sample 4 differs"),
+            ("verifica fallita: date della traccia soun 1 diverse dall'originale", "verification failed: dates of soun track 1 differ from the original"),
+            ("posizione diversa tra originale e copia: originale conservato", "location differs between original and copy: original kept"),
+            ("originale cambiato dopo la verifica (modificato in foto): originale tolto dall'album di revisione",
+             "original changed after verification (edited in photos): original removed from the review album"),
+            (Job.lostCopyNote, "copy disappeared during confirmation: recover the original from Recently Deleted"),
+            ("download da iCloud fermo da 120 s: interrotto", "iCloud download stalled for 120 s: stopped"),
+            ("errore NSCocoaErrorDomain 4", "error NSCocoaErrorDomain 4"),
+        ]
+        for (it, en) in cases { XCTAssertEqual(NoteText.english(it), en) }
+    }
+
+    /// Ogni nota fissa scritta dall'app ha una traduzione: nessuna parola italiana resta nel testo inglese.
+    func testFixedNotesLeaveNoItalian() {
+        let notes = [PipelineError.assetMissing.description, PipelineError.verification("ordine delle tracce diverso").description,
+                     PipelineError.verification("rotazione diversa").description,
+                     PipelineError.verification("metadati in formato non standard (file riscritto da un altro programma): video lasciato intatto").description,
+                     "copia ritrovata dopo un'interruzione: da riverificare", "originale non più presente in Foto",
+                     "copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)"]
+            + SkipReason.allCases.map { PipelineError.excluded($0).description }
+        let italian = ["della", "originale ", "copia", "verifica ", "escluso", "traccia", " è ", "già", "diverso", "intatto"]
+        for n in notes {
+            let en = NoteText.english(n)
+            for w in italian { XCTAssertFalse(en.contains(w), "\(n) → \(en)") }
+        }
+    }
+}
+
 final class DiagnosticsTests: XCTestCase {
     func testTrackMetadataNoteHidesValues() {
         let n = DiagnosticReport.reportNote("verifica fallita: metadati delle tracce mancanti: traccia vide 1: mdta/com.apple.quicktime.camera.lens_model [] = UTF-8:Obiettivo segreto")
@@ -456,7 +521,8 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertFalse(r.contains("Roma"))
         XCTAssertFalse(r.contains("mario"))
         XCTAssertTrue(r.contains("AVFoundationErrorDomain -11800"))
-        XCTAssertTrue(r.contains("−0 %") || !r.contains("Riduzione"))
+        XCTAssertTrue(r.contains("missing file metadata: mdta/com.apple.quicktime.location.ISO6709"))
+        XCTAssertTrue(r.contains("| error AVFoundationErrorDomain -11800 |"))
     }
 
     func testReportCapsDetailRowsKeepingFailuresFirst() {
@@ -466,8 +532,8 @@ final class DiagnosticsTests: XCTestCase {
         }
         jobs[299].state = .failed; jobs[299].note = "verifica fallita: rotazione diversa"
         let r = DiagnosticReport.make(jobs: jobs, appVersion: "t", osVersion: "t", maxRows: 10)
-        XCTAssertTrue(r.contains("rotazione diversa"))
-        XCTAssertTrue(r.contains("altri 290 video omessi"))
+        XCTAssertTrue(r.contains("verification failed: different rotation"))
+        XCTAssertTrue(r.contains("290 more videos omitted"))
         XCTAssertTrue(r.contains("−80 %"))
     }
 
@@ -670,15 +736,62 @@ final class RobustnessTests: XCTestCase {
             return (a, b)
         }
         var (c, o) = try files()
-        let first = try CompressionPipeline.keepLocally(copy: c, original: o, filename: "IMG_1.mp4", in: folder)
+        let first = try CompressionPipeline.keepLocally(copy: c, original: o, filename: "IMG_1.mp4", in: folder, english: false)
         XCTAssertEqual(first.copy.lastPathComponent, "IMG_1 — compresso.MOV")
         XCTAssertEqual(first.original.lastPathComponent, "IMG_1.mp4")
         (c, o) = try files()
-        let second = try CompressionPipeline.keepLocally(copy: c, original: o, filename: "IMG_1.mp4", in: folder)
+        let second = try CompressionPipeline.keepLocally(copy: c, original: o, filename: "IMG_1.mp4", in: folder, english: false)
         XCTAssertEqual(second.copy.lastPathComponent, "IMG_1 (2) — compresso.MOV")
         XCTAssertEqual(try String(contentsOf: second.original, encoding: .utf8), "o")
         try CompressionPipeline.emptyLocalTestFolder(folder)
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: folder.path), [])
+        (c, o) = try files()
+        let english = try CompressionPipeline.keepLocally(copy: c, original: o, filename: "IMG_1.mp4", in: folder, english: true)
+        XCTAssertEqual(english.copy.lastPathComponent, "IMG_1 — compressed.MOV")
+    }
+
+    /// Cartella della prova nelle due lingue: si ritrova quella che c'è; una nuova prova usa la lingua
+    /// dell'app ed elimina quella dell'altra lingua, senza toccare il resto di Filmati.
+    func testLocalTestFolderFollowsLanguage() throws {
+        let fm = FileManager.default
+        let movies = fm.temporaryDirectory.appendingPathComponent("filmati-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: movies) }
+        let it = movies.appendingPathComponent("RollZipper — Prova"), en = movies.appendingPathComponent("RollZipper — Test")
+        let mine = movies.appendingPathComponent("Vacanze")
+        try fm.createDirectory(at: mine, withIntermediateDirectories: true)
+        // nessuna cartella: quella della lingua dell'app
+        XCTAssertEqual(CompressionPipeline.localTestFolder(in: movies, english: true).lastPathComponent, en.lastPathComponent)
+        // prova fatta in italiano, app ora in inglese: si mostra la cartella italiana
+        try fm.createDirectory(at: it, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: it.appendingPathComponent("IMG_1.MOV"))
+        XCTAssertEqual(CompressionPipeline.localTestFolder(in: movies, english: true).lastPathComponent, it.lastPathComponent)
+        // nuova prova in inglese: cartella inglese vuota, quella italiana eliminata, il resto intatto
+        let folder = try CompressionPipeline.newLocalTestFolder(in: movies, english: true)
+        XCTAssertEqual(folder.lastPathComponent, en.lastPathComponent)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: folder.path), [".rollzipper-prova"])
+        XCTAssertFalse(fm.fileExists(atPath: it.path))
+        XCTAssertTrue(fm.fileExists(atPath: mine.path))
+        XCTAssertEqual(CompressionPipeline.localTestFolder(in: movies, english: true).lastPathComponent, en.lastPathComponent)
+        // la cartella nuova è contrassegnata: tornando all'italiano si elimina
+        _ = try CompressionPipeline.newLocalTestFolder(in: movies, english: false)
+        XCTAssertFalse(fm.fileExists(atPath: en.path))
+    }
+
+    /// Una cartella dell'utente con il nome inglese della prova non si svuota né si elimina mai.
+    func testUserFolderWithTestNameIsNeverDeleted() throws {
+        let fm = FileManager.default
+        let movies = fm.temporaryDirectory.appendingPathComponent("filmati-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: movies) }
+        let en = movies.appendingPathComponent("RollZipper — Test")
+        try fm.createDirectory(at: en, withIntermediateDirectories: true)
+        try Data("mio".utf8).write(to: en.appendingPathComponent("video.mov"))
+        // app in italiano: la cartella inglese dell'utente resta
+        _ = try CompressionPipeline.newLocalTestFolder(in: movies, english: false)
+        XCTAssertTrue(fm.fileExists(atPath: en.appendingPathComponent("video.mov").path))
+        // app in inglese: la prova si rifiuta di partire
+        XCTAssertThrowsError(try CompressionPipeline.checkNewLocalTestFolder(in: movies, english: true))
+        XCTAssertThrowsError(try CompressionPipeline.newLocalTestFolder(in: movies, english: true))
+        XCTAssertTrue(fm.fileExists(atPath: en.appendingPathComponent("video.mov").path))
     }
 
     /// Metadati che una copia .mov perderebbe: chiavi ffmpeg (`itsk/`) e chiavi ISO tranne il software.

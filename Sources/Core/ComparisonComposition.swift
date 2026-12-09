@@ -7,8 +7,8 @@ public enum ComparisonError: Error, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .missingFile(let n): return "Il file \"\(n)\" non c'è più: la cartella della prova si svuota a ogni nuova prova."
-        case .noVideoTrack(let n): return "\"\(n)\" non contiene una traccia video."
+        case .missingFile(let n): return String(localized: "Il file \"\(n)\" non c'è più: la cartella della prova si svuota a ogni nuova prova.")
+        case .noVideoTrack(let n): return String(localized: "\"\(n)\" non contiene una traccia video.")
         }
     }
 }

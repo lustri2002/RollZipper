@@ -14,6 +14,7 @@ public enum SkipReason: String, Codable, CaseIterable {
     case nonStandardMetadata  // riscritto da ffmpeg o simili: metadati che la copia perderebbe
     case notWorthIt           // già provato: la copia non veniva abbastanza più piccola (dal registro)
 
+    /// Nome del motivo in italiano: entra nelle note salvate nel registro ("escluso: …"), che restano in italiano.
     public var label: String {
         switch self {
         case .edited: return "Modificato in Foto"
@@ -26,6 +27,22 @@ public enum SkipReason: String, Codable, CaseIterable {
         case .unknownSize: return "Dimensione sconosciuta"
         case .nonStandardMetadata: return "Metadati non standard"
         case .notWorthIt: return "Risparmio insufficiente"
+        }
+    }
+
+    /// Nome del motivo nella lingua dell'app.
+    public var displayLabel: String {
+        switch self {
+        case .edited: return String(localized: "Modificato in Foto")
+        case .slowMotion: return String(localized: "Slow motion")
+        case .timeLapse: return String(localized: "Time-lapse")
+        case .cinematic: return String(localized: "Modalità Cinema")
+        case .shared: return String(localized: "Condiviso")
+        case .alreadyProcessed: return String(localized: "Già compresso")
+        case .alreadyEfficient: return String(localized: "Già leggero")
+        case .unknownSize: return String(localized: "Dimensione sconosciuta")
+        case .nonStandardMetadata: return String(localized: "Metadati non standard")
+        case .notWorthIt: return String(localized: "Risparmio insufficiente")
         }
     }
 }

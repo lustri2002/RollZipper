@@ -1,7 +1,10 @@
 # Changelog
 
-## Non pubblicato
+## 0.2.0-beta.2
 
+- **Interfaccia in inglese.** L'app segue la lingua del Mac: italiano o inglese (per tutte le altre lingue, inglese). Si può scegliere la lingua solo per RollZipper in Impostazioni di Sistema → Generali → Lingua e regione → Applicazioni.
+- Le note sui video (motivi di salto, esiti delle verifiche) restano in italiano nel registro e si mostrano nella lingua dell'app; il rapporto diagnostico è sempre in inglese, per chi legge le segnalazioni.
+- Gli album creati dall'app in Foto e la cartella della prova in Filmati prendono il nome nella lingua dell'app ("RollZipper — Replaced Originals", "RollZipper — Test"). Gli album già creati si rinominano da soli quando cambia la lingua, ritrovati per identificativo: un album rinominato da te non si tocca. Alla prova successiva la cartella della prova precedente, se ha il nome nell'altra lingua, si elimina (contiene solo file dell'app).
 - I video saltati per risparmio insufficiente non tornano tra quelli da comprimere a ogni giro: restano in Esclusi con questo motivo. Scegliendo un preset che comprime di più di quello con cui sono stati provati (per esempio Risparmio dopo Bilanciata) tornano da comprimere.
 
 ## 0.2.0-beta.1

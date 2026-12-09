@@ -75,8 +75,8 @@ struct MainSplitView: View {
                 .labelStyle(.titleAndIcon)
                 .disabled(!model.canStart)
                 .help(AppModel.localTests
-                      ? "Comprime pochi video rappresentativi nella cartella \"\(AppModel.localTestFolder.lastPathComponent)\" in Filmati: niente entra in Foto né in iCloud."
-                      : "Comprime pochi video rappresentativi nell'album \"\(AppModel.testAlbum)\", senza eliminare nulla.")
+                      ? "Comprime pochi video rappresentativi nella cartella \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" in Filmati: niente entra in Foto né in iCloud."
+                      : "Comprime pochi video rappresentativi nell'album \"\(AppModel.testAlbumDisplayTitle)\", senza eliminare nulla.")
             Button { showCompress = true } label: { Label("Comprimi…", systemImage: "arrow.down.right.and.arrow.up.left") }
                 .labelStyle(.titleAndIcon)
                 .glassButton(prominent: true)
@@ -88,7 +88,7 @@ struct MainSplitView: View {
     private var bottomBanners: some View {
         VStack(spacing: 8) {
             if let u = model.update {
-                BannerBar(systemImage: "arrow.down.circle", text: "È disponibile la versione \(u.version).",
+                BannerBar(systemImage: "arrow.down.circle", text: String(localized: "È disponibile la versione \(u.version)."),
                           actions: [("Apri su GitHub", { NSWorkspace.shared.open(u.url) }), ("Chiudi", { model.update = nil })])
             }
             if let m = model.message {
@@ -119,11 +119,11 @@ struct SectionDetail: View {
 
 /// Intestazione comune delle sezioni.
 struct SectionHeader<Trailing: View>: View {
-    let title: String
-    var subtitle: String?
+    let title: LocalizedStringKey
+    var subtitle: LocalizedStringKey?
     @ViewBuilder var trailing: () -> Trailing
 
-    init(_ title: String, subtitle: String? = nil, @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }) {
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }) {
         self.title = title; self.subtitle = subtitle; self.trailing = trailing
     }
 

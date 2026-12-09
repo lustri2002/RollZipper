@@ -6,7 +6,7 @@ struct CompressSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
-    private var presetName: String {
+    private var presetName: LocalizedStringKey {
         switch model.settings.preset {
         case .maximum: return "Massima"
         case .balanced: return "Bilanciata"
@@ -20,7 +20,7 @@ struct CompressSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Comprimere \(count) video?").font(.title2.bold())
             if let s {
-                Text("\(s.eligibleBytes.bytes) → circa \((s.eligibleBytes - s.estimatedSavings).bytes) · qualità \(presetName)")
+                Text("\(s.eligibleBytes.bytes) → circa \((s.eligibleBytes - s.estimatedSavings).bytes) · qualità \(Text(presetName))")
                     .foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 6) {

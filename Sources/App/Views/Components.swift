@@ -32,7 +32,7 @@ struct VideoThumbnail: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if let duration {
-                    Text(durationLabel(duration))
+                    Text(verbatim: durationLabel(duration))
                         .font(.caption2.monospacedDigit().weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 2)
@@ -70,13 +70,13 @@ struct VideoGrid<Item: Identifiable, Cell: View>: View {
 
 /// Riquadro numerico di vetro.
 struct StatTile: View {
-    let title: String, value: String, detail: String
+    let title: LocalizedStringKey, value: String, detail: LocalizedStringKey
     var highlight = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 26, weight: .semibold, design: .rounded))
+            Text(verbatim: value).font(.system(size: 26, weight: .semibold, design: .rounded))
                 .foregroundStyle(highlight ? Palette.crimson : .primary)
             Text(detail).font(.caption).foregroundStyle(.secondary)
         }
@@ -90,7 +90,7 @@ struct StatTile: View {
 struct BannerBar: View {
     let systemImage: String
     let text: String
-    var actions: [(String, () -> Void)] = []
+    var actions: [(LocalizedStringKey, () -> Void)] = []
 
     var body: some View {
         HStack(spacing: 10) {
@@ -98,7 +98,7 @@ struct BannerBar: View {
             // niente fixedSize verticale: fuori da una vista a scorrimento, per la misura minima della finestra
             // SwiftUI prova larghezza zero, il testo andrebbe a capo a ogni carattere e il contenuto
             // diventerebbe più alto dello schermo (tagliato sopra e sotto). Va a capo da solo.
-            Text(text).font(.callout)
+            Text(verbatim: text).font(.callout)
             Spacer()
             ForEach(actions.indices, id: \.self) { i in
                 Button(actions[i].0, action: actions[i].1).glassButton()
@@ -118,7 +118,7 @@ struct RecoverOriginalsBanner: View {
             Label("\(jobs.count) originali sono in \"Eliminati di recente\" ma la loro copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperali da lì, se ci sono ancora (con lo spazio iCloud pieno Foto può averli eliminati subito). L'avviso sparisce quando sono di nuovo nella libreria (o, per quelli eliminati da oltre 30 giorni, non è più possibile recuperarli).",
                   systemImage: "exclamationmark.triangle.fill")
             ScrollView {
-                Text(jobs.map(\.filename).joined(separator: "\n"))
+                Text(verbatim: jobs.map(\.filename).joined(separator: "\n"))
                     .font(.callout.monospaced()).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -195,18 +195,18 @@ struct JobBadge: View {
                             .rotationEffect(.degrees(-90))
                     }
                     .frame(width: 38, height: 38)
-                    caption(live.step)
+                    caption(Text(verbatim: live.step))
                 }
             } else if job.state.isCompressed {
                 corner("checkmark", .green)
-                if let saved = savedPercent { caption("−\(saved) %").frame(maxHeight: .infinity, alignment: .bottom) }
+                if let saved = savedPercent { caption(Text(verbatim: "−\(saved) %")).frame(maxHeight: .infinity, alignment: .bottom) }
             } else if job.state == .skipped {
                 corner("minus", .gray)
                 // il motivo è lungo e coprirebbe la durata: sta sotto la cella e nei dettagli
-                caption("saltato").frame(maxHeight: .infinity, alignment: .bottom)
+                caption(Text("saltato")).frame(maxHeight: .infinity, alignment: .bottom)
             } else if job.state == .failed {
                 corner("exclamationmark", .orange)
-                caption("errore").frame(maxHeight: .infinity, alignment: .bottom)
+                caption(Text("errore")).frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
         .padding(5)
@@ -223,8 +223,8 @@ struct JobBadge: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 
-    private func caption(_ s: String) -> some View {
-        Text(s).font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+    private func caption(_ text: Text) -> some View {
+        text.font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(.black.opacity(0.45), in: Capsule())
             .frame(maxWidth: .infinity, alignment: .leading)

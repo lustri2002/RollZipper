@@ -158,7 +158,7 @@ public actor CompressionPipeline {
             // (non nella prova locale: lì non si tocca nulla in Foto, si ricomprime sempre)
             if settings.localTestFolder == nil, let prev = await store.job(id), let prevId = prev.newId,
                LibraryWriter.fetchAsset(localIdentifier: prevId) != nil {
-                onEvent(.step(id, "Verifica della copia già creata"))
+                onEvent(.step(id, String(localized: "Verifica della copia già creata")))
                 guard JobStore.meets(prev, settings.preset) else {
                     throw PipelineError.verification("esiste già una copia compressa (\(prevId)) con qualità non registrata o sotto l'obiettivo: controllala ed eliminala in Foto prima di riprovare")
                 }
@@ -181,10 +181,10 @@ public actor CompressionPipeline {
 
             // 1) spazio su disco per originale e copia, poi download con nuovi tentativi per gli errori di rete
             let need = DiskBudget.need(forOriginal: await store.job(id)?.originalBytes ?? 0)
-            onEvent(.step(id, "In attesa di spazio su disco"))
+            onEvent(.step(id, String(localized: "In attesa di spazio su disco")))
             try await budget.reserve(need, isCancelled: { await self.isCancelled })
             reservedBytes = need
-            onEvent(.step(id, "Download da iCloud"))
+            onEvent(.step(id, String(localized: "Download da iCloud")))
             let src = try await withRetry(attempts: 3) {
                 try await OriginalDownloader.download(asset: asset, to: dir) { p in self.onEvent(.progress(id, p)) }
             }
@@ -194,7 +194,7 @@ public actor CompressionPipeline {
             if try await Self.hasNonStandardMetadata(src) { throw PipelineError.excluded(.nonStandardMetadata) }
 
             // 2) ricerca della qualità sui campioni
-            onEvent(.step(id, "Ricerca della qualità"))
+            onEvent(.step(id, String(localized: "Ricerca della qualità")))
             let found = try await QualityProbe.search(source: src, info: info, preset: settings.preset,
                                                       workDirectory: dir.appendingPathComponent("samples"))
             // la stima dai campioni è indicativa: si scarta solo se nemmeno in teoria si risparmia;
@@ -212,7 +212,7 @@ public actor CompressionPipeline {
             var qualityRaised = false
             var reordering = true
             while true {
-                onEvent(.step(id, "Compressione (qualità \(Int((quality * 100).rounded())))"))
+                onEvent(.step(id, String(localized: "Compressione (qualità \(Int((quality * 100).rounded())))")))
                 try await VideoTranscoder.transcode(
                     source: src, destination: out, rate: .quality(quality),
                     extraMetadata: [VideoTranscoder.metadataItem(key: Self.sourceKey, value: id)],
@@ -242,7 +242,7 @@ public actor CompressionPipeline {
 
             // prova locale: copia e originale restano in una cartella, per confrontarli; Foto non si tocca
             if let folder = settings.localTestFolder {
-                onEvent(.step(id, "Salvataggio nella cartella della prova"))
+                onEvent(.step(id, String(localized: "Salvataggio nella cartella della prova")))
                 let (copyURL, originalURL) = try Self.keepLocally(copy: out, original: src, filename: filename,
                                                                   in: URL(fileURLWithPath: folder, isDirectory: true))
                 try await store.update(id) {
@@ -256,7 +256,7 @@ public actor CompressionPipeline {
 
             // 5) import: l'id della copia si registra subito, prima della verifica dei metadati,
             //    così una copia non verificata non resta mai fuori dal registro
-            onEvent(.step(id, "Importazione in Foto"))
+            onEvent(.step(id, String(localized: "Importazione in Foto")))
             var opts = CreationOptions()
             opts.extraAlbum = testAlbum
             opts.extraAlbumTitle = testAlbum == nil ? settings.testAlbumTitle : nil
@@ -302,12 +302,70 @@ public actor CompressionPipeline {
 
     private struct LocalDone: Error {}
 
+    /// Nome della cartella della prova locale in Filmati, nelle due lingue dell'app.
+    public static let localTestFolderName = BilingualName(it: "RollZipper — Prova", en: "RollZipper — Test")
+    public static var moviesFolder: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies", isDirectory: true) }
+
     /// Cartella della prova locale: una sola, svuotata all'inizio di ogni prova (resta solo l'ultima).
-    public static let localTestFolder = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Movies/RollZipper — Prova", isDirectory: true)
+    /// È quella che c'è già, in una delle due lingue; altrimenti quella nella lingua dell'app.
+    public static var localTestFolder: URL { localTestFolder(in: moviesFolder) }
+
+    /// Cartella di una nuova prova: quella nella lingua dell'app (vedi `newLocalTestFolder`).
+    public static var currentLanguageTestFolder: URL {
+        moviesFolder.appendingPathComponent(localTestFolderName.current(), isDirectory: true)
+    }
+
+    static func localTestFolder(in movies: URL, english: Bool = AppLanguage.isEnglish) -> URL {
+        let current = movies.appendingPathComponent(localTestFolderName.current(english: english), isDirectory: true)
+        let other = movies.appendingPathComponent(localTestFolderName.other(english: english), isDirectory: true)
+        let fm = FileManager.default
+        return !fm.fileExists(atPath: current.path) && fm.fileExists(atPath: other.path) ? other : current
+    }
+
+    /// Contrassegno scritto dall'app nella cartella della prova: solo una cartella che lo ha (o, per le prove
+    /// della 0.2.0-beta.1, il nome italiano) si svuota o si elimina. Una cartella dell'utente con lo stesso
+    /// nome non si tocca mai.
+    static let testFolderMarker = ".rollzipper-prova"
+
+    public enum LocalTestFolderError: Error, LocalizedError {
+        case notCreatedByApp(String)
+        public var errorDescription: String? {
+            switch self {
+            case .notCreatedByApp(let name):
+                return String(localized: "In Filmati c'è già una cartella \"\(name)\" che non è stata creata da RollZipper: spostala o rinominala, poi riprova.")
+            }
+        }
+    }
+
+    /// La cartella è della prova dell'app: ha il contrassegno, oppure ha il nome italiano (le prove della
+    /// 0.2.0-beta.1 non scrivevano il contrassegno e la cartella si svuotava già allora).
+    static func isAppTestFolder(_ folder: URL) -> Bool {
+        FileManager.default.fileExists(atPath: folder.appendingPathComponent(testFolderMarker).path)
+            || folder.lastPathComponent == localTestFolderName.it
+    }
+
+    /// Controlla, senza toccare nulla, che una nuova prova possa usare la cartella nella lingua dell'app.
+    public static func checkNewLocalTestFolder(in movies: URL = moviesFolder, english: Bool = AppLanguage.isEnglish) throws {
+        let folder = movies.appendingPathComponent(localTestFolderName.current(english: english), isDirectory: true)
+        if FileManager.default.fileExists(atPath: folder.path), !isAppTestFolder(folder) {
+            throw LocalTestFolderError.notCreatedByApp(folder.lastPathComponent)
+        }
+    }
+
+    /// Cartella di una nuova prova, nella lingua dell'app, vuota e contrassegnata. Quella col nome nell'altra
+    /// lingua (la prova precedente, fatta con l'app nell'altra lingua) si elimina solo se è dell'app.
+    public static func newLocalTestFolder(in movies: URL = moviesFolder, english: Bool = AppLanguage.isEnglish) throws -> URL {
+        try checkNewLocalTestFolder(in: movies, english: english)
+        let folder = movies.appendingPathComponent(localTestFolderName.current(english: english), isDirectory: true)
+        try emptyLocalTestFolder(folder)
+        try Data().write(to: folder.appendingPathComponent(testFolderMarker))
+        let other = movies.appendingPathComponent(localTestFolderName.other(english: english), isDirectory: true)
+        if FileManager.default.fileExists(atPath: other.path), isAppTestFolder(other) { try FileManager.default.removeItem(at: other) }
+        return folder
+    }
 
     /// Svuota la cartella della prova locale: contiene solo file creati dall'app (copie e originali scaricati).
-    public static func emptyLocalTestFolder(_ folder: URL = localTestFolder) throws {
+    public static func emptyLocalTestFolder(_ folder: URL) throws {
         let fm = FileManager.default
         if fm.fileExists(atPath: folder.path) { try fm.removeItem(at: folder) }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -315,7 +373,10 @@ public actor CompressionPipeline {
 
     /// Sposta copia e originale nella cartella della prova: "nome.ext" (originale) e "nome — compresso.MOV".
     /// Un nome già presente (due video con lo stesso nome) riceve un numero.
-    static func keepLocally(copy: URL, original: URL, filename: String, in folder: URL) throws -> (copy: URL, original: URL) {
+    /// Nella lingua dell'app: "nome — compressed.MOV" in inglese.
+    static func keepLocally(copy: URL, original: URL, filename: String, in folder: URL,
+                            english: Bool = AppLanguage.isEnglish) throws -> (copy: URL, original: URL) {
+        let suffix = english ? "compressed" : "compresso"
         let fm = FileManager.default
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = (filename as NSString).deletingPathExtension
@@ -323,7 +384,7 @@ public actor CompressionPipeline {
         var n = 1
         func names() -> (URL, URL) {
             let b = n == 1 ? base : "\(base) (\(n))"
-            return (folder.appendingPathComponent("\(b) — compresso.MOV"), folder.appendingPathComponent(b).appendingPathExtension(ext))
+            return (folder.appendingPathComponent("\(b) — \(suffix).MOV"), folder.appendingPathComponent(b).appendingPathExtension(ext))
         }
         var (c, o) = names()
         while fm.fileExists(atPath: c.path) || fm.fileExists(atPath: o.path) { n += 1; (c, o) = names() }
@@ -709,6 +770,23 @@ public enum OriginalsCleaner {
 
     static let technicalKey = "technicalAlbumIds"   // titolo → id dell'album creato dall'app
 
+    /// I titoli qui sopra sono le chiavi (in italiano) con cui l'app ricorda i suoi album; in Foto l'album
+    /// ha il nome nella lingua dell'app e viene rinominato se la lingua cambia (`LegacyName.renameAlbums`).
+    static let albumNames: [String: BilingualName] = [
+        reviewAlbumTitle: BilingualName(it: reviewAlbumTitle, en: "RollZipper — Replaced Originals"),
+        testAlbumTitle: BilingualName(it: testAlbumTitle, en: "RollZipper — Test"),
+    ]
+
+    /// Nome in Foto dell'album dell'app con chiave `key`, nella lingua dell'app.
+    public static func displayTitle(_ key: String, english: Bool = AppLanguage.isEnglish) -> String {
+        albumNames[key]?.current(english: english) ?? key
+    }
+    /// Titolo dell'album di revisione **com'è in Foto** (ritrovato per id: può averlo rinominato l'utente,
+    /// o la rinomina nella lingua dell'app può non essere ancora riuscita); se l'album non c'è, il nome che avrà.
+    public static var reviewAlbumDisplayTitle: String {
+        existingReviewAlbum()?.localizedTitle ?? displayTitle(reviewAlbumTitle)
+    }
+
     /// Album **creati dall'app** (identificati per id, non per titolo: un album personale omonimo conta
     /// come album dell'utente). Non entrano nel confronto tra originale e copia.
     public static func technicalAlbumIds() -> Set<String> {
@@ -723,7 +801,7 @@ public enum OriginalsCleaner {
         }
         var placeholderId: String?
         try await PHPhotoLibrary.shared().performChanges {
-            placeholderId = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+            placeholderId = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: displayTitle(title))
                 .placeholderForCreatedAssetCollection.localIdentifier
         }
         guard let id = placeholderId,

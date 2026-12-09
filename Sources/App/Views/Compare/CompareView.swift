@@ -13,17 +13,17 @@ struct CompareView: View {
                 CompareContent(job: job, original: URL(fileURLWithPath: o), copy: URL(fileURLWithPath: c))
                     .id(c + o)
             } else {
-                unavailable("Questo video non è più nella prova: la cartella della prova si svuota a ogni nuova prova.")
+                unavailable(Text("Questo video non è più nella prova: la cartella della prova si svuota a ogni nuova prova."))
             }
         }
         .frame(minWidth: 900, minHeight: 600)
     }
 }
 
-private func unavailable(_ text: String) -> some View {
+private func unavailable(_ text: Text) -> some View {
     VStack(spacing: 12) {
         Image(systemName: "film.stack").font(.system(size: 40)).foregroundStyle(.secondary)
-        Text(text).multilineTextAlignment(.center).frame(maxWidth: 420)
+        text.multilineTextAlignment(.center).frame(maxWidth: 420)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Palette.background)
@@ -44,7 +44,7 @@ private struct CompareContent: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let e = p.error {
-                unavailable(e)
+                unavailable(Text(verbatim: e))
             } else {
                 GeometryReader { geo in
                     let rect = CompareLayout.displayedRect(content: p.renderSize, in: CGRect(origin: .zero, size: geo.size))
@@ -80,28 +80,28 @@ private struct CompareContent: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
-            Text(job.filename).font(.headline.monospaced()).foregroundStyle(.white)
+            Text(verbatim: job.filename).font(.headline.monospaced()).foregroundStyle(.white)
             Spacer()
             if let n = job.newBytes {
                 let pct = job.originalBytes > 0 ? Int((Double(job.originalBytes - n) / Double(job.originalBytes) * 100).rounded()) : 0
-                pill("\(job.originalBytes.bytes) → \(n.bytes) · −\(pct) %")
+                pill(Text(verbatim: "\(job.originalBytes.bytes) → \(n.bytes) · −\(pct) %"))
             }
-            if let psnr = job.meanPSNR { pill(String(format: "PSNR %.1f dB", psnr)) }
-            if p.isHDR { pill("HDR") }
+            if let psnr = job.meanPSNR { pill(Text(verbatim: String(format: "PSNR %.1f dB", psnr))) }
+            if p.isHDR { pill(Text(verbatim: "HDR")) }
         }
     }
 
-    private func pill(_ s: String) -> some View {
-        Text(s).font(.caption.weight(.semibold)).monospacedDigit()
+    private func pill(_ text: Text) -> some View {
+        text.font(.caption.weight(.semibold)).monospacedDigit()
             .padding(.horizontal, 10).padding(.vertical, 5)
             .glassCapsule()
     }
 
     private func labels(_ rect: CGRect) -> some View {
         ZStack(alignment: .topLeading) {
-            pill("Originale").position(x: rect.minX + 50, y: rect.minY + 20)
+            pill(Text("Originale")).position(x: rect.minX + 50, y: rect.minY + 20)
             let copyX = p.mode == .sideBySide ? rect.midX + 40 : rect.maxX - 40
-            pill("Copia").position(x: copyX, y: rect.minY + 20)
+            pill(Text("Copia")).position(x: copyX, y: rect.minY + 20)
         }
         .allowsHitTesting(false)
     }
@@ -143,9 +143,9 @@ private struct CompareContent: View {
             Slider(value: Binding(get: { p.currentTime }, set: { p.seek(to: $0) }), in: 0...max(p.duration, 0.01))
                 .tint(Palette.gold)
                 .frame(minWidth: 220)
-            Text("\(durationLabel(p.currentTime)) / \(durationLabel(p.duration))").font(.caption.monospacedDigit())
+            Text(verbatim: "\(durationLabel(p.currentTime)) / \(durationLabel(p.duration))").font(.caption.monospacedDigit())
             Picker("Zoom", selection: Binding(get: { p.zoom }, set: { p.setZoom($0) })) {
-                Text("1×").tag(CGFloat(1)); Text("2×").tag(CGFloat(2)); Text("4×").tag(CGFloat(4))
+                Text(verbatim: "1×").tag(CGFloat(1)); Text(verbatim: "2×").tag(CGFloat(2)); Text(verbatim: "4×").tag(CGFloat(4))
             }
             .pickerStyle(.segmented).fixedSize().labelsHidden()
             Picker("Vista", selection: Binding(get: { p.mode }, set: { p.setMode($0) })) {

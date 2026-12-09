@@ -66,22 +66,34 @@ public enum LegacyName {
         defaults.set(true, forKey: migratedKey)
     }
 
-    /// Rinomina in Foto gli album creati dall'app che hanno ancora il titolo vecchio. Si riconoscono per id
-    /// (mai per titolo): un album dell'utente con lo stesso nome non si tocca. Se non riesce si riprova al
-    /// prossimo avvio; il titolo serve solo all'utente, l'app ritrova gli album per id.
+    /// Rinomina in Foto gli album creati dall'app che hanno ancora il titolo vecchio o quello nell'altra lingua.
+    /// Si riconoscono per id (mai per titolo): un album dell'utente con lo stesso nome non si tocca, e nemmeno
+    /// un album dell'app che l'utente ha rinominato. Se non riesce si riprova al prossimo avvio; il titolo serve
+    /// solo all'utente, l'app ritrova gli album per id.
     public static func renameAlbums(defaults: UserDefaults = .standard) async {
         let map = defaults.dictionary(forKey: OriginalsCleaner.technicalKey) as? [String: String] ?? [:]
-        let renamed = Set(albumTitles.values)
-        let ids = map.filter { renamed.contains($0.key) }.map(\.value)
-        guard !ids.isEmpty else { return }
+        let keyById = Dictionary(map.filter { OriginalsCleaner.albumNames[$0.key] != nil }.map { ($0.value, $0.key) },
+                                 uniquingKeysWith: { a, _ in a })
+        guard !keyById.isEmpty else { return }
         var pending: [(PHAssetCollection, String)] = []
-        PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: ids, options: nil).enumerateObjects { c, _, _ in
-            if let title = c.localizedTitle, let new = albumTitles[title] { pending.append((c, new)) }
+        PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: Array(keyById.keys), options: nil).enumerateObjects { c, _, _ in
+            if let key = keyById[c.localIdentifier], let title = c.localizedTitle,
+               let new = renamedTitle(current: title, key: key, english: AppLanguage.isEnglish) {
+                pending.append((c, new))
+            }
         }
         guard !pending.isEmpty else { return }
         let todo = pending
         try? await PHPhotoLibrary.shared().performChanges {
             for (c, title) in todo { PHAssetCollectionChangeRequest(for: c)?.title = title }
         }
+    }
+
+    /// Nuovo titolo per l'album dell'app con chiave `key` che ora si chiama `current`: nil se ha già il titolo
+    /// giusto o se non ha nessuno dei titoli dati dall'app (l'utente l'ha rinominato).
+    static func renamedTitle(current: String, key: String, english: Bool) -> String? {
+        let known = (OriginalsCleaner.albumNames[key]?.all ?? [key]) + albumTitles.filter { $0.value == key }.map(\.key)
+        let target = OriginalsCleaner.displayTitle(key, english: english)
+        return known.contains(current) && current != target ? target : nil
     }
 }

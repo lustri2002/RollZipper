@@ -15,7 +15,7 @@ struct Sidebar: View {
                 if model.isWorking {
                     let p = model.progress
                     Label("In corso", systemImage: model.isRunning ? "gearshape.2" : "pause.circle")
-                        .badge(Text("\(p.done)/\(p.total)").monospacedDigit())
+                        .badge(Text(verbatim: "\(p.done)/\(p.total)").monospacedDigit())
                         .tag(SidebarSection.running)
                 }
                 row("Completati", "checkmark.circle", .completed,
@@ -27,7 +27,7 @@ struct Sidebar: View {
     }
 
     @ViewBuilder
-    private func row(_ title: String, _ icon: String, _ section: SidebarSection, count: Int? = nil) -> some View {
+    private func row(_ title: LocalizedStringKey, _ icon: String, _ section: SidebarSection, count: Int? = nil) -> some View {
         if let count, count > 0 {
             Label(title, systemImage: icon).badge(count).tag(section)
         } else {
