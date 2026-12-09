@@ -116,8 +116,8 @@ final class AppModel: ObservableObject {
                 Task { @MainActor in self?.phase = .scanning(n > 0 ? Double(i) / Double(n) : 0) }
             }
         }.value
-        appliedNotWorthIt = Job.notWorthItIdentifiers(jobs, preset: settings.preset)
-        candidates = LibraryScanner.applyNotWorthIt(result, ids: appliedNotWorthIt)
+        appliedSkips = Job.rememberedSkips(jobs, preset: settings.preset)
+        candidates = LibraryScanner.applyRememberedSkips(result, skips: appliedSkips)
         summary = LibrarySummary(candidates)
         await refreshJobs()
         if let e = await store.loadError { message = e }
@@ -133,23 +133,23 @@ final class AppModel: ObservableObject {
     }
     private var autotestStarted = false
 
-    /// Video già provati senza risparmio sufficiente: escono da quelli da comprimere, o vi tornano con un preset
-    /// che comprime di più. Subito (dal registro in memoria), senza rifare l'analisi della libreria:
+    /// Video già provati e scartati (risparmio insufficiente, metadati non standard): escono da quelli da
+    /// comprimere; quelli senza risparmio sufficiente vi tornano con un preset che comprime di più. Subito (dal registro in memoria), senza rifare l'analisi della libreria:
     /// una prova avviata dopo il cambio di preset usa già la lista giusta.
     func applyRememberedSkips() {
         guard summary != nil else { return }
-        let ids = Job.notWorthItIdentifiers(jobs, preset: settings.preset)
+        let skips = Job.rememberedSkips(jobs, preset: settings.preset)
         // a ogni video concluso cambia il registro, quasi mai gli esclusi: niente giro sulla libreria
-        guard ids != appliedNotWorthIt else { return }
-        appliedNotWorthIt = ids
-        let next = LibraryScanner.applyNotWorthIt(candidates, ids: ids)
+        guard skips != appliedSkips else { return }
+        appliedSkips = skips
+        let next = LibraryScanner.applyRememberedSkips(candidates, skips: skips)
         guard next != candidates else { return }
         candidates = next
         summary = LibrarySummary(next)
     }
 
-    /// Esclusi per risparmio insufficiente applicati ai candidati attuali.
-    private var appliedNotWorthIt: Set<String> = []
+    /// Esclusi dal registro (risparmio insufficiente, metadati non standard) applicati ai candidati attuali.
+    private var appliedSkips: [String: SkipReason] = [:]
 
     var eligible: [VideoCandidate] { candidates.filter(\.isEligible) }
     var topVideos: [VideoCandidate] { Array(eligibleBySize.prefix(15)) }

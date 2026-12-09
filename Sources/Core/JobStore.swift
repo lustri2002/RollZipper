@@ -48,10 +48,24 @@ public struct Job: Codable, Identifiable, Equatable {
     /// Preset più leggero con cui la copia non veniva abbastanza più piccola. Con questo o con uno più pesante
     /// il video non si riprova; resta anche se il video si rimette in coda con un preset più leggero.
     public var notWorthItPreset: QualityPreset?
+    /// Il file ha metadati che una copia perderebbe (riscritto da ffmpeg o simili): il file non cambia,
+    /// il video non si riprova con nessun preset.
+    public var nonStandardMetadata: Bool?
 
     public init(originalId: String, filename: String, originalBytes: Int64, isTest: Bool = false, batch: String? = nil) {
         self.originalId = originalId; self.filename = filename
         self.originalBytes = originalBytes; self.state = .pending; self.isTest = isTest; self.batch = batch
+    }
+
+    /// Esito di un video non compresso sotto `preset`: stato, nota e, per gli scarti che si ripeterebbero
+    /// (risparmio insufficiente, metadati non standard), il motivo da ricordare.
+    public mutating func record(_ e: PipelineError, preset: QualityPreset) {
+        state = e.isSkip ? .skipped : .failed; note = e.description
+        switch e {
+        case .notWorthIt: markNotWorthIt(under: preset)
+        case .excluded(.nonStandardMetadata): nonStandardMetadata = true
+        default: break
+        }
     }
 
     /// Scartato per risparmio insufficiente con `preset`: si tiene il più leggero dei preset provati.
@@ -68,6 +82,17 @@ public struct Job: Codable, Identifiable, Equatable {
             guard let tried = j.notWorthItPreset, [.pending, .skipped, .failed, .checkedLocally].contains(j.state) else { return false }
             return preset.multiplier >= tried.multiplier
         }.map(\.originalId))
+    }
+
+    /// Video da non riprovare con `preset`, con il motivo: metadati non standard (con qualunque preset)
+    /// e risparmio insufficiente (vedi `notWorthItIdentifiers`). Solo i video non compressi in Foto.
+    public static func rememberedSkips(_ jobs: [Job], preset: QualityPreset) -> [String: SkipReason] {
+        var d: [String: SkipReason] = [:]
+        for id in notWorthItIdentifiers(jobs, preset: preset) { d[id] = .notWorthIt }
+        for j in jobs where j.nonStandardMetadata == true && [.pending, .skipped, .failed, .checkedLocally].contains(j.state) {
+            d[j.originalId] = .nonStandardMetadata
+        }
+        return d
     }
 
     public var savedBytes: Int64 {
@@ -121,6 +146,10 @@ public actor JobStore {
             && j.note?.hasPrefix(PipelineError.notWorthItPrefix) == true {
             jobs[k]?.notWorthItPreset = j.batch.flatMap { savedBatches[$0]?.preset } ?? .balanced
         }
+        let metadataNote = PipelineError.excluded(.nonStandardMetadata).description
+        for (k, j) in jobs where j.state == .skipped && j.nonStandardMetadata == nil && j.note == metadataNote {
+            jobs[k]?.nonStandardMetadata = true
+        }
         // un lavoro rimasto "running" (crash/chiusura) torna in coda
         for (k, j) in jobs where j.state == .running { jobs[k]?.state = .pending }
     }
@@ -141,6 +170,7 @@ public actor JobStore {
 
     /// Mette i video nel lotto `batch` e ne registra le impostazioni.
     /// - nuovi, falliti o saltati → in coda (una copia già creata resta collegata in `newId`);
+    /// - saltati per metadati non standard → lasciati stare (si scarterebbero di nuovo);
     /// - in coda in un altro lotto → spostati in questo, con il tipo (prova/definitivo) di questo;
     /// - verificati **durante una prova** → adottati da un lavoro definitivo, senza ricodificare;
     /// - verificati in un lavoro definitivo (es. in revisione manuale), in corso o già eliminati → lasciati stare.
@@ -165,6 +195,9 @@ public actor JobStore {
                             : "copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)"
                     }
                 case .pending, .failed, .skipped, .checkedLocally:
+                    // metadati non standard: il file non cambia, si scarterebbe di nuovo dopo il download
+                    // (anche alla ripresa del lotto). Resta escluso dov'è; una copia collegata va invece gestita sotto.
+                    if j.nonStandardMetadata == true, j.newId == nil { continue }
                     // copia di una prova interrotta dopo l'import, sotto il preset del lavoro definitivo:
                     // resta nell'album di prova, archiviata (mai trattata come originale), e si ricomprime
                     // (verso un lavoro definitivo sempre: la copia è nell'album di prova, mai da riusare)
@@ -191,6 +224,11 @@ public actor JobStore {
     }
 
     public func settings(batch: String) -> PipelineSettings? { batches[batch] }
+
+    /// Video da non riprovare con `preset`, con il motivo (vedi `Job.rememberedSkips`).
+    public func rememberedSkips(preset: QualityPreset) -> [String: SkipReason] {
+        Job.rememberedSkips(Array(jobs.values), preset: preset)
+    }
 
     /// Video da non riprovare con `preset` (vedi `Job.notWorthItIdentifiers`).
     public func notWorthItIdentifiers(preset: QualityPreset) -> Set<String> {

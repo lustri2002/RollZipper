@@ -1,5 +1,9 @@
 # Changelog
 
+## Non pubblicato
+
+- I video con metadati in formato non standard (riscritti da ffmpeg o simili, per esempio molti video scaricati dal web) non tornano tra quelli da comprimere a ogni giro: restano in Esclusi con questo motivo, con qualunque preset. Prima si scaricavano da iCloud e si scartavano di nuovo a ogni lavoro.
+
 ## 0.2.0-beta.2
 
 - **Interfaccia in inglese.** L'app segue la lingua del Mac: italiano o inglese (per tutte le altre lingue, inglese). Si può scegliere la lingua solo per RollZipper in Impostazioni di Sistema → Generali → Lingua e regione → Applicazioni.

@@ -172,14 +172,17 @@ public enum LibraryScanner {
             estimatedOutputSize: reason == nil ? est : size)
     }
 
-    /// Video già provati senza risparmio sufficiente (`ids`, dal registro, per il preset scelto): escono da quelli
-    /// da comprimere. Si ricalcola a ogni cambio di preset, senza rifare l'analisi: un video escluso per
-    /// questo motivo che non è più in `ids` torna da comprimere. Gli altri motivi di esclusione restano.
-    public static func applyNotWorthIt(_ candidates: [VideoCandidate], ids: Set<String>) -> [VideoCandidate] {
+    /// Motivi di esclusione che vengono dal registro, non dall'analisi della libreria.
+    public static let rememberedReasons: Set<SkipReason> = [.notWorthIt, .nonStandardMetadata]
+
+    /// Video già provati e scartati (`skips`, dal registro, per il preset scelto): escono da quelli da comprimere
+    /// con il loro motivo. Si ricalcola a ogni cambio di preset, senza rifare l'analisi: un video escluso dal
+    /// registro che non è più in `skips` torna da comprimere. Gli altri motivi di esclusione restano.
+    public static func applyRememberedSkips(_ candidates: [VideoCandidate], skips: [String: SkipReason]) -> [VideoCandidate] {
         candidates.map { c in
-            guard c.skipReason == nil || c.skipReason == .notWorthIt else { return c }
+            guard c.skipReason.map(rememberedReasons.contains) ?? true else { return c }
             var c = c
-            c.skipReason = ids.contains(c.localIdentifier) ? .notWorthIt : nil
+            c.skipReason = skips[c.localIdentifier]
             return c
         }
     }

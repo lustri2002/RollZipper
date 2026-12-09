@@ -1018,6 +1018,58 @@ final class RememberedSkipTests: XCTestCase {
         XCTAssertEqual(atBalanced, [], "scartato con Massima: con Bilanciata si riprova")
     }
 
+    /// Metadati non standard: il file non cambia, il video non si riprova con nessun preset.
+    func testNonStandardMetadataIsRememberedWithAnyPreset() async throws {
+        let s = JobStore(url: tmpURL())
+        try await s.enqueue([("A/L0/001", "a", 1), ("B/L0/001", "b", 1), ("C/L0/001", "c", 1), ("D/L0/001", "d", 1)],
+                            batch: "b1", settings: PipelineSettings())
+        try await s.update("A/L0/001") { $0.record(.excluded(.nonStandardMetadata), preset: .balanced) }
+        try await s.update("B/L0/001") { $0.record(.notWorthIt(100, 95), preset: .balanced) }
+        try await s.update("C/L0/001") { $0.record(.verification("x"), preset: .balanced) }
+        try await s.update("D/L0/001") { $0.record(.excluded(.edited), preset: .balanced) }
+        let lighter = await s.rememberedSkips(preset: .maxSavings)
+        let balanced = await s.rememberedSkips(preset: .balanced)
+        XCTAssertEqual(lighter, ["A/L0/001": .nonStandardMetadata])
+        XCTAssertEqual(balanced, ["A/L0/001": .nonStandardMetadata, "B/L0/001": .notWorthIt],
+                       "le modifiche in Foto si ricontrollano a ogni analisi, gli errori si riprovano")
+        let job = await s.job("A/L0/001")
+        XCTAssertEqual(job?.state, .skipped)
+        XCTAssertEqual(job?.note, "escluso: metadati non standard")
+        // rimesso in coda: non torna in attesa (Riprendi lo riscaricherebbe) e resta escluso
+        try await s.enqueue([("A/L0/001", "a", 1), ("D/L0/001", "d", 1)], batch: "b2", settings: PipelineSettings())
+        let queued = await s.pending(batch: "b2").map(\.originalId)
+        XCTAssertEqual(queued, ["D/L0/001"])
+        let requeued = await s.rememberedSkips(preset: .maximum)
+        XCTAssertEqual(requeued["A/L0/001"], .nonStandardMetadata)
+        let finished = await s.isBatchFinished("b2")
+        XCTAssertFalse(finished)
+    }
+
+    /// Registro scritto prima di questo campo: i metadati non standard si riconoscono dalla nota.
+    func testOlderRegistryRemembersNonStandardMetadataFromNote() async throws {
+        let url = tmpURL()
+        let s1 = JobStore(url: url)
+        try await s1.enqueue([("A/L0/001", "a", 1), ("B/L0/001", "b", 1)], batch: "b1", settings: PipelineSettings())
+        try await s1.update("A/L0/001") { $0.state = .skipped; $0.note = "escluso: metadati non standard" }
+        try await s1.update("B/L0/001") { $0.state = .skipped; $0.note = "escluso: modificato in foto" }
+        let s2 = JobStore(url: url)
+        let skips = await s2.rememberedSkips(preset: .maxSavings)
+        XCTAssertEqual(skips, ["A/L0/001": .nonStandardMetadata])
+    }
+
+    func testRememberedMetadataSkipLeavesTheCandidateListAndComesBack() {
+        func c(_ id: String, _ skip: SkipReason?) -> VideoCandidate {
+            VideoCandidate(localIdentifier: id, filename: id + ".mov", creationDate: nil, durationSeconds: 10,
+                           pixelWidth: 1920, pixelHeight: 1080, fileSize: 100, isFavorite: false, hasLocation: false,
+                           skipReason: skip, estimatedOutputSize: 40)
+        }
+        let all = [c("ffmpeg", nil), c("leggero", .notWorthIt), c("tornato", .nonStandardMetadata), c("cinema", .cinematic)]
+        let r = LibraryScanner.applyRememberedSkips(all, skips: ["ffmpeg": .nonStandardMetadata,
+                                                                 "leggero": .nonStandardMetadata, "cinema": .nonStandardMetadata])
+        XCTAssertEqual(r.map(\.skipReason), [.nonStandardMetadata, .nonStandardMetadata, nil, .cinematic])
+        XCTAssertEqual(LibrarySummary(r).skipped[.nonStandardMetadata], 2)
+    }
+
     func testRememberedSkipsLeaveTheCandidateListAndComeBack() {
         func c(_ id: String, _ skip: SkipReason?) -> VideoCandidate {
             VideoCandidate(localIdentifier: id, filename: id + ".mov", creationDate: nil, durationSeconds: 10,
@@ -1025,7 +1077,7 @@ final class RememberedSkipTests: XCTestCase {
                            skipReason: skip, estimatedOutputSize: 40)
         }
         let all = [c("nuovo", nil), c("ricordato", nil), c("tornato", .notWorthIt), c("modificato", .edited)]
-        let r = LibraryScanner.applyNotWorthIt(all, ids: ["ricordato", "modificato"])
+        let r = LibraryScanner.applyRememberedSkips(all, skips: ["ricordato": .notWorthIt, "modificato": .notWorthIt])
         XCTAssertEqual(r.map(\.skipReason), [nil, .notWorthIt, nil, .edited])
         XCTAssertEqual(r.map(\.estimatedSavings), [60, 0, 60, 0])
         XCTAssertEqual(LibrarySummary(r).skipped[.notWorthIt], 1)
