@@ -167,6 +167,17 @@ public actor JobStore {
 
     public func settings(batch: String) -> PipelineSettings? { batches[batch] }
 
+    /// Video saltati per risparmio insufficiente che con `preset` non vale la pena riprovare: quelli provati
+    /// con un preset che comprime quanto o più di `preset` (con più qualità la copia verrebbe ancora più grande).
+    /// Lotto senza impostazioni salvate: si considera Bilanciata, il preset predefinito.
+    public func notWorthItIdentifiers(preset: QualityPreset) -> Set<String> {
+        Set(jobs.values.filter { j in
+            guard j.state == .skipped, j.note?.hasPrefix(PipelineError.notWorthItPrefix) == true else { return false }
+            let tried = j.batch.flatMap { batches[$0]?.preset } ?? .balanced
+            return preset.multiplier >= tried.multiplier
+        }.map(\.originalId))
+    }
+
     /// La copia verificata rispetta il preset (pavimento di qualità e soglie PSNR)?
     static func meets(_ j: Job, _ preset: QualityPreset) -> Bool {
         guard (j.copyVersion ?? 1) >= Job.currentCopyVersion else { return false }

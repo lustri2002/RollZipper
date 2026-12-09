@@ -836,3 +836,53 @@ final class LegacyNameTests: XCTestCase {
         XCTAssertEqual(entries, [:])
     }
 }
+
+/// Video saltati per risparmio insufficiente: non tornano tra quelli da comprimere a ogni giro,
+/// finché non si sceglie un preset che comprime di più di quello con cui sono stati provati.
+final class RememberedSkipTests: XCTestCase {
+    private func tmpURL() -> URL {
+        let d = FileManager.default.temporaryDirectory.appendingPathComponent("js-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d.appendingPathComponent("jobs.json")
+    }
+
+    func testNotWorthItIsRememberedUntilAPresetThatCompressesMore() async throws {
+        let s = JobStore(url: tmpURL())
+        try await s.enqueue([("A/L0/001", "a", 1), ("B/L0/001", "b", 1), ("C/L0/001", "c", 1)],
+                            batch: "b1", settings: PipelineSettings())
+        try await s.update("A/L0/001") { $0.state = .skipped; $0.note = PipelineError.notWorthIt(100, 95).description }
+        try await s.update("B/L0/001") { $0.state = .skipped; $0.note = PipelineError.excluded(.nonStandardMetadata).description }
+        try await s.update("C/L0/001") { $0.state = .failed; $0.note = "verifica fallita: x" }
+        let balanced = await s.notWorthItIdentifiers(preset: .balanced)
+        let maximum = await s.notWorthItIdentifiers(preset: .maximum)
+        let lighter = await s.notWorthItIdentifiers(preset: .maxSavings)
+        XCTAssertEqual(balanced, ["A/L0/001"])
+        XCTAssertEqual(maximum, ["A/L0/001"], "con più qualità la copia verrebbe ancora più grande")
+        XCTAssertEqual(lighter, [], "con Risparmio il video si riprova")
+    }
+
+    /// Rimesso in coda (per esempio con Risparmio), il video non è più ricordato come saltato.
+    func testRequeuedVideoIsForgotten() async throws {
+        let s = JobStore(url: tmpURL())
+        try await s.enqueue([("A/L0/001", "a", 1)], batch: "b1", settings: PipelineSettings())
+        try await s.update("A/L0/001") { $0.state = .skipped; $0.note = PipelineError.notWorthIt(100, 95).description }
+        var light = PipelineSettings(); light.preset = .maxSavings
+        try await s.enqueue([("A/L0/001", "a", 1)], batch: "b2", settings: light)
+        let ids = await s.notWorthItIdentifiers(preset: .balanced)
+        XCTAssertEqual(ids, [])
+    }
+
+    func testRememberedSkipsLeaveTheCandidateListAndComeBack() {
+        func c(_ id: String, _ skip: SkipReason?) -> VideoCandidate {
+            VideoCandidate(localIdentifier: id, filename: id + ".mov", creationDate: nil, durationSeconds: 10,
+                           pixelWidth: 1920, pixelHeight: 1080, fileSize: 100, isFavorite: false, hasLocation: false,
+                           skipReason: skip, estimatedOutputSize: 40)
+        }
+        let all = [c("nuovo", nil), c("ricordato", nil), c("tornato", .notWorthIt), c("modificato", .edited)]
+        let r = LibraryScanner.applyNotWorthIt(all, ids: ["ricordato", "modificato"])
+        XCTAssertEqual(r.map(\.skipReason), [nil, .notWorthIt, nil, .edited])
+        XCTAssertEqual(r.map(\.estimatedSavings), [60, 0, 60, 0])
+        XCTAssertEqual(LibrarySummary(r).skipped[.notWorthIt], 1)
+        XCTAssertEqual(LibrarySummary(r).eligibleCount, 2)
+    }
+}

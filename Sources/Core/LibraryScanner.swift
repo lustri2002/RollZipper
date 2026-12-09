@@ -12,6 +12,7 @@ public enum SkipReason: String, Codable, CaseIterable {
     case alreadyEfficient     // bitrate già vicino all'obiettivo
     case unknownSize
     case nonStandardMetadata  // riscritto da ffmpeg o simili: metadati che la copia perderebbe
+    case notWorthIt           // già provato: la copia non veniva abbastanza più piccola (dal registro)
 
     public var label: String {
         switch self {
@@ -24,6 +25,7 @@ public enum SkipReason: String, Codable, CaseIterable {
         case .alreadyEfficient: return "Già leggero"
         case .unknownSize: return "Dimensione sconosciuta"
         case .nonStandardMetadata: return "Metadati non standard"
+        case .notWorthIt: return "Risparmio insufficiente"
         }
     }
 }
@@ -151,6 +153,18 @@ public enum LibraryScanner {
             hasLocation: asset.location != nil,
             skipReason: reason,
             estimatedOutputSize: reason == nil ? est : size)
+    }
+
+    /// Video già provati senza risparmio sufficiente (`ids`, dal registro, per il preset scelto): escono da quelli
+    /// da comprimere. Si ricalcola a ogni cambio di preset, senza rifare l'analisi: un video escluso per
+    /// questo motivo che non è più in `ids` torna da comprimere. Gli altri motivi di esclusione restano.
+    public static func applyNotWorthIt(_ candidates: [VideoCandidate], ids: Set<String>) -> [VideoCandidate] {
+        candidates.map { c in
+            guard c.skipReason == nil || c.skipReason == .notWorthIt else { return c }
+            var c = c
+            c.skipReason = ids.contains(c.localIdentifier) ? .notWorthIt : nil
+            return c
+        }
     }
 
     /// Esclusioni che dipendono dallo stato attuale dell'asset: la pipeline le ricontrolla subito prima

@@ -31,7 +31,9 @@ final class AppModel: ObservableObject {
     @Published var phase: Phase = .needsPermission
     @Published var candidates: [VideoCandidate] = [] { didSet { indexCandidates() } }
     @Published var summary: LibrarySummary?
-    @Published var settings = PipelineSettings()
+    @Published var settings = PipelineSettings() {
+        didSet { if oldValue.preset != settings.preset { Task { await applyRememberedSkips() } } }
+    }
     @Published var live: [String: LiveItem] = [:]
     @Published var jobs: [Job] = [] { didSet { updateOriginalsToRecover(); updateLastTest(); updateBatchCache(); updateCompleted() } }
     @Published var section: SidebarSection = .overview
@@ -106,8 +108,9 @@ final class AppModel: ObservableObject {
                 Task { @MainActor in self?.phase = .scanning(n > 0 ? Double(i) / Double(n) : 0) }
             }
         }.value
-        candidates = result
-        summary = LibrarySummary(result)
+        let notWorthIt = await store.notWorthItIdentifiers(preset: settings.preset)
+        candidates = LibraryScanner.applyNotWorthIt(result, ids: notWorthIt)
+        summary = LibrarySummary(candidates)
         await refreshJobs()
         if let e = await store.loadError { message = e }
         resumable = await store.resumableBatch()
@@ -121,6 +124,17 @@ final class AppModel: ObservableObject {
         }
     }
     private var autotestStarted = false
+
+    /// Video già provati senza risparmio sufficiente: escono da quelli da comprimere, o vi tornano con un preset
+    /// che comprime di più. Senza rifare l'analisi della libreria.
+    func applyRememberedSkips() async {
+        guard summary != nil else { return }
+        let ids = await store.notWorthItIdentifiers(preset: settings.preset)
+        let next = LibraryScanner.applyNotWorthIt(candidates, ids: ids)
+        guard next != candidates else { return }
+        candidates = next
+        summary = LibrarySummary(next)
+    }
 
     var eligible: [VideoCandidate] { candidates.filter(\.isEligible) }
     var topVideos: [VideoCandidate] { Array(eligibleBySize.prefix(15)) }

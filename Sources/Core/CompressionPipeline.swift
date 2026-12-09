@@ -56,10 +56,13 @@ public enum PipelineError: Error, CustomStringConvertible {
             return String(format: "spazio su disco insufficiente: servono altri %.1f GB liberi", Double(n) / 1e9)
         case .assetMissing: return "il video non è più nella libreria"
         case .excluded(let r): return "escluso: \(r.label.lowercased())"
-        case .notWorthIt(let a, let b): return "risparmio insufficiente (\(b * 100 / max(1, a)) % dell'originale)"
+        case .notWorthIt(let a, let b): return "\(Self.notWorthItPrefix) (\(b * 100 / max(1, a)) % dell'originale)"
         case .verification(let s), .lastFrameDuration(let s): return "verifica fallita: \(s)"
         }
     }
+    /// Inizio della nota di un video saltato per risparmio insufficiente: il registro lo riconosce da qui.
+    static let notWorthItPrefix = "risparmio insufficiente"
+
     var isSkip: Bool {
         switch self { case .excluded, .notWorthIt: return true; default: return false }
     }

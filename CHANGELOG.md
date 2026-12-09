@@ -1,5 +1,9 @@
 # Changelog
 
+## Non pubblicato
+
+- I video saltati per risparmio insufficiente non tornano tra quelli da comprimere a ogni giro: restano in Esclusi con questo motivo. Scegliendo un preset che comprime di più di quello con cui sono stati provati (per esempio Risparmio dopo Bilanciata) tornano da comprimere.
+
 ## 0.2.0-beta.1
 
 Prima beta pubblica (SPEC §12, fase 2).
