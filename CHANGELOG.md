@@ -1,21 +1,14 @@
 # Changelog
 
-## Non pubblicato
-
-- L'app ora si chiama **RollZipper** (prima OSxPhotoCompressor). Al primo avvio ritrova i dati della versione precedente: registro dei lavori, preferenze e album "Originali sostituiti", che in Foto prende il nuovo nome. Le copie già fatte restano riconosciute. macOS chiede di nuovo l'accesso a Foto. La vecchia cartella della prova in Filmati ("OSxPhotoCompressor — Prova") serve ancora a confrontare l'ultima prova fatta col vecchio nome: dopo una nuova prova si può eliminare.
-- Nuova interfaccia in stile macOS: barra laterale con Panoramica, Da comprimere, Esclusi, Prova, In corso, Completati e Originali da rivedere; colori dell'icona e, su macOS 26, materiale Liquid Glass (su macOS 14 e 15 un materiale traslucido equivalente).
-- Miniature dei video come in Foto, lette solo dalla cache locale (nessun download da iCloud). Dopo l'eliminazione dell'originale si vede la miniatura della copia.
-- In corso: griglia dei video del lotto con l'avanzamento di ciascuno. Completati: lavori raggruppati per lotto, con i video non compressi e il motivo.
-- Confronto originale/copia per i video della prova: affiancati o a tendina, zoom fino a 4× con spostamento, fotogramma per fotogramma, colore e HDR come nell'originale.
-- La barra d'avanzamento della prova locale conta anche le copie verificate nella cartella (prima restava ferma).
-- L'ultimo fotogramma della copia conserva la sua durata. Prima il codificatore ne inventava una (l'intervallo precedente o il frame rate nominale) e la verifica scartava circa un video su 200, soprattutto quelli a frame rate variabile. Se con i B-frame la durata cambia comunque, il video si ricodifica una volta senza riordino dei fotogrammi.
-- Un messaggio in fondo alla finestra (per esempio "originali raccolti nell'album" a fine lavoro) non rende più il contenuto più alto dello schermo: prima barra laterale e titoli finivano sotto la barra della finestra e il messaggio stesso restava nascosto.
-- Da provare su macOS 14 e 15: l'interfaccia è stata provata solo su macOS 27.
-
 ## 0.2.0-beta.1
 
 Prima beta pubblica (SPEC §12, fase 2).
 
+- Nuova interfaccia in stile macOS: barra laterale con Panoramica, Da comprimere, Esclusi, Prova, In corso, Completati e Originali da rivedere; colori dell'icona e, su macOS 26, materiale Liquid Glass (su macOS 14 e 15 un materiale traslucido equivalente).
+- Miniature dei video come in Foto, lette solo dalla cache locale (nessun download da iCloud). Dopo l'eliminazione dell'originale si vede la miniatura della copia.
+- In corso: griglia dei video del lotto con l'avanzamento di ciascuno. Completati: lavori raggruppati per lotto, con i video non compressi e il motivo.
+- Confronto originale/copia per i video della prova: affiancati o a tendina, zoom fino a 4× con spostamento, fotogramma per fotogramma, colore e HDR come nell'originale.
+- L'ultimo fotogramma della copia conserva la sua durata. Prima il codificatore ne inventava una (l'intervallo precedente o il frame rate nominale) e la verifica scartava circa un video su 200, soprattutto quelli a frame rate variabile. Se con i B-frame la durata cambia comunque, il video si ricodifica una volta senza riordino dei fotogrammi.
 - Analisi della libreria senza download, stima del risparmio, esclusioni automatiche (video modificati, slow motion, time-lapse, Cinema, Album condivisi).
 - Compressione HEVC con VideoToolbox, qualità scelta per video con pavimento per preset e soglie PSNR tarate sul VMAF.
 - Verifica di ogni copia: tracce, fotogrammi mostrati (anche con pre-roll nella edit list o l'ultimo fotogramma tagliato), colore/HDR, metadati del file e delle tracce (obiettivo, focale), tracce di metadati temporizzati dell'iPhone (orientamento, volti rilevati, Live Photo) con i loro legami, qualità; rilettura dei metadati da Foto.
@@ -34,6 +27,7 @@ Prima beta pubblica (SPEC §12, fase 2).
 
 ### Limiti noti
 
+- **macOS 14 e 15:** l'interfaccia è stata provata solo su macOS 27. Se qualcosa non si vede bene, segnalalo.
 - **Libreria foto condivisa di iCloud:** macOS non dice alle app se un video ne fa parte; se la usi, scegli la revisione manuale.
 - **Titoli, didascalie e parole chiave scritti solo in Foto** non passano alla copia (PhotoKit li espone da macOS 27: previsto per una versione successiva).
 - **Conferma dell'eliminazione:** macOS applica l'eliminazione dopo la conferma senza un nuovo controllo dell'app. Se nel frattempo una copia sparisce, l'app lo segnala e l'originale si recupera da "Eliminati di recente", salvo spazio iCloud pieno (vedi sotto). Una modifica all'originale sincronizzata da iCloud proprio in quell'intervallo (data, luogo) non viene rilevata.
