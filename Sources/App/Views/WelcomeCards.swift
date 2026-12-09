@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Schermate che vengono prima della libreria: una scheda di vetro centrata, con l'icona dell'app.
+// Screens that come before the library: a centred glass card, with the app icon.
 
 private struct WelcomeCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
@@ -26,16 +26,16 @@ struct PermissionCard: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         WelcomeCard {
-            Text("Libera spazio su iCloud comprimendo i tuoi video").font(.title.bold()).multilineTextAlignment(.center)
+            Text("Free up iCloud space by compressing your videos").font(.title.bold()).multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 8) {
-                Label("Data, ora, fuso orario, posizione e album restano identici.", systemImage: "checkmark.seal")
-                Label("Tutto avviene sul tuo Mac: nessun video lascia il computer.", systemImage: "lock.shield")
-                Label("Gli originali vanno in \"Eliminati di recente\" solo dopo la verifica.", systemImage: "arrow.uturn.backward.circle")
+                Label("Date, time, time zone, location and albums stay exactly the same.", systemImage: "checkmark.seal")
+                Label("Everything happens on your Mac: no video leaves your computer.", systemImage: "lock.shield")
+                Label("Originals go to \"Recently Deleted\" only after verification.", systemImage: "arrow.uturn.backward.circle")
             }
             .font(.callout)
-            Button("Consenti l'accesso a Foto") { Task { await model.requestAccess() } }
+            Button("Allow Access to Photos") { Task { await model.requestAccess() } }
                 .glassButton(prominent: true).controlSize(.large)
-            Text("Scegli \"Accesso completo\": serve per leggere gli originali e sostituirli.")
+            Text("Choose \"Full Access\": it's needed to read the originals and replace them.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -44,10 +44,10 @@ struct PermissionCard: View {
 struct DeniedCard: View {
     var body: some View {
         WelcomeCard {
-            Text("Serve l'accesso completo a Foto").font(.title2.bold())
-            Text("Apri Impostazioni di Sistema → Privacy e sicurezza → Foto e imposta RollZipper su \"Accesso completo\", poi riapri l'app.")
+            Text("Full access to Photos is required").font(.title2.bold())
+            Text("Open System Settings → Privacy & Security → Photos, set RollZipper to \"Full Access\", then reopen the app.")
                 .multilineTextAlignment(.center)
-            Button("Apri Impostazioni") {
+            Button("Open Settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
             }
             .glassButton(prominent: true)
@@ -60,7 +60,7 @@ struct FirstScanCard: View {
     var body: some View {
         WelcomeCard {
             ProgressView(value: progress).tint(Palette.gold).frame(width: 320)
-            Text("Analisi della libreria… \(Int(progress * 100)) %").foregroundStyle(.secondary)
+            Text("Scanning the library… \(Int(progress * 100))%").foregroundStyle(.secondary)
         }
     }
 }

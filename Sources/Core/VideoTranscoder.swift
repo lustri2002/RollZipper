@@ -2,9 +2,9 @@ import AVFoundation
 import Foundation
 import VideoToolbox
 
-/// Caratteristiche del video sorgente rilevanti per la ricompressione.
+/// Characteristics of the source video relevant to re-compression.
 public struct SourceVideoInfo: Codable {
-    public var width: Int            // dimensioni dei fotogrammi codificati (prima della rotazione)
+    public var width: Int            // dimensions of the encoded frames (before rotation)
     public var height: Int
     public var nominalFPS: Double
     public var durationSeconds: Double
@@ -17,9 +17,9 @@ public struct SourceVideoInfo: Codable {
     public var yCbCrMatrix: String?
     public var rotationDegrees: Int
     public var audioTrackCount: Int
-    /// Pixel non quadrati: [orizzontale, verticale] come nell'originale; nil se 1:1.
+    /// Non-square pixels: [horizontal, vertical] as in the original; nil if 1:1.
     public var pixelAspect: [Int]? = nil
-    /// Apertura pulita (zona da mostrare): larghezza, altezza e scostamenti; nil se assente.
+    /// Clean aperture (area to show): width, height and offsets; nil if absent.
     public var cleanAperture: [String: Double]? = nil
 
     public var currentBitrate: Double { durationSeconds > 0 ? Double(fileSize) * 8 / durationSeconds : 0 }
@@ -29,7 +29,7 @@ public struct SourceVideoInfo: Codable {
     }
 }
 
-/// Controllo del bitrate: qualità costante (default, SPEC §7.2) o bitrate medio (spike/fallback).
+/// Bitrate control: constant quality (default, SPEC §7.2) or average bitrate (spike/fallback).
 public enum RateControl: Equatable, Codable {
     case quality(Double)      // 0…1, kVTCompressionPropertyKey_Quality
     case averageBitrate(Int)  // bit/s
@@ -51,9 +51,9 @@ public enum TranscodeError: Error, CustomStringConvertible {
     }
 }
 
-/// Ricompressione HEVC con l'encoder hardware (VideoToolbox) via AVAssetReader/AVAssetWriter.
-/// Preserva (SPEC RF-8): timestamp originali (VFR), rotazione (matrice), HDR/10 bit, colore,
-/// audio senza ricodifica, metadati QuickTime (data con fuso, GPS, make/model).
+/// HEVC re-compression with the hardware encoder (VideoToolbox) through AVAssetReader/AVAssetWriter.
+/// Preserves (SPEC FR-8): original timestamps (VFR), rotation (matrix), HDR/10 bit, colour,
+/// audio without re-encoding, QuickTime metadata (date with time zone, GPS, make/model).
 public enum VideoTranscoder {
 
     public static func probe(url: URL) async throws -> SourceVideoInfo {
@@ -65,8 +65,8 @@ public enum VideoTranscoder {
         let fileSize = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
 
         var info = SourceVideoInfo(
-            // solo di riserva: `naturalSize` è già corretta per i pixel non quadrati (640 → 639), sotto si
-            // prendono le dimensioni codificate dal formato
+            // fallback only: `naturalSize` is already corrected for non-square pixels (640 → 639), below
+            // the encoded dimensions are taken from the format
             width: Int(size.width), height: Int(size.height), nominalFPS: Double(fps),
             durationSeconds: duration, fileSize: fileSize ?? 0, codec: "?",
             tenBit: false, fullRange: false, colorPrimaries: nil, transferFunction: nil, yCbCrMatrix: nil,
@@ -103,8 +103,8 @@ public enum VideoTranscoder {
         return info
     }
 
-    /// Apertura pulita che conta: nessuna se assente o se copre tutto il fotogramma senza spostarlo
-    /// (alcuni file ne dichiarano una più larga dell'immagine, es. 607 su 606: i player mostrano tutto).
+    /// Clean aperture that matters: none if absent or if it covers the whole frame without moving it
+    /// (some files declare one wider than the picture, e.g. 607 on 606: players show everything).
     static func effectiveCleanAperture(_ i: SourceVideoInfo) -> [String: Double]? {
         guard let c = i.cleanAperture else { return nil }
         let w = c[kCMFormatDescriptionKey_CleanApertureWidth as String] ?? 0
@@ -115,7 +115,7 @@ public enum VideoTranscoder {
         return c
     }
 
-    /// L'apertura (centrata, con scostamento dal centro) sta dentro il fotogramma codificato.
+    /// The aperture (centred, with an offset from the centre) fits inside the encoded frame.
     static func cleanApertureFits(_ c: [String: Double], width: Int, height: Int) -> Bool {
         guard let w = c[kCMFormatDescriptionKey_CleanApertureWidth as String],
               let h = c[kCMFormatDescriptionKey_CleanApertureHeight as String], w > 0, h > 0 else { return false }
@@ -124,7 +124,7 @@ public enum VideoTranscoder {
         return abs(x) + w / 2 <= Double(width) / 2 && abs(y) + h / 2 <= Double(height) / 2
     }
 
-    /// Compatibilità con lo spike: bitrate medio.
+    /// Compatibility with the spike: average bitrate.
     public static func transcode(
         source: URL, destination: URL, bitrate: Int,
         extraMetadata: [AVMetadataItem] = [], progress: ((Double) -> Void)? = nil
@@ -133,15 +133,15 @@ public enum VideoTranscoder {
                             extraMetadata: extraMetadata, progress: progress)
     }
 
-    /// Ricomprime `source` in `destination` (HEVC, .mov).
+    /// Re-compresses `source` into `destination` (HEVC, .mov).
     /// - Parameters:
-    ///   - rate: qualità costante o bitrate medio
-    ///   - timeRange: se presente, codifica solo questo tratto (campioni per la ricerca della qualità).
-    ///     I timestamp restano quelli dell'originale.
-    ///   - includeAudio: falso per i campioni
-    ///   - extraMetadata: metadati QuickTime aggiuntivi (es. marcatura "elaborato da").
-    ///   - allowFrameReordering: B-frame. Senza, l'ultimo fotogramma mostrato è anche l'ultimo decodificato e il
-    ///     codificatore ne rispetta la durata (con il riordino a volte la ricalcola).
+    ///   - rate: constant quality or average bitrate
+    ///   - timeRange: if present, encodes only this stretch (samples for the quality search).
+    ///     Timestamps stay the original's.
+    ///   - includeAudio: false for samples
+    ///   - extraMetadata: additional QuickTime metadata (e.g. the "processed by" marker).
+    ///   - allowFrameReordering: B-frames. Without them, the last frame shown is also the last decoded and the
+    ///     encoder keeps its duration (with reordering it sometimes recomputes it).
     public static func transcode(
         source: URL,
         destination: URL,
@@ -167,7 +167,7 @@ public enum VideoTranscoder {
         let writer = try AVAssetWriter(outputURL: destination, fileType: .mov)
         writer.shouldOptimizeForNetworkUse = true
 
-        // --- video: decodifica in pixel buffer nel formato nativo (8/10 bit, full/video range)
+        // --- video: decoded into pixel buffers in the native format (8/10 bit, full/video range)
         let pixelFormat: OSType = switch (info.tenBit, info.fullRange) {
         case (true, true): kCVPixelFormatType_420YpCbCr10BiPlanarFullRange
         case (true, false): kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
@@ -181,7 +181,7 @@ public enum VideoTranscoder {
         guard reader.canAdd(vOut) else { throw TranscodeError.cannotAddInput("video reader") }
         reader.add(vOut)
 
-        // Nota: AVAssetWriter accetta solo un sottoinsieme delle chiavi VideoToolbox (DataRateLimits non è tra queste).
+        // Note: AVAssetWriter accepts only a subset of the VideoToolbox keys (DataRateLimits is not among them).
         var compression: [String: Any] = [
             AVVideoExpectedSourceFrameRateKey: max(1, Int(info.nominalFPS.rounded())),
             AVVideoMaxKeyFrameIntervalDurationKey: 2,
@@ -203,15 +203,15 @@ public enum VideoTranscoder {
             AVVideoHeightKey: info.height,
             AVVideoCompressionPropertiesKey: compression,
         ]
-        // geometria come l'originale: stessi pixel codificati, stesso rapporto dei pixel e stessa zona visibile
+        // geometry as in the original: same encoded pixels, same pixel aspect ratio and same visible area
         if let par = info.pixelAspect {
             vSettings[AVVideoPixelAspectRatioKey] = [
                 AVVideoPixelAspectRatioHorizontalSpacingKey: par[0], AVVideoPixelAspectRatioVerticalSpacingKey: par[1],
             ]
         }
-        // un'apertura fuori dai limiti farebbe lanciare un'eccezione ad AVAssetWriterInput (chiusura dell'app);
-        // valori frazionari non si possono esprimere qui: in entrambi i casi la copia ne resta senza e la verifica
-        // la scarta, lasciando il video intatto
+        // an aperture out of bounds would make AVAssetWriterInput throw an exception (the app quits);
+        // fractional values cannot be expressed here: in both cases the copy goes without it and verification
+        // rejects it, leaving the video untouched
         if let c = Self.effectiveCleanAperture(info), Self.cleanApertureFits(c, width: info.width, height: info.height),
            let w = c[kCMFormatDescriptionKey_CleanApertureWidth as String],
            let h = c[kCMFormatDescriptionKey_CleanApertureHeight as String] {
@@ -231,23 +231,23 @@ public enum VideoTranscoder {
         }
         let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
         vIn.expectsMediaDataInRealTime = false
-        vIn.transform = transform            // rotazione come matrice, mai applicata ai pixel
-        // stessa scala dei tempi del sorgente: con quella predefinita (600) gli istanti si arrotondano
-        // a 1/600 s e un video a 6000 o 90000 tick al secondo sposta fotogrammi di 1–2 ms
+        vIn.transform = transform            // rotation as a matrix, never applied to the pixels
+        // same timescale as the source: with the default one (600) instants are rounded
+        // to 1/600 s and a video at 6000 or 90000 ticks per second moves frames by 1–2 ms
         let srcScale = try await vTrack.load(.naturalTimeScale)
         if srcScale > 0 {
             vIn.mediaTimeScale = srcScale
-            writer.movieTimeScale = srcScale   // anche le edit list senza arrotondamenti
+            writer.movieTimeScale = srcScale   // edit lists too, without rounding
         }
-        vIn.metadata = try await vTrack.load(.metadata)   // obiettivo, focale, apertura…
+        vIn.metadata = try await vTrack.load(.metadata)   // lens, focal length, aperture…
         vIn.marksOutputTrackAsEnabled = try await vTrack.load(.isEnabled)
         if let lang = try await vTrack.load(.languageCode) { vIn.languageCode = lang }
         if let tag = try await vTrack.load(.extendedLanguageTag) { vIn.extendedLanguageTag = tag }
         guard writer.canAdd(vIn) else { throw TranscodeError.cannotAddInput("video writer") }
         writer.add(vIn)
 
-        // --- audio: passthrough di tutte le tracce
-        var audioPairs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []   // audio e metadati: passthrough
+        // --- audio: passthrough of every track
+        var audioPairs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []   // audio and metadata: passthrough
         var inputs: [CMPersistentTrackID: AVAssetWriterInput] = [vTrack.trackID: vIn]
         for at in aTracks {
             let out = AVAssetReaderTrackOutput(track: at, outputSettings: nil)
@@ -255,7 +255,7 @@ public enum VideoTranscoder {
             let hint = try await at.load(.formatDescriptions).first
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: hint)
             input.expectsMediaDataInRealTime = false
-            // una traccia di commento disabilitata deve restare disabilitata, con la sua lingua
+            // a disabled commentary track must stay disabled, with its language
             input.marksOutputTrackAsEnabled = try await at.load(.isEnabled)
             input.metadata = try await at.load(.metadata)
             if let lang = try await at.load(.languageCode) { input.languageCode = lang }
@@ -266,10 +266,11 @@ public enum VideoTranscoder {
             }
         }
 
-        // --- metadati temporizzati (orientamento, volti rilevati, Live Photo…): passthrough con i loro legami
+        // --- timed metadata (orientation, detected faces, Live Photo…): passthrough with their links
+        let emptyMetadata = includeAudio ? try await Self.emptyTimedMetadataTrackIDs(in: asset) : []
         if includeAudio {
             let mTracks = try await asset.loadTracks(withMediaType: .metadata)
-            for mt in mTracks {
+            for mt in mTracks where !emptyMetadata.contains(mt.trackID) {
                 guard let hint = try await mt.load(.formatDescriptions).first else { throw TranscodeError.cannotAddInput("metadati temporizzati") }
                 let out = AVAssetReaderTrackOutput(track: mt, outputSettings: nil)
                 out.alwaysCopiesSampleData = false
@@ -283,15 +284,18 @@ public enum VideoTranscoder {
             }
         }
 
-        // --- legami tra tracce, per tutte: "cdsc" (i metadati descrivono la traccia video), "fall" (l'audio
-        // spaziale APAC ripiega sull'AAC dove non è supportato)… Nella copia completa ogni legame deve esserci.
+        // --- links between tracks, for all of them: "cdsc" (the metadata describes the video track), "fall" (APAC
+        // spatial audio falls back to AAC where it is not supported)… In the full copy every link must be there.
         for t in try await asset.load(.tracks) {
             guard let input = inputs[t.trackID] else { continue }
             for type in try await t.load(.availableTrackAssociationTypes) {
                 for ref in try await t.loadAssociatedTracks(ofType: type) {
                     guard let target = inputs[ref.trackID] else {
-                        if includeAudio { throw TranscodeError.cannotAddInput("legame \(type.rawValue)") }
-                        continue   // campione per la ricerca della qualità: solo video
+                        // a link to an empty metadata track goes with it
+                        if includeAudio, !emptyMetadata.contains(ref.trackID) {
+                            throw TranscodeError.cannotAddInput("legame \(type.rawValue)")
+                        }
+                        continue   // sample for the quality search: video only
                     }
                     guard input.canAddTrackAssociation(withTrackOf: target, type: type.rawValue) else {
                         throw TranscodeError.cannotAddInput("legame \(type.rawValue)")
@@ -301,7 +305,7 @@ public enum VideoTranscoder {
             }
         }
 
-        // --- metadati del contenitore: tutti quelli QuickTime dell'originale + extra
+        // --- container metadata: all the original's QuickTime ones + extras
         let sourceMetadata = try await Self.portableMetadata(asset.load(.metadata))
         writer.metadata = sourceMetadata + extraMetadata
 
@@ -309,8 +313,8 @@ public enum VideoTranscoder {
         guard reader.startReading() else { throw TranscodeError.readerFailed(reader.error) }
         writer.startSession(atSourceTime: timeRange?.start ?? .zero)
 
-        // i fotogrammi decodificati arrivano senza durata: per l'ultimo il codificatore ne inventerebbe una
-        // (l'intervallo precedente o il frame rate nominale). Gli si dà quella vera: fino alla fine della traccia.
+        // decoded frames arrive without a duration: for the last one the encoder would make one up
+        // (the previous interval or the nominal frame rate). It gets the real one: up to the end of the track.
         let lastFrameEnd: CMTime? = timeRange == nil ? try await vTrack.load(.timeRange).end : nil
         let total = (timeRange?.duration ?? duration).seconds
         let origin = timeRange?.start.seconds ?? 0
@@ -332,27 +336,27 @@ public enum VideoTranscoder {
             writer.cancelWriting()
             throw TranscodeError.readerFailed(reader.error)
         }
-        // la sessione finisce dove finisce l'originale: senza, la edit list arriva alla fine dell'ultimo
-        // campione e l'ultimo fotogramma (che l'originale taglia) dura qualche millisecondo in più
+        // the session ends where the original ends: without this, the edit list reaches the end of the last
+        // sample and the last frame (which the original trims) lasts a few milliseconds longer
         writer.endSession(atSourceTime: timeRange?.end ?? duration)
         await writer.finishWriting()
         if writer.status != .completed { throw TranscodeError.writerFailed(writer.error) }
 
-        // ogni traccia finisce dove finisce nell'originale (AVAssetWriter le chiude tutte insieme, arrotondando)
+        // every track ends where it ends in the original (AVAssetWriter closes them all together, rounding)
         if timeRange == nil { try TrackEnds.copy(from: source, to: destination) }
-        // date di creazione di filmato, tracce e media = originale (AVAssetWriter mette l'ora della compressione)
+        // creation dates of movie, tracks and media = original (AVAssetWriter puts the compression time)
         try ContainerDates.copy(from: ContainerDates.read(source), to: destination)
 
-        // data di modifica del file = originale (utile per il Finder; Foto usa i metadati QuickTime)
+        // file modification date = original (useful for the Finder; Photos uses the QuickTime metadata)
         if let attrs = try? FileManager.default.attributesOfItem(atPath: source.path),
            let mdate = attrs[.modificationDate] as? Date {
             try? FileManager.default.setAttributes([.modificationDate: mdate], ofItemAtPath: destination.path)
         }
     }
 
-    /// Copia i campioni da un output a un input. I timestamp NON vengono toccati (frame rate variabile preservato).
-    /// Con `lastSampleEnd` l'ultimo fotogramma riceve la durata che lo porta fino a quell'istante: si tiene
-    /// sempre da parte un fotogramma per sapere quale sia l'ultimo.
+    /// Copies samples from an output to an input. Timestamps are NOT touched (variable frame rate preserved).
+    /// With `lastSampleEnd` the last frame gets the duration that takes it to that instant: one frame is
+    /// always held back to know which one is the last.
     private static func pump(
         output: AVAssetReaderOutput,
         input: AVAssetWriterInput,
@@ -382,8 +386,8 @@ public enum VideoTranscoder {
         }
     }
 
-    /// Lo stesso fotogramma con la durata che lo fa finire a `end` (invariato se non è possibile, o se il buffer
-    /// ha tempi di uscita propri o tagli: la copia con nuovi tempi li perderebbe o li applicherebbe alla nuova durata).
+    /// The same frame with the duration that makes it end at `end` (unchanged if not possible, or if the buffer
+    /// has its own output times or trims: the copy with new times would lose them or apply them to the new duration).
     private static func withEnd(_ sample: CMSampleBuffer, _ end: CMTime) -> CMSampleBuffer {
         let pts = CMSampleBufferGetPresentationTimeStamp(sample)
         guard pts.isNumeric, end.isNumeric, CMTimeCompare(end, pts) > 0,
@@ -401,10 +405,10 @@ public enum VideoTranscoder {
         return copy
     }
 
-    /// Metadati del file adatti a un .mov. Quelli in formato ISO (`uiso/…`, dei file MP4 scritti da altre app)
-    /// AVAssetWriter non li scrive: l'unico che si sa convertire è il software che ha creato il file
-    /// (Instagram scrive `swre`), che diventa la voce software di QuickTime (©swr) con lo stesso testo e la
-    /// stessa lingua. Gli altri (date, codici tempo) li esclude `hasUnportableMetadata` prima della compressione.
+    /// File metadata suitable for a .mov. AVAssetWriter does not write those in ISO format (`uiso/…`, from MP4 files
+    /// written by other apps): the only one we know how to convert is the software that created the file
+    /// (Instagram writes `swre`), which becomes the QuickTime software entry (©swr) with the same text and the
+    /// same language. The others (dates, time codes) are excluded by `hasUnportableMetadata` before compression.
     static func portableMetadata(_ items: [AVMetadataItem]) async throws -> [AVMetadataItem] {
         var out: [AVMetadataItem] = []
         for item in items {
@@ -421,10 +425,33 @@ public enum VideoTranscoder {
         return out
     }
 
+    /// Timed metadata tracks with no samples and no metadata of their own (e.g. an iPhone's video-orientation
+    /// track when the orientation never changes): they carry nothing, and AVAssetWriter doesn't write a track
+    /// without samples. The copy goes without them and the verification doesn't count them.
+    static func emptyTimedMetadataTrackIDs(in asset: AVAsset) async throws -> Set<CMPersistentTrackID> {
+        var ids: Set<CMPersistentTrackID> = []
+        for t in try await asset.loadTracks(withMediaType: .metadata) {
+            guard try await t.load(.metadata).isEmpty else { continue }
+            let r = try AVAssetReader(asset: asset)
+            let o = AVAssetReaderTrackOutput(track: t, outputSettings: nil)
+            r.add(o)
+            guard r.startReading() else { throw TranscodeError.readerFailed(r.error) }
+            var hasSamples = false
+            while let sb = o.copyNextSampleBuffer() {
+                if CMSampleBufferGetNumSamples(sb) > 0 { hasSamples = true; break }
+            }
+            let failed = r.status == .failed
+            r.cancelReading()
+            if failed { throw TranscodeError.readerFailed(r.error) }
+            if !hasSamples { ids.insert(t.trackID) }
+        }
+        return ids
+    }
+
     static func isISOSoftware(_ item: AVMetadataItem) -> Bool { item.identifier?.rawValue == "uiso/swre" }
 
-    /// Metadati del file che una copia .mov perderebbe: chiavi numeriche non risolte (`itsk/…`, file riscritti
-    /// da ffmpeg o simili) e chiavi ISO (`uiso/…`) diverse dal software, che si converte.
+    /// File metadata a .mov copy would lose: unresolved numeric keys (`itsk/…`, files rewritten
+    /// by ffmpeg or similar) and ISO keys (`uiso/…`) other than the software, which is converted.
     static func hasUnportableMetadata(_ items: [AVMetadataItem]) -> Bool {
         items.contains { item in
             let id = item.identifier?.rawValue ?? ""
@@ -456,13 +483,13 @@ public enum VideoTranscoder {
     }
 }
 
-/// Tiene da parte l'ultimo fotogramma arrivato, per poterne correggere la durata alla fine del flusso.
-/// I fotogrammi escono con un passo di ritardo; un elemento che non è un fotogramma (marcatore) fa uscire prima
-/// il fotogramma tenuto da parte e poi sé stesso, così l'ordine non cambia mai.
+/// Holds back the last frame received, so its duration can be fixed at the end of the stream.
+/// Frames come out one step late; an element that is not a frame (a marker) first releases
+/// the held frame and then itself, so the order never changes.
 struct HoldLastFrame<T> {
     private var held: T?
 
-    /// Elementi da scrivere adesso, nell'ordine.
+    /// Elements to write now, in order.
     mutating func push(_ x: T, isFrame: Bool) -> [T] {
         let out = held.map { [$0] } ?? []
         if isFrame { held = x; return out }
@@ -470,7 +497,7 @@ struct HoldLastFrame<T> {
         return out + [x]
     }
 
-    /// L'ultimo fotogramma, se è anche l'ultimo elemento del flusso.
+    /// The last frame, if it is also the last element of the stream.
     mutating func finish() -> T? {
         defer { held = nil }
         return held

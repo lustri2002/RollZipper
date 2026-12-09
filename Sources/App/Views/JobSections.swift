@@ -1,13 +1,13 @@
 import SwiftUI
 
-// Sezioni dei lavori: In corso, Prova, Completati, Originali da rivedere.
+// Job sections: In Progress, Test, Completed, Originals to Review.
 
 private func percentSaved(_ j: Job) -> String? {
     guard let n = j.newBytes, j.originalBytes > 0, j.state.isCompressed else { return nil }
     return "−\(Int((Double(j.originalBytes - n) / Double(j.originalBytes) * 100).rounded())) %"
 }
 
-/// Cella di un video del lotto: miniatura, segno di stato e, sotto, il peso.
+/// Cell of a batch video: thumbnail, state mark and, below, the size.
 private struct JobCell<Footer: View>: View {
     @EnvironmentObject var model: AppModel
     let job: Job
@@ -37,8 +37,8 @@ private struct JobDetails: View {
             } else {
                 Text(verbatim: job.originalBytes.bytes)
             }
-            if let q = job.quality { Text("Qualità \(q, specifier: "%.2f")").foregroundStyle(.secondary) }
-            if let p = job.meanPSNR { Text("PSNR medio \(p, specifier: "%.1f") dB").foregroundStyle(.secondary) }
+            if let q = job.quality { Text("Quality \(q, specifier: "%.2f")").foregroundStyle(.secondary) }
+            if let p = job.meanPSNR { Text("Mean PSNR \(p, specifier: "%.1f") dB").foregroundStyle(.secondary) }
             if let note = job.note { Text(verbatim: NoteText.display(note)).foregroundStyle(job.state == .failed ? .orange : .secondary) }
         }
         .font(.callout)
@@ -57,9 +57,9 @@ private func sizeLine(_ j: Job) -> some View {
     .font(.caption)
 }
 
-/// Motivo per cui un video non è stato compresso, sotto la cella.
+/// Reason a video was not compressed, below the cell.
 private func leftOutNote(_ j: Job) -> some View {
-    (j.note.map { Text(verbatim: NoteText.display($0)) } ?? (j.state == .failed ? Text("errore") : Text("saltato")))
+    (j.note.map { Text(verbatim: NoteText.display($0)) } ?? (j.state == .failed ? Text("error") : Text("skipped")))
         .font(.caption).foregroundStyle(j.state == .failed ? .orange : .secondary).lineLimit(2)
 }
 
@@ -73,25 +73,25 @@ struct RunningSection: View {
         let items = model.sortedBatchJobs
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader(model.isRunning ? "In corso" : "In pausa",
-                              subtitle: "\(p.done) di \(p.total) · risparmiati finora \(p.savedBytes.bytes)") {
+                SectionHeader(model.isRunning ? "In Progress" : "Paused",
+                              subtitle: "\(p.done) of \(p.total) · saved so far \(p.savedBytes.bytes)") {
                     if model.isRunning {
-                        Button { Task { await model.pause() } } label: { Label("Pausa", systemImage: "pause.fill") }.glassButton()
+                        Button { Task { await model.pause() } } label: { Label("Pause", systemImage: "pause.fill") }.glassButton()
                     } else if model.isWorking {
-                        Button { Task { await model.resume() } } label: { Label("Riprendi", systemImage: "play.fill") }
+                        Button { Task { await model.resume() } } label: { Label("Resume", systemImage: "play.fill") }
                             .glassButton(prominent: true).disabled(model.cleaning)
                     }
                 }
                 ProgressView(value: p.fraction).tint(Palette.gold)
                 if p.skipped + p.failed > 0 {
-                    Text("Saltati \(p.skipped) · errori \(p.failed)").font(.callout).foregroundStyle(.secondary)
+                    Text("Skipped \(p.skipped) · errors \(p.failed)").font(.callout).foregroundStyle(.secondary)
                 }
                 VideoGrid(items) { j in
                     JobCell(job: j) { sizeLine(j) }
                 }
                 Text(model.isRunning
-                     ? "Il Mac non andrà in stop durante il lavoro. Puoi chiudere l'app: riprenderà da dove si è fermata."
-                     : "\(items.filter { $0.state == .pending }.count) video ancora da elaborare. Nessun originale è stato eliminato.")
+                     ? "Your Mac won't sleep during the job. You can quit the app: it will pick up where it left off."
+                     : "\(items.filter { $0.state == .pending }.count) videos still to process. No original has been deleted.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             .padding(24)
@@ -99,7 +99,7 @@ struct RunningSection: View {
     }
 }
 
-// MARK: - Prova
+// MARK: - Test
 
 struct TestSection: View {
     @EnvironmentObject var model: AppModel
@@ -110,17 +110,17 @@ struct TestSection: View {
         let p = BatchProgress(jobs: items)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Prova", subtitle: items.isEmpty ? nil : LocalizedStringKey("\(p.compressed) video compressi · risparmio \(p.savedBytes.bytes)")) {
-                    Button { NSWorkspace.shared.open(model.lastTestFolder) } label: { Label("Mostra nel Finder", systemImage: "folder") }
+                SectionHeader("Test", subtitle: items.isEmpty ? nil : LocalizedStringKey("Videos compressed: \(p.compressed) · saved \(p.savedBytes.bytes)")) {
+                    Button { NSWorkspace.shared.open(model.lastTestFolder) } label: { Label("Show in Finder", systemImage: "folder") }
                         .glassButton()
                 }
                 if items.isEmpty {
                     Text(AppModel.localTests
-                         ? "La prova comprime pochi video rappresentativi e li salva nella cartella \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova. Premi \"Prova\" nella barra in alto."
-                         : "La prova comprime pochi video rappresentativi e li mette nell'album \"\(AppModel.testAlbumDisplayTitle)\", senza eliminare nulla.")
+                         ? "The test compresses a few representative videos and saves them in the \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test. Click \"Test\" in the toolbar."
+                         : "The test compresses a few representative videos and puts them in the album \"\(AppModel.testAlbumDisplayTitle)\", without deleting anything.")
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("Copie e originali sono nella cartella \"\(model.lastTestFolder.lastPathComponent)\" in Filmati. La cartella si svuota alla prova successiva. In Foto non è cambiato nulla.")
+                    Text("Copies and originals are in the \"\(model.lastTestFolder.lastPathComponent)\" folder in Movies. The folder is emptied at the next test. Nothing has changed in Photos.")
                         .font(.callout).foregroundStyle(.secondary)
                     VideoGrid(items) { j in
                         JobCell(job: j) {
@@ -128,7 +128,7 @@ struct TestSection: View {
                                 HStack {
                                     sizeLine(j)
                                     Spacer(minLength: 2)
-                                    Button("Confronta") { openWindow(id: "compare", value: j.originalId) }
+                                    Button("Compare") { openWindow(id: "compare", value: j.originalId) }
                                         .controlSize(.small).glassButton()
                                 }
                             } else {
@@ -143,7 +143,7 @@ struct TestSection: View {
     }
 }
 
-// MARK: - Completati
+// MARK: - Completed
 
 struct CompletedSection: View {
     @EnvironmentObject var model: AppModel
@@ -152,34 +152,34 @@ struct CompletedSection: View {
         let groups = model.completedGroups
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Completati", subtitle: groups.isEmpty ? LocalizedStringKey("Ancora nessun video compresso in Foto.") : nil)
+                SectionHeader("Completed", subtitle: groups.isEmpty ? LocalizedStringKey("No videos compressed in Photos yet.") : nil)
                 if let n = model.lastDeletedCount, n > 0 {
-                    // mai un invito a svuotare "Eliminati di recente": lì può esserci l'unica copia di un video
+                    // never an invitation to empty "Recently Deleted": it may hold the only copy of a video
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("\(n) originali spostati in \"Eliminati di recente\": Foto li elimina definitivamente dopo 30 giorni e fino ad allora di norma si possono recuperare (non se lo spazio iCloud è pieno). Prima di svuotare \"Eliminati di recente\" a mano, controlla in Foto che le copie compresse ci siano.")
-                        Button("Apri Foto") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }.glassButton()
+                        Text("Originals moved to \"Recently Deleted\": \(n). Photos deletes them permanently after 30 days, and until then they can usually be recovered (not if iCloud storage is full). Before emptying \"Recently Deleted\" yourself, check in Photos that the compressed copies are there.")
+                        Button("Open Photos") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }.glassButton()
                     }
                     .padding(12).glassSurface()
                 }
                 ForEach(groups, id: \.batch) { g in
                     let isCurrent = g.batch == model.currentBatch
                     let date = g.date.formatted(date: .abbreviated, time: .shortened)
-                    Text("Lavoro del \(date) · \(g.jobs.count) video compressi").font(.title3.bold()).padding(.top, 6)
+                    Text("Job on \(date) · videos compressed: \(g.jobs.count)").font(.title3.bold()).padding(.top, 6)
                     if isCurrent, !model.batchJobs.contains(where: \.isTest), !model.currentBatchIsComplete {
-                        Text("Lavoro in pausa: gli originali si potranno eliminare quando tutti i video del lavoro saranno elaborati.")
+                        Text("Job paused: the originals can be deleted once every video in the job has been processed.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     if isCurrent, !model.batchJobs.contains(where: \.isTest), model.currentBatchIsComplete {
                         HStack(spacing: 12) {
                             if model.freedBytes > 0 {
-                                StatTile(title: "Spazio liberato", value: model.freedBytes.bytes, detail: "", highlight: true)
+                                StatTile(title: "Space freed", value: model.freedBytes.bytes, detail: "", highlight: true)
                             } else {
-                                StatTile(title: "Risparmio potenziale", value: model.potentialBytes.bytes,
-                                         detail: "si ottiene eliminando gli originali", highlight: true)
+                                StatTile(title: "Potential savings", value: model.potentialBytes.bytes,
+                                         detail: "freed by deleting the originals", highlight: true)
                             }
                             if !model.verifiedJobs.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Button("Elimina \(model.verifiedJobs.count) originali verificati…") { Task { await model.deleteOriginals() } }
+                                    Button("Delete \(model.verifiedJobs.count) Verified Originals…") { Task { await model.deleteOriginals() } }
                                         .glassButton(prominent: true)
                                         .disabled(!model.canStart)
                                     SpaceWarning()
@@ -193,24 +193,24 @@ struct CompletedSection: View {
                             HStack {
                                 sizeLine(j)
                                 if j.state == .originalDeleted {
-                                    Image(systemName: "trash").font(.caption2).foregroundStyle(.secondary).help("Originale eliminato")
+                                    Image(systemName: "trash").font(.caption2).foregroundStyle(.secondary).help("Original deleted")
                                 }
                             }
                         }
                     }
                     let left = model.leftOutByBatch[g.batch] ?? []
                     if !left.isEmpty {
-                        Text("Non compressi · \(left.count)").font(.headline).padding(.top, 4)
+                        Text("Not compressed · \(left.count)").font(.headline).padding(.top, 4)
                         VideoGrid(left) { j in
                             JobCell(job: j) { leftOutNote(j) }
                         }
                     }
                 }
                 HStack {
-                    Button("Copia rapporto diagnostico") { Task { await model.copyDiagnostics() } }.glassButton()
-                    Button("Segnala un problema…") { NSWorkspace.shared.open(AppInfo.newIssueURL) }.glassButton()
+                    Button("Copy Diagnostic Report") { Task { await model.copyDiagnostics() } }.glassButton()
+                    Button("Report a Problem…") { NSWorkspace.shared.open(AppInfo.newIssueURL) }.glassButton()
                     Spacer()
-                    Text("Versione \(AppInfo.version) · beta").font(.caption).foregroundStyle(.secondary)
+                    Text("Version \(AppInfo.version) · beta").font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(.top, 8)
             }
@@ -219,7 +219,7 @@ struct CompletedSection: View {
     }
 }
 
-// MARK: - Originali da rivedere
+// MARK: - Originals to Review
 
 struct ReviewSection: View {
     @EnvironmentObject var model: AppModel
@@ -227,17 +227,17 @@ struct ReviewSection: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Originali da rivedere")
+                SectionHeader("Originals to Review")
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("\(model.reviewAlbumCount) originali nell'album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\"").font(.title3.bold())
+                    Text("Originals in the album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\": \(model.reviewAlbumCount)").font(.title3.bold())
                     if model.reviewAlbumCheckFailed {
-                        Label("L'ultimo controllo dell'album non è riuscito: non eliminarne i video finché un'altra analisi (\"Rianalizza\") non riesce.",
+                        Label("The last check of the album failed: don't delete its videos until another scan (\"Rescan\") succeeds.",
                               systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                     }
-                    Text("Con la scelta \"Raccogli in un album, li elimino io\" gli originali dei video compressi e verificati finiscono in questo album. Controlla in Foto le copie compresse, poi elimina gli originali dall'album quando vuoi.")
+                    Text("With \"Collect them in an album, I'll delete them myself\", the originals of the compressed and verified videos go into this album. Check the compressed copies in Photos, then delete the originals from the album whenever you like.")
                     SpaceWarning()
-                    Button("Apri Foto") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }
+                    Button("Open Photos") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }
                         .glassButton(prominent: true)
                 }
                 .padding(16)

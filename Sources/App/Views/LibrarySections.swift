@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Sezioni della libreria: Panoramica, Da comprimere, Esclusi.
+// Library sections: Overview, To Compress, Excluded.
 
 struct OverviewSection: View {
     @EnvironmentObject var model: AppModel
@@ -8,21 +8,21 @@ struct OverviewSection: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                SectionHeader("Panoramica")
+                SectionHeader("Overview")
                 if let r = model.resumable {
                     HStack {
                         Image(systemName: "pause.circle").font(.title2).foregroundStyle(Palette.gold)
-                        Text(r.isTest ? "Una prova è rimasta a metà." : "Un lavoro di compressione è rimasto a metà.")
+                        Text(r.isTest ? "A test was left unfinished." : "A compression job was left unfinished.")
                         Spacer()
-                        Button("Riprendi") { Task { await model.resume() } }
+                        Button("Resume") { Task { await model.resume() } }
                             .glassButton(prominent: true)
                             .disabled(model.phase != .ready || model.cleaning)
                     }
                     .padding(12)
                     .glassSurface(tint: Palette.gold)
-                    // riprendere un lavoro automatico può portare dritto alla conferma di eliminazione
+                    // resuming an automatic job may lead straight to the deletion confirmation
                     if !r.isTest, r.deleteMode == .automatic {
-                        Text("Alla fine del lavoro gli originali verificati verranno eliminati, con un'unica conferma di macOS.")
+                        Text("When the job finishes, the verified originals will be deleted, with a single macOS confirmation.")
                             .font(.callout)
                         SpaceWarning()
                     }
@@ -30,17 +30,17 @@ struct OverviewSection: View {
                 if let s = model.summary {
                     GlassGroup {
                         HStack(alignment: .top, spacing: 12) {
-                            StatTile(title: "Video nella libreria", value: "\(s.videoCount)", detail: "\(s.videoBytes.bytes)")
-                            StatTile(title: "Da comprimere", value: "\(s.eligibleCount)", detail: "\(s.eligibleBytes.bytes)")
-                            StatTile(title: "Spazio recuperabile (stima)", value: s.estimatedSavings.bytes,
-                                     detail: s.eligibleBytes > 0 ? "−\(Int(Double(s.estimatedSavings) / Double(s.eligibleBytes) * 100)) % sui video compressi" : "",
+                            StatTile(title: "Videos in the library", value: "\(s.videoCount)", detail: "\(s.videoBytes.bytes)")
+                            StatTile(title: "To Compress", value: "\(s.eligibleCount)", detail: "\(s.eligibleBytes.bytes)")
+                            StatTile(title: "Recoverable space (estimate)", value: s.estimatedSavings.bytes,
+                                     detail: s.eligibleBytes > 0 ? "−\(Int(Double(s.estimatedSavings) / Double(s.eligibleBytes) * 100))% on the compressed videos" : "",
                                      highlight: true)
                         }
                     }
                 }
                 if !model.topVideos.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("I video più pesanti").font(.headline)
+                        Text("Largest videos").font(.headline)
                         ForEach(model.topVideos) { c in
                             HStack(spacing: 10) {
                                 VideoThumbnail(id: c.localIdentifier).frame(width: 44)
@@ -74,11 +74,11 @@ struct ToCompressSection: View {
         let items = byDate ? model.eligibleByDate : model.eligibleBySize
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Da comprimere",
-                              subtitle: model.summary.map { s -> LocalizedStringKey in "\(s.eligibleCount) video · \(s.eligibleBytes.bytes) → circa \((s.eligibleBytes - s.estimatedSavings).bytes)" }) {
-                    Picker("Ordina", selection: $byDate) {
-                        Text("Per peso").tag(false)
-                        Text("Per data").tag(true)
+                SectionHeader("To Compress",
+                              subtitle: model.summary.map { s -> LocalizedStringKey in "Videos: \(s.eligibleCount) · \(s.eligibleBytes.bytes) → about \((s.eligibleBytes - s.estimatedSavings).bytes)" }) {
+                    Picker("Sort", selection: $byDate) {
+                        Text("By Size").tag(false)
+                        Text("By Date").tag(true)
                     }
                     .pickerStyle(.segmented).fixedSize()
                 }
@@ -86,7 +86,7 @@ struct ToCompressSection: View {
                     VStack(alignment: .leading, spacing: 3) {
                         VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
                         Text(verbatim: c.fileSize.bytes).font(.caption.weight(.semibold))
-                        Text("risparmio ~\(c.estimatedSavings.bytes)").font(.caption2).foregroundStyle(Palette.crimson)
+                        Text("saves ~\(c.estimatedSavings.bytes)").font(.caption2).foregroundStyle(Palette.crimson)
                     }
                 }
             }
@@ -100,15 +100,15 @@ struct ExcludedSection: View {
 
     var body: some View {
         ScrollView {
-            // VStack, non LazyVStack: una griglia pigra dentro una pila pigra non viene disegnata scorrendo in fondo
+            // VStack, not LazyVStack: a lazy grid inside a lazy stack is not drawn when scrolling to the bottom
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Esclusi", subtitle: "Video che l'app non comprime, con il motivo.")
+                SectionHeader("Excluded", subtitle: "Videos the app doesn't compress, and why.")
                 ForEach(model.excludedByReason, id: \.reason) { group in
                     Text(verbatim: "\(group.reason.displayLabel) · \(group.videos.count)").font(.title3.bold()).padding(.top, 6)
                     VideoGrid(group.videos) { c in
                         VStack(alignment: .leading, spacing: 3) {
                             VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
-                            // i video condivisi non hanno una dimensione nota (Foto dà 0)
+                            // shared videos have no known size (Photos gives 0)
                             if c.fileSize > 0 { Text(verbatim: c.fileSize.bytes).font(.caption).foregroundStyle(.secondary) }
                         }
                     }

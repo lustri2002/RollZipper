@@ -1,11 +1,11 @@
 import Foundation
 
-// MARK: - Budget disco (I11)
+// MARK: - Disk budget (I11)
 
-/// Spazio su disco condiviso tra i lavori in parallelo: ogni video prenota, prima del download, lo spazio
-/// per l'originale scaricato e per la copia (al massimo quanto l'originale), più un margine fisso per il
-/// sistema. Se lo spazio non basta si aspetta che un altro lavoro liberi il suo; se nessuno ha prenotato,
-/// il video fallisce con un messaggio chiaro invece di riempire il disco.
+/// Disk space shared by jobs running in parallel: before the download, every video reserves space
+/// for the downloaded original and for the copy (at most as large as the original), plus a fixed margin for the
+/// system. If the space is not enough it waits for another job to free its own; if nobody has reserved any,
+/// the video fails with a clear message instead of filling the disk.
 public actor DiskBudget {
     public let volume: URL
     public let margin: Int64
@@ -19,7 +19,7 @@ public actor DiskBudget {
         self.available = available
     }
 
-    /// Spazio da prenotare per un originale di `bytes`: originale + copia.
+    /// Space to reserve for an original of `bytes`: original + copy.
     public static func need(forOriginal bytes: Int64) -> Int64 { max(bytes, 1) * 2 }
 
     @Sendable public static func freeSpace(_ url: URL) -> Int64? {
@@ -31,12 +31,12 @@ public actor DiskBudget {
         return v?.volumeAvailableCapacityForImportantUsage
     }
 
-    /// Prenota `bytes`. Attende finché un altro lavoro libera spazio; lancia `PipelineError.noDiskSpace`
-    /// se lo spazio manca e nessun altro lavoro ne ha prenotato (aspettare non servirebbe).
+    /// Reserves `bytes`. Waits until another job frees space; throws `PipelineError.noDiskSpace`
+    /// if space is missing and no other job has reserved any (waiting would not help).
     public func reserve(_ bytes: Int64, pollNanoseconds: UInt64 = 2_000_000_000,
                         isCancelled: @Sendable () async -> Bool = { false }) async throws {
         while true {
-            // spazio sconosciuto: si procede senza budget invece di bloccare tutto
+            // unknown space: go ahead without a budget instead of blocking everything
             guard let free = available(volume) else { reserved += bytes; return }
             if free - reserved - margin >= bytes { reserved += bytes; return }
             if reserved == 0 { throw PipelineError.noDiskSpace(bytes + margin - free) }
@@ -52,10 +52,10 @@ public actor DiskBudget {
 
 // MARK: - Importazioni in corso (I2)
 
-/// Diario delle importazioni: l'id della copia si annota **dentro** la richiesta a Foto, prima del commit,
-/// con una scrittura sincrona su file. Se l'app si chiude (o il registro non si salva) tra il commit in Foto
-/// e l'aggiornamento del registro, alla scansione successiva la copia viene ricollegata al suo lavoro e
-/// non resta un duplicato sconosciuto nella libreria.
+/// Import journal: the copy's id is noted **inside** the Photos request, before the commit,
+/// with a synchronous file write. If the app quits (or the registry is not saved) between the commit in Photos
+/// and the registry update, at the next scan the copy is reattached to its job and
+/// no unknown duplicate is left in the library.
 public struct ImportJournal: Sendable {
     public struct Entry: Codable, Equatable, Sendable {
         public var originalId: String
@@ -82,7 +82,7 @@ public struct ImportJournal: Sendable {
 
     public init(directory: URL) { self.directory = directory }
 
-    /// Accanto al registro dei lavori.
+    /// Next to the job registry.
     public init(storeURL: URL) {
         directory = storeURL.deletingLastPathComponent().appendingPathComponent("importazioni-in-corso", isDirectory: true)
     }
@@ -92,7 +92,7 @@ public struct ImportJournal: Sendable {
         return directory.appendingPathComponent(safe + ".json")
     }
 
-    /// Sincrona: si chiama dentro il blocco di `performChanges`.
+    /// Synchronous: called inside the `performChanges` block.
     public func record(_ e: Entry) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
@@ -113,8 +113,8 @@ public struct ImportJournal: Sendable {
 }
 
 extension JobStore {
-    /// Ricollega le copie annotate nel diario e assenti dal registro. `exists` dice se un asset è in Foto.
-    /// Una voce la cui copia non esiste (commit non avvenuto) si scarta. Restituisce le copie ricollegate.
+    /// Reattaches the copies noted in the journal and missing from the registry. `exists` tells whether an asset is in Photos.
+    /// An entry whose copy does not exist (commit never happened) is discarded. Returns the reattached copies.
     @discardableResult
     public func recoverImports(_ journal: ImportJournal, exists: @Sendable (String) -> Bool) -> Int {
         var recovered = 0
@@ -124,13 +124,13 @@ extension JobStore {
             guard exists(e.newId) else { journal.remove(e.originalId); continue }
             do {
                 try update(e.originalId) {
-                    // una copia già collegata (diversa) non si perde: va tra quelle archiviate
+                    // an (other) copy already linked is not lost: it goes among the archived ones
                     if let old = $0.newId, old != e.newId { $0.archivedCopyIds = ($0.archivedCopyIds ?? []) + [old] }
                     $0.newId = e.newId; $0.newBytes = e.newBytes; $0.wasHDR = e.wasHDR
                     $0.quality = e.quality; $0.meanPSNR = e.meanPSNR; $0.lowPSNR = e.lowPSNR
                     $0.testCopy = e.testCopy
                     $0.copyVersion = e.copyVersion
-                    // non verificata: torna in coda, la ripresa la riverifica invece di ricodificare
+                    // not verified: back to the queue, resume re-verifies it instead of re-encoding
                     if $0.state != .verified && $0.state != .originalDeleted {
                         $0.state = .pending; $0.note = "copia ritrovata dopo un'interruzione: da riverificare"
                     }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Colori dell'icona (varianti chiara e scura nell'asset catalog).
+/// The icon's colours (light and dark variants in the asset catalog).
 enum Palette {
     static let crimson = Color.accentColor
     static let gold = Color("Gold")
@@ -10,11 +10,11 @@ enum Palette {
     }
 }
 
-// Strato di compatibilità: l'unico punto dell'app che usa le API di Liquid Glass (macOS 26+).
-// Sotto macOS 26 le stesse superfici usano i materiali traslucidi e gli stili di pulsante classici.
+// Compatibility layer: the only place in the app that uses the Liquid Glass APIs (macOS 26+).
+// Below macOS 26 the same surfaces use translucent materials and classic button styles.
 
 extension View {
-    /// Superficie di vetro con angoli arrotondati (riquadri, barre, schede).
+    /// Glass surface with rounded corners (tiles, bars, cards).
     @ViewBuilder
     func glassSurface(cornerRadius: CGFloat = 16, tint: Color? = nil) -> some View {
         if #available(macOS 26, *) {
@@ -28,7 +28,7 @@ extension View {
         }
     }
 
-    /// Capsula di vetro (etichette, valori sopra il video, barra dei controlli).
+    /// Glass capsule (labels, values over the video, control bar).
     @ViewBuilder
     func glassCapsule(tint: Color? = nil) -> some View {
         if #available(macOS 26, *) {
@@ -40,7 +40,7 @@ extension View {
         }
     }
 
-    /// Pulsante di vetro; `prominent` per l'azione principale (cremisi).
+    /// Glass button; `prominent` for the main action (crimson).
     @ViewBuilder
     func glassButton(prominent: Bool = false) -> some View {
         if #available(macOS 26, *) {
@@ -51,7 +51,7 @@ extension View {
     }
 }
 
-/// Gruppo di superfici di vetro che si fondono tra loro su macOS 26; altrove il contenuto così com'è.
+/// Group of glass surfaces that blend together on macOS 26; elsewhere the content as is.
 struct GlassGroup<Content: View>: View {
     var spacing: CGFloat = 12
     @ViewBuilder var content: () -> Content

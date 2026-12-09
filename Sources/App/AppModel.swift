@@ -3,12 +3,12 @@ import Foundation
 import Photos
 import SwiftUI
 
-/// Voce selezionata nella barra laterale: decide solo cosa si guarda, non cosa è possibile (lo decide `phase`).
+/// Item selected in the sidebar: it only decides what is being looked at, not what is possible (`phase` decides that).
 enum SidebarSection: Hashable, CaseIterable {
     case overview, toCompress, excluded, test, running, completed, review
 }
 
-/// Stato dell'app e orchestrazione dei passi del flusso (SPEC §5).
+/// App state and orchestration of the flow's steps (SPEC §5).
 @MainActor
 final class AppModel: ObservableObject {
     enum Phase: Equatable {
@@ -39,25 +39,25 @@ final class AppModel: ObservableObject {
         didSet { updateOriginalsToRecover(); updateLastTest(); updateBatchCache(); updateCompleted(); applyRememberedSkips() }
     }
     @Published var section: SidebarSection = .overview
-    /// Video dell'ultima prova locale i cui file sono ancora nella cartella (saltati e falliti compresi).
+    /// Videos of the last local test run whose files are still in the folder (skipped and failed ones included).
     @Published private(set) var lastTestJobs: [Job] = []
-    /// Originali nell'album da rivedere, contati alla fine di ogni analisi.
+    /// Originals in the review album, counted at the end of every analysis.
     @Published private(set) var reviewAlbumCount = 0
-    /// L'ultimo controllo dell'album da rivedere non è riuscito: finché un'analisi non riesce,
-    /// la sezione non invita a eliminarne i video.
+    /// The last check of the review album failed: until an analysis succeeds,
+    /// the section does not invite the user to delete its videos.
     @Published private(set) var reviewAlbumCheckFailed = false
-    /// Indici sui video della libreria, ricalcolati solo quando cambia l'analisi (non a ogni disegno).
+    /// Indexes over the library's videos, recomputed only when the analysis changes (not on every draw).
     private(set) var candidatesById: [String: VideoCandidate] = [:]
     private(set) var eligibleBySize: [VideoCandidate] = []
     private(set) var eligibleByDate: [VideoCandidate] = []
     private(set) var excludedByReason: [(reason: SkipReason, videos: [VideoCandidate])] = []
     @Published var message: String?
     @Published var lastDeletedCount: Int?
-    /// Lotto del lavoro corrente: avanzamento, pulizia e ripresa agiscono solo su questo.
+    /// Batch of the current job: progress, cleanup and resume act only on this one.
     @Published var currentBatch: String? { didSet { updateBatchCache() } }
-    /// Lavoro interrotto trovato all'avvio (pausa, chiusura o crash), con le sue impostazioni salvate.
+    /// Interrupted job found at launch (pause, quit or crash), with its saved settings.
     @Published var resumable: PipelineSettings?
-    /// Pausa chiesta prima che la pipeline esistesse: applicata appena parte.
+    /// Pause requested before the pipeline existed: applied as soon as it starts.
     private var pauseRequested = false
     private var scanning = false
 
@@ -65,17 +65,17 @@ final class AppModel: ObservableObject {
     private var pipeline: CompressionPipeline?
     static let testAlbum = OriginalsCleaner.testAlbumTitle
     static var testAlbumDisplayTitle: String { OriginalsCleaner.displayTitle(testAlbum) }
-    /// Beta: la prova non importa nulla in Foto (e quindi in iCloud). Copie e originali restano nella
-    /// cartella della prova, svuotata a ogni nuova prova, per confrontarli.
+    /// Beta: the test run imports nothing into Photos (and therefore iCloud). Copies and originals stay in the
+    /// test folder, emptied on every new test run, so they can be compared.
     static let localTests = true
     static var localTestFolder: URL { CompressionPipeline.localTestFolder }
-    /// Cartella dei risultati mostrati nella sezione Prova: quella dove sono davvero le copie dell'ultima prova.
+    /// Folder of the results shown in the Test section: the one where the last test run's copies really are.
     var lastTestFolder: URL {
         lastTestJobs.lazy.compactMap(\.localCopyPath).first.map { URL(fileURLWithPath: $0).deletingLastPathComponent() }
             ?? Self.localTestFolder
     }
 
-    /// Nuova versione disponibile su GitHub (controllo all'avvio, disattivabile).
+    /// New version available on GitHub (checked at launch, can be turned off).
     @Published var update: (version: String, url: URL)?
 
     init() {
@@ -87,7 +87,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: - permessi e analisi
+    // MARK: - permissions and analysis
 
     func requestAccess() async {
         let s = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
@@ -95,7 +95,7 @@ final class AppModel: ObservableObject {
         if s == .authorized { await scan() }
     }
 
-    /// Pulizia in corso: niente scansione (e quindi niente `reconcile`) finché non finisce.
+    /// Cleanup in progress: no scan (and therefore no `reconcile`) until it ends.
     @Published private(set) var cleaning = false
 
     func scan() async {
@@ -108,7 +108,7 @@ final class AppModel: ObservableObject {
         await OriginalsCleaner.reconcile(store: store)
         reviewAlbumCheckFailed = await !OriginalsCleaner.sanitizeReviewAlbum(store: store)
         if reviewAlbumCheckFailed {
-            message = String(localized: "Non è stato possibile ricontrollare l'album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\": non eliminarne i video finché un'altra analisi non riesce.")
+            message = String(localized: "Couldn't check the album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\" again: don't delete its videos until another scan succeeds.")
         }
         let produced = await store.producedIdentifiers()
         let result = await Task.detached(priority: .userInitiated) { [weak self] in
@@ -125,7 +125,7 @@ final class AppModel: ObservableObject {
         reviewAlbumCount = OriginalsCleaner.reviewAlbumCount()
         phase = .ready
         if section == .running, !isWorking { section = .overview }
-        // sviluppo: `--autotest` avvia la prova dopo la prima analisi (nessuna eliminazione)
+        // development: `--autotest` starts the test run after the first analysis (no deletion)
         if CommandLine.arguments.contains("--autotest"), !autotestStarted {
             autotestStarted = true
             await startTest()
@@ -133,13 +133,14 @@ final class AppModel: ObservableObject {
     }
     private var autotestStarted = false
 
-    /// Video già provati e scartati (risparmio insufficiente, metadati non standard): escono da quelli da
-    /// comprimere; quelli senza risparmio sufficiente vi tornano con un preset che comprime di più. Subito (dal registro in memoria), senza rifare l'analisi della libreria:
-    /// una prova avviata dopo il cambio di preset usa già la lista giusta.
+    /// Videos already tried and rejected (insufficient savings, non-standard metadata): they leave the to-compress
+    /// list; those without enough savings come back with a preset that compresses more. Immediately (from the
+    /// in-memory registry), without re-analyzing the library: a test started after changing preset already uses the
+    /// right list.
     func applyRememberedSkips() {
         guard summary != nil else { return }
         let skips = Job.rememberedSkips(jobs, preset: settings.preset)
-        // a ogni video concluso cambia il registro, quasi mai gli esclusi: niente giro sulla libreria
+        // every finished video changes the registry, the exclusions almost never: no pass over the library
         guard skips != appliedSkips else { return }
         appliedSkips = skips
         let next = LibraryScanner.applyRememberedSkips(candidates, skips: skips)
@@ -148,17 +149,17 @@ final class AppModel: ObservableObject {
         summary = LibrarySummary(next)
     }
 
-    /// Esclusi dal registro (risparmio insufficiente, metadati non standard) applicati ai candidati attuali.
+    /// Exclusions from the registry (insufficient savings, non-standard metadata) applied to the current candidates.
     private var appliedSkips: [String: SkipReason] = [:]
 
     var eligible: [VideoCandidate] { candidates.filter(\.isEligible) }
     var topVideos: [VideoCandidate] { Array(eligibleBySize.prefix(15)) }
 
-    // MARK: - stato della finestra
+    // MARK: - window state
 
-    /// Prima analisi all'avvio: si mostra a tutta finestra. Le successive avvengono dentro la finestra.
+    /// First analysis at launch: shown full-window. Later ones happen inside the window.
     var isFirstScan: Bool { if case .scanning = phase { return summary == nil } else { return false } }
-    /// Avanzamento di un'analisi dentro la finestra (nil se non ce n'è una).
+    /// Progress of an analysis inside the window (nil if there is none).
     var inlineScanProgress: Double? {
         if case .scanning(let p) = phase, summary != nil { return p } else { return nil }
     }
@@ -167,13 +168,13 @@ final class AppModel: ObservableObject {
     }
     var isRunning: Bool { if case .running = phase { return true } else { return false } }
     var canStart: Bool { phase == .ready && !cleaning }
-    /// "Rianalizza": fuori da un lavoro in corso e da un'analisi.
+    /// "Re-analyze": outside a running job and an analysis.
     var canRescan: Bool {
         guard !cleaning else { return false }
         switch phase { case .ready, .paused, .finished: return true; default: return false }
     }
-    /// Lotto corrente ordinato per nome e suo avanzamento: ricalcolati quando cambia il registro,
-    /// non a ogni aggiornamento d'avanzamento (che arriva a ogni fotogramma codificato).
+    /// Current batch sorted by name and its progress: recomputed when the registry changes,
+    /// not on every progress update (which arrives for every encoded frame).
     private(set) var progress = BatchProgress(jobs: [])
     private(set) var sortedBatchJobs: [Job] = []
 
@@ -182,8 +183,8 @@ final class AppModel: ObservableObject {
         progress = BatchProgress(jobs: b)
         sortedBatchJobs = b.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
     }
-    /// Completati: gruppi e non compressi ricalcolati quando cambia il registro, non a ogni ridisegno
-    /// (durante un lavoro la finestra si ridisegna a ogni punto percentuale di ogni video).
+    /// Completed: groups and non-compressed videos recomputed when the registry changes, not on every redraw
+    /// (during a job the window redraws at every percentage point of every video).
     private(set) var completedGroups: [(batch: String, jobs: [Job], date: Date)] = []
     private(set) var leftOutByBatch: [String: [Job]] = [:]
 
@@ -192,7 +193,7 @@ final class AppModel: ObservableObject {
         leftOutByBatch = Dictionary(uniqueKeysWithValues: completedGroups.map { ($0.batch, CompletedBatches.leftOut(jobs, batch: $0.batch)) })
     }
 
-    /// Il lotto corrente è concluso (nessun video da elaborare): solo allora si eliminano o raccolgono gli originali.
+    /// The current batch is finished (no video left to process): only then are the originals deleted or collected.
     var currentBatchIsComplete: Bool { progress.isComplete }
 
     private func indexCandidates() {
@@ -207,26 +208,26 @@ final class AppModel: ObservableObject {
     private func updateLastTest() {
         lastTestJobs = LastLocalTest.jobs(in: jobs, fileExists: { FileManager.default.fileExists(atPath: $0) })
     }
-    /// La prova sceglie solo video non ancora compressi: quelli già verificati (anche in una prova
-    /// precedente) o in corso non entrerebbero nel lotto, che resterebbe vuoto.
+    /// The test run picks only videos not yet compressed: those already verified (even in an earlier test run)
+    /// or in progress would not enter the batch, which would stay empty.
     var testSet: [VideoCandidate] {
         let done = Set(jobs.filter { [.verified, .originalDeleted, .running, .checkedLocally].contains($0.state) }.map(\.originalId))
         let open = candidates.filter { !done.contains($0.localIdentifier) }
-        // sviluppo: `--prova-ampia N` sceglie N video brevi e vari invece dei 5 rappresentativi
+        // development: `--wide-test N` picks N short, varied videos instead of the 5 representative ones
         let args = CommandLine.arguments
-        if let i = args.firstIndex(of: "--prova-ampia") {
+        if let i = (args.firstIndex(of: "--wide-test") ?? args.firstIndex(of: "--prova-ampia")) {
             let n = args.indices.contains(i + 1) ? Int(args[i + 1]) ?? 40 : 40
             return LibraryScanner.pickVariedSet(open, count: n)
         }
         return LibraryScanner.pickTestSet(open)
     }
 
-    // MARK: - compressione
+    // MARK: - compression
 
     func startTest() async {
         guard phase == .ready, !cleaning else { return }
         let set = testSet
-        guard !set.isEmpty else { message = String(localized: "Nessun video adatto alla prova."); return }
+        guard !set.isEmpty else { message = String(localized: "No videos suitable for the test."); return }
         await start(set, isTest: true)
     }
 
@@ -235,18 +236,18 @@ final class AppModel: ObservableObject {
         await start(eligible, isTest: false)
     }
 
-    /// Riprende il lavoro interrotto **con le impostazioni salvate del suo lotto**
-    /// (preset, modalità di eliminazione, prova o definitivo), non con quelle a schermo.
+    /// Resumes the interrupted job **with its batch's saved settings**
+    /// (preset, deletion mode, test or real job), not with those on screen.
     func resume() async {
         guard phase == .ready || isPaused, !cleaning else { return }
         let previous = phase
-        phase = .running(isTest: false)   // prenota prima del primo await: un secondo clic non fa nulla
+        phase = .running(isTest: false)   // reserved before the first await: a second click does nothing
         section = .running
         var s: PipelineSettings?
         if let r = resumable { s = r }
         else if let b = currentBatch { s = await store.settings(batch: b) }
         guard let s else {
-            message = String(localized: "Impostazioni del lavoro interrotto non trovate."); phase = previous
+            message = String(localized: "Settings of the interrupted job not found."); phase = previous
             if !isWorking { section = .overview }
             return
         }
@@ -259,12 +260,12 @@ final class AppModel: ObservableObject {
     private var isPaused: Bool { if case .paused = phase { return true } else { return false } }
 
     private func start(_ items: [VideoCandidate], isTest: Bool) async {
-        // la fase cambia prima del primo await: un secondo clic non avvia un secondo lavoro
+        // the phase changes before the first await: a second click does not start a second job
         phase = .running(isTest: isTest)
         section = .running
         pauseRequested = false
-        // la cartella della prova si controlla prima di registrare il lotto: una cartella dell'utente con lo
-        // stesso nome non si svuota, e la prova non parte
+        // the test folder is checked before the batch is recorded: a user folder with the same name
+        // is not emptied, and the test run does not start
         if isTest && Self.localTests {
             do { try CompressionPipeline.checkNewLocalTestFolder() } catch {
                 message = error.localizedDescription
@@ -280,26 +281,26 @@ final class AppModel: ObservableObject {
         do {
             try await store.enqueue(items.map { ($0.localIdentifier, $0.filename, $0.fileSize) }, batch: s.batch, settings: s)
         } catch {
-            message = String(localized: "Registro non scrivibile: \(error.localizedDescription)")
+            message = String(localized: "Can't write the job log: \(error.localizedDescription)")
             phase = .ready
             section = .overview
             return
         }
         resumable = nil
-        // nessun video entrato nel lotto (tutti già compressi o in corso): niente "completato" a vuoto
+        // no video entered the batch (all already compressed or in progress): no empty "completed"
         if await store.jobs(batch: s.batch).isEmpty {
-            message = isTest ? String(localized: "Tutti i video scelti per la prova sono già stati compressi.")
-                : String(localized: "Nessun video da comprimere: sono già tutti compressi.")
+            message = isTest ? String(localized: "All the videos chosen for the test are already compressed.")
+                : String(localized: "No videos to compress: they are all compressed already.")
             phase = .ready
             section = .overview
             return
         }
-        // nuova prova locale: si svuota la cartella, così resta solo l'ultima prova
+        // new local test run: the folder is emptied, so only the last test run remains
         if s.localTestFolder != nil {
             do { _ = try CompressionPipeline.newLocalTestFolder() }
             catch {
-                // senza la cartella la prova non parte: i video restano in coda, «Riprendi» li riprova
-                message = String(localized: "Impossibile svuotare la cartella della prova: \(error.localizedDescription)")
+                // without the folder the test run does not start: the videos stay queued, «Resume» tries them again
+                message = String(localized: "Couldn't empty the test folder: \(error.localizedDescription)")
                 resumable = await store.resumableBatch()
                 phase = .ready
                 section = .overview
@@ -311,7 +312,7 @@ final class AppModel: ObservableObject {
 
     private func run(_ s: PipelineSettings) async {
         let isTest = s.isTest
-        let batch = s.batch          // il lotto di questa esecuzione: la pulizia usa questo, non `currentBatch`
+        let batch = s.batch          // this run's batch: cleanup uses this one, not `currentBatch`
         phase = .running(isTest: isTest)
         currentBatch = batch
         lastDeletedCount = nil
@@ -326,7 +327,7 @@ final class AppModel: ObservableObject {
         pipeline = nil
         await refreshJobs()
         live = [:]
-        // una pausa chiesta anche all'ultimo momento impedisce la pulizia
+        // a pause requested even at the last moment prevents cleanup
         let paused = pauseRequested
         pauseRequested = false
         guard completed, !paused else {
@@ -334,32 +335,32 @@ final class AppModel: ObservableObject {
             return
         }
         phase = .finished(isTest: isTest)
-        // si guarda il risultato già durante la conferma di eliminazione (non "In corso" a lavoro finito)
+        // the result is shown already during the deletion confirmation (not "In Progress" once the job is over)
         section = isTest ? .test : .completed
-        // eliminazione automatica: un'unica conferma di sistema per tutto il lotto (RF-15)
+        // automatic deletion: a single system confirmation for the whole batch (FR-15)
         if !isTest, s.deleteMode == .automatic, !jobs.filter({ $0.batch == batch && $0.state == .verified }).isEmpty {
             await deleteOriginals(batch: batch)
         } else if !isTest, s.deleteMode == .manualReview {
             await collectOriginals(batch: batch)
         }
-        // dopo l'eliminazione (o la raccolta) si aggiorna l'analisi della libreria
+        // after deletion (or collection) the library analysis is refreshed
         await scan()
     }
 
     func pause() async {
         pauseRequested = true
         await pipeline?.cancel()
-        message = String(localized: "Pausa: i video in corso vengono completati, poi il lavoro si ferma. Puoi riprendere quando vuoi, anche dopo aver chiuso l'app.")
+        message = String(localized: "Pausing: the videos in progress are finished, then the job stops. You can resume whenever you like, even after quitting the app.")
     }
 
     private func handle(_ ev: PipelineEvent) {
         switch ev {
         case .started(let j):
-            live[j.originalId] = LiveItem(id: j.originalId, filename: j.filename, step: String(localized: "In avvio"), progress: 0)
+            live[j.originalId] = LiveItem(id: j.originalId, filename: j.filename, step: String(localized: "Starting"), progress: 0)
         case .step(let id, let s):
             live[id]?.step = s; live[id]?.progress = 0
         case .progress(let id, let p):
-            // al massimo un ridisegno per punto percentuale: l'evento arriva a ogni fotogramma
+            // at most one redraw per percentage point: the event arrives for every frame
             if let old = live[id]?.progress, abs(p - old) < 0.01, p < 1 { return }
             live[id]?.progress = p
         case .finished(let j):
@@ -370,7 +371,7 @@ final class AppModel: ObservableObject {
 
     func refreshJobs() async { jobs = await store.all() }
 
-    /// Rapporto anonimo del lotto corrente (o di tutto il registro) negli appunti, per una issue GitHub.
+    /// Anonymous report of the current batch (or of the whole registry) to the clipboard, for a GitHub issue.
     func copyDiagnostics() async {
         if jobs.isEmpty { await refreshJobs() }
         let list = batchJobs.isEmpty ? jobs : batchJobs
@@ -378,17 +379,17 @@ final class AppModel: ObservableObject {
         let report = DiagnosticReport.make(jobs: list, appVersion: AppInfo.version, excluded: excluded)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report, forType: .string)
-        message = String(localized: "Rapporto diagnostico copiato: non contiene nomi di file, date, luoghi né identificativi. Incollalo nella segnalazione su GitHub.")
+        message = String(localized: "Diagnostic report copied: it contains no file names, dates, places or identifiers. Paste it into your GitHub issue.")
     }
 
-    // MARK: - pulizia
+    // MARK: - cleanup
 
-    /// Lavori del lotto corrente.
+    /// Jobs of the current batch.
     var batchJobs: [Job] { jobs.filter { $0.batch != nil && $0.batch == currentBatch } }
     var verifiedJobs: [Job] { batchJobs.filter { $0.state == .verified } }
-    /// Originali in "Eliminati di recente" senza una copia compressa in libreria, in qualunque lotto:
-    /// vanno recuperati, quindi "Eliminati di recente" non va svuotato. Un originale già ripristinato non conta.
-    /// Ricalcolato a ogni aggiornamento del registro, con un'unica interrogazione a Foto.
+    /// Originals in "Recently Deleted" without a compressed copy in the library, in any batch:
+    /// they must be recovered, so "Recently Deleted" must not be emptied. An original already restored does not count.
+    /// Recomputed on every registry update, with a single query to Photos.
     @Published private(set) var originalsToRecover: [Job] = []
 
     private func updateOriginalsToRecover() {
@@ -409,20 +410,20 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Spazio già liberato (originali eliminati) e risparmio ancora potenziale (copie verificate).
+    /// Space already freed (originals deleted) and savings still potential (verified copies).
     var freedBytes: Int64 { batchJobs.filter { $0.state == .originalDeleted }.reduce(0) { $0 + $1.savedBytes } }
     var potentialBytes: Int64 { batchJobs.filter { $0.state == .verified || $0.state == .checkedLocally }.reduce(0) { $0 + $1.savedBytes } }
 
     func deleteOriginals(batch explicit: String? = nil) async {
-        // mai durante un'analisi: `reconcile` riscriverebbe gli stati che l'eliminazione sta impostando;
-        // mai su un lotto in pausa (dopo "Pausa" e "Rianalizza" l'app torna pronta con il lotto a metà)
+        // never during an analysis: `reconcile` would overwrite the states deletion is setting;
+        // never on a paused batch (after "Pause" and "Re-analyze" the app is ready again with the batch half done)
         guard let batch = explicit ?? currentBatch, !cleaning, !scanning, isComplete(batch) else { return }
         cleaning = true
         defer { cleaning = false }
         do {
             lastDeletedCount = try await OriginalsCleaner.deleteVerifiedOriginals(store: store, batch: batch)
         } catch {
-            message = String(localized: "Eliminazione non completata: \(error.localizedDescription)")
+            message = String(localized: "Deletion not completed: \(error.localizedDescription)")
         }
         await refreshJobs()
     }
@@ -433,10 +434,10 @@ final class AppModel: ObservableObject {
         defer { cleaning = false }
         do {
             let n = try await OriginalsCleaner.collectForReview(store: store, batch: batch)
-            message = String(localized: "\(n) originali raccolti nell'album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\".")
+            message = String(localized: "Originals collected in the album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\": \(n).")
             await refreshJobs()
         } catch {
-            message = String(localized: "Album non creato: \(error.localizedDescription)")
+            message = String(localized: "Album not created: \(error.localizedDescription)")
         }
     }
 }

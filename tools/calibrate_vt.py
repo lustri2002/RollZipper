@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Taratura VideoToolbox: per ogni valore di qualità misura dimensione, VMAF e PSNR (luma),
-con fotogrammi allineati per indice. Serve a scegliere la soglia PSNR che l'app usa al posto
-del VMAF (non disponibile nei framework Apple) — SPEC RF-9 / §7.2.
+"""VideoToolbox calibration: for every quality value it measures size, VMAF and PSNR (luma),
+with frames aligned by index. Used to choose the PSNR threshold the app uses instead
+of VMAF (not available in Apple's frameworks) — SPEC FR-9 / §7.2.
 
-uso: python3 -I tools/calibrate_vt.py --refdir DIR --out results.json
-     (DIR contiene coppie <nome>_ref.mkv (FFV1) e <nome>_clip.mov prodotte da bench_codecs.py)
+usage: python3 -I tools/calibrate_vt.py --refdir DIR --out results.json
+       (DIR contains <name>_ref.mkv (FFV1) and <name>_clip.mov pairs produced by bench_codecs.py)
 """
 import argparse, glob, json, os, subprocess
 

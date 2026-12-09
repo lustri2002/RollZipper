@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// Conferma del lavoro definitivo: quanti video, quanto spazio, qualità, cosa fare degli originali e,
-/// subito sotto la scelta, tutti gli avvisi (spazio iCloud pieno, Libreria condivisa, testi scritti in Foto).
+/// Confirmation of the real job: how many videos, how much space, quality, what to do with the originals and,
+/// right below the choice, every warning (iCloud storage full, Shared Library, text typed in Photos).
 struct CompressSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
     private var presetName: LocalizedStringKey {
         switch model.settings.preset {
-        case .maximum: return "Massima"
-        case .balanced: return "Bilanciata"
-        case .maxSavings: return "Massimo risparmio"
+        case .maximum: return "Maximum"
+        case .balanced: return "Balanced"
+        case .maxSavings: return "Maximum savings"
         }
     }
 
@@ -18,16 +18,16 @@ struct CompressSheet: View {
         let s = model.summary
         let count = s?.eligibleCount ?? 0
         VStack(alignment: .leading, spacing: 14) {
-            Text("Comprimere \(count) video?").font(.title2.bold())
+            Text("Compress \(count) videos?").font(.title2.bold())
             if let s {
-                Text("\(s.eligibleBytes.bytes) → circa \((s.eligibleBytes - s.estimatedSavings).bytes) · qualità \(Text(presetName))")
+                Text("\(s.eligibleBytes.bytes) → about \((s.eligibleBytes - s.estimatedSavings).bytes) · \(Text(presetName)) quality")
                     .foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("Dopo la verifica, gli originali:").font(.headline)
-                Picker("Originali", selection: $model.settings.deleteMode) {
-                    Text("Elimina automaticamente dopo la verifica").tag(DeleteMode.automatic)
-                    Text("Raccogli in un album, li elimino io").tag(DeleteMode.manualReview)
+                Text("After verification, the originals:").font(.headline)
+                Picker("Originals", selection: $model.settings.deleteMode) {
+                    Text("Delete automatically after verification").tag(DeleteMode.automatic)
+                    Text("Collect them in an album, I'll delete them myself").tag(DeleteMode.manualReview)
                 }
                 .pickerStyle(.radioGroup)
                 .labelsHidden()
@@ -36,10 +36,10 @@ struct CompressSheet: View {
             SafetyWarnings(expanded: true)
             HStack {
                 Spacer()
-                Button("Annulla") { dismiss() }
+                Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .glassButton()
-                Button("Comprimi") {
+                Button("Compress") {
                     dismiss()
                     Task { await model.startAll() }
                 }

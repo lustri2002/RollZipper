@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import OSLog
 
-/// Informazioni sul progetto e controllo degli aggiornamenti (SPEC §9).
+/// Project information and update check (SPEC §9).
 enum AppInfo {
     static let repository = "lustri2002/RollZipper"
     static var repositoryURL: URL { URL(string: "https://github.com/\(repository)")! }
@@ -12,16 +12,16 @@ enum AppInfo {
         let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         return "\(release) (\(b))"
     }
-    /// Versione completa, con l'eventuale pre-release (es. 0.2.0-beta.1).
+    /// Full version, with the optional pre-release suffix (e.g. 0.2.0-beta.1).
     static var release: String {
         Bundle.main.object(forInfoDictionaryKey: "RollZipperRelease") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 }
 
-/// Controlla all'avvio se su GitHub c'è una versione più recente (anche pre-release, durante la beta).
-/// È l'unica connessione di rete dell'app: una richiesta senza cookie né identificativi all'API pubblica di
-/// GitHub (che vede comunque l'indirizzo IP), disattivabile. Qualunque errore equivale a "nessun avviso".
+/// Checks at launch whether GitHub has a newer version (pre-releases too, during the beta).
+/// It is the app's only network connection: a request without cookies or identifiers to GitHub's public API
+/// (which still sees the IP address), and it can be turned off. Any error means "no notice".
 enum UpdateChecker {
     static let enabledKey = "checkForUpdates"
     private static let log = Logger(subsystem: "RollZipper", category: "updates")
@@ -29,7 +29,7 @@ enum UpdateChecker {
     struct Release: Decodable { let tag_name: String; let html_url: String; let draft: Bool }
 
     static func latest() async -> (version: String, url: URL)? {
-        // al primo avvio nessuna richiesta: l'utente vede prima l'opzione (Impostazioni, ⌘,)
+        // no request on first launch: the user sees the option first (Settings, ⌘,)
         guard let enabled = UserDefaults.standard.object(forKey: enabledKey) as? Bool else {
             UserDefaults.standard.set(true, forKey: enabledKey)
             return nil
@@ -40,7 +40,7 @@ enum UpdateChecker {
         req.setValue("RollZipper", forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 10
         req.httpShouldHandleCookies = false
-        let session = URLSession(configuration: .ephemeral)   // niente cookie, cache o credenziali
+        let session = URLSession(configuration: .ephemeral)   // no cookies, cache or credentials
         defer { session.finishTasksAndInvalidate() }
         let data: Data
         do {
@@ -49,7 +49,7 @@ enum UpdateChecker {
             guard status == 200 else { log.notice("controllo aggiornamenti: HTTP \(status)"); return nil }
             data = d
         } catch {
-            log.notice("controllo aggiornamenti non riuscito: \((error as NSError).domain) \((error as NSError).code)")
+            log.notice("update check failed: \((error as NSError).domain) \((error as NSError).code)")
             return nil
         }
         guard let list = try? JSONDecoder().decode([Release].self, from: data),

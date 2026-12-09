@@ -1,17 +1,17 @@
 import AVFoundation
 import Foundation
 
-/// Obiettivi di qualità per preset (SPEC §7.2). Le soglie PSNR sono tarate offline sul VMAF
-/// (tools/calibrate_vt.py, docs/ricerca-codec.md): l'app non può calcolare il VMAF con i soli framework Apple.
+/// Quality targets per preset (SPEC §7.2). The PSNR thresholds are calibrated offline against VMAF
+/// (tools/calibrate_vt.py, docs/codec-research.md): the app cannot compute VMAF with Apple's frameworks alone.
 public struct QualityTarget: Codable, Equatable {
-    public var minMeanPSNR: Double      // dB, media sul MSE dei fotogrammi campionati
-    public var minLowPSNR: Double       // dB, 5° percentile (scene difficili)
+    public var minMeanPSNR: Double      // dB, mean over the MSE of the sampled frames
+    public var minLowPSNR: Double       // dB, 5th percentile (difficult scenes)
 
     public static func forPreset(_ preset: QualityPreset, hdr: Bool) -> QualityTarget {
-        // Taratura del 6/12/2026 (tools/calibrate_vt.py, docs/ricerca-codec.md §Taratura):
-        // VMAF ≈ 93 ↔ PSNR-Y medio ≈ 38 dB su SDR. Su HDR 4K il PSNR alla risoluzione nativa
-        // (quello misurato dall'app) è ~1,5 dB sotto quello a 1080p usato per il VMAF → 36,5 dB.
-        // Il 5° percentile tollera ~2,5 dB in meno della media (scene difficili).
+        // Calibration of 6 December 2026 (tools/calibrate_vt.py, docs/codec-research.md §Calibration):
+        // VMAF ≈ 93 ↔ mean PSNR-Y ≈ 38 dB on SDR. On 4K HDR the PSNR at native resolution
+        // (the one the app measures) is ~1.5 dB below the 1080p one used for VMAF → 36.5 dB.
+        // The 5th percentile allows ~2.5 dB less than the mean (difficult scenes).
         let base = hdr ? QualityTarget(minMeanPSNR: 36.5, minLowPSNR: 34.0)
                        : QualityTarget(minMeanPSNR: 38.0, minLowPSNR: 35.5)
         switch preset {
@@ -26,12 +26,12 @@ public struct QualityTarget: Codable, Equatable {
     }
 }
 
-/// Valore iniziale di `Quality` per classe di sorgente (SPEC §7.2, dal benchmark).
+/// Initial `Quality` value per source class (SPEC §7.2, from the benchmark).
 public enum QualityStart {
-    /// Pavimento di qualità per preset. Il PSNR da solo non basta: sul clip A della taratura
-    /// (1080p60, poco dettaglio) 38 dB corrispondono a VMAF ≈ 84, e il VMAF 93 arriva solo a ~42 dB
-    /// (q ≈ 0,62). Con q ≥ 0,58 tutti i clip SDR di taratura stanno a VMAF ≥ ~91; l'HDR a 0,40 dà 92,7.
-    /// La ricerca quindi non scende mai sotto il pavimento e usa il PSNR solo per salire.
+    /// Quality floor per preset. PSNR alone is not enough: on calibration clip A
+    /// (1080p60, little detail) 38 dB corresponds to VMAF ≈ 84, and VMAF 93 is reached only at ~42 dB
+    /// (q ≈ 0.62). With q ≥ 0.58 every SDR calibration clip is at VMAF ≥ ~91; HDR at 0.40 gives 92.7.
+    /// So the search never goes below the floor and uses PSNR only to go up.
     public static func floor(preset: QualityPreset, hdr: Bool) -> Double {
         switch (preset, hdr) {
         case (.maximum, false): return 0.64
@@ -49,7 +49,7 @@ public enum QualityStart {
     }
 }
 
-/// Esito di una prova con un certo valore di qualità.
+/// Outcome of a trial with a given quality value.
 public struct QualityTrial: Codable, Equatable {
     public var quality: Double
     public var measurement: QualityMeasurement
@@ -63,8 +63,8 @@ public struct QualitySearchResult: Codable, Equatable {
     public var trials: [QualityTrial]
 }
 
-/// Ricerca del valore di qualità più basso (file più piccolo) che rispetta l'obiettivo.
-/// Logica pura: la codifica/misura è iniettata (`evaluate`) per poterla testare.
+/// Search for the lowest quality value (smallest file) that meets the target.
+/// Pure logic: encoding/measuring is injected (`evaluate`) so it can be tested.
 public struct QualitySearch {
     public var target: QualityTarget
     public var start: Double
@@ -78,8 +78,8 @@ public struct QualitySearch {
         self.target = target; self.start = start
     }
 
-    /// - Parameter evaluate: codifica i campioni con la qualità data e misura (PSNR, byte/s).
-    /// - Returns: la prova migliore che rispetta l'obiettivo; se nessuna lo rispetta, quella con qualità massima provata.
+    /// - Parameter evaluate: encodes the samples at the given quality and measures (PSNR, bytes/s).
+    /// - Returns: the best trial that meets the target; if none does, the one with the highest quality tried.
     public func run(durationSeconds: Double,
                     evaluate: (Double) async throws -> (QualityMeasurement, Double)) async throws -> QualitySearchResult {
         var trials: [QualityTrial] = []
@@ -92,17 +92,17 @@ public struct QualitySearch {
             return t
         }
 
-        var lo = lowerBound, hi = upperBound   // invariante: hi soddisfa (presunto), lo no (presunto)
+        var lo = lowerBound, hi = upperBound   // invariant: hi satisfies (presumed), lo does not (presumed)
         var q = min(max(start, lowerBound), upperBound)
         var step = initialStep
         var best: QualityTrial?
 
-        // 1) bracketing a passi dal valore iniziale
+        // 1) stepwise bracketing from the initial value
         let first = try await trial(q)
         if target.isMet(by: first.measurement) {
             best = first; hi = q
             while trials.count < maxTrials, q > lowerBound + 0.001 {
-                q = max(lowerBound, q - step)      // l'ultimo passo si ferma al pavimento
+                q = max(lowerBound, q - step)      // the last step stops at the floor
                 let t = try await trial(q)
                 if target.isMet(by: t.measurement) { best = t; hi = q } else { lo = q; break }
                 step *= 1.5
@@ -110,13 +110,13 @@ public struct QualitySearch {
         } else {
             lo = q
             while trials.count < maxTrials, q < upperBound - 0.001 {
-                q = min(upperBound, q + step)      // l'ultimo passo si ferma al tetto
+                q = min(upperBound, q + step)      // the last step stops at the ceiling
                 let t = try await trial(q)
                 if target.isMet(by: t.measurement) { best = t; hi = q; break } else { lo = q }
                 step *= 1.5
             }
         }
-        // 2) bisezione tra lo (non soddisfa) e hi (soddisfa)
+        // 2) bisection between lo (does not satisfy) and hi (satisfies)
         while trials.count < maxTrials, best != nil, hi - lo > tolerance {
             let mid = (lo + hi) / 2
             let t = try await trial(mid)
@@ -132,7 +132,8 @@ public struct QualitySearch {
     }
 }
 
-/// Tratti di campionamento per la ricerca: 3 tratti da `length` s a 15 %, 50 %, 85 % della durata.
+/// Sampling ranges for the search: 3 ranges of `length` s at 15 %, 50 %, 85 % of the duration
+/// (a short video is sampled whole, as a single range).
 public enum SampleRanges {
     public static func make(duration: Double, length: Double = 4, timescale: CMTimeScale = 600) -> [CMTimeRange] {
         if duration <= length * 3 + 1 {
@@ -144,9 +145,40 @@ public enum SampleRanges {
                                duration: CMTime(seconds: length, preferredTimescale: timescale))
         }
     }
+
+    /// `make`, with each range aligned to the displayed frames of `source` (see `aligned`).
+    public static func frameAligned(source: URL, duration: Double, length: Double = 4) async throws -> [CMTimeRange] {
+        let frames = try await CompressionPipeline.displayedFrameStarts(source)
+        return aligned(make(duration: duration, length: length), toFrameStarts: frames.starts, end: frames.end)
+    }
+
+    /// Moves each range's start and end onto the start of a displayed frame (`starts`, sorted), within 1 ms.
+    /// A boundary inside a frame leaves a sliver of it (even 1 µs, from rounding to `timescale`) that the
+    /// encoded sample doesn't reproduce as a frame of its own, and a range starting in the gap before the
+    /// first frame gets an extra frame in the sample: either way the frames no longer pair up by index.
+    /// An end past the last frame becomes `end` (the end of the video). Without frames, ranges stay as they are.
+    public static func aligned(_ ranges: [CMTimeRange], toFrameStarts starts: [CMTime], end: CMTime) -> [CMTimeRange] {
+        guard !starts.isEmpty else { return ranges }
+        let tolerance = CMTime(value: 1, timescale: 1000)
+        func firstStart(atOrAfter t: CMTime) -> CMTime? {
+            let limit = CMTimeSubtract(t, tolerance)
+            var lo = 0, hi = starts.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if CMTimeCompare(starts[mid], limit) < 0 { lo = mid + 1 } else { hi = mid }
+            }
+            return lo < starts.count ? starts[lo] : nil
+        }
+        return ranges.map { r in
+            guard let s = firstStart(atOrAfter: r.start) else { return r }
+            let e = firstStart(atOrAfter: r.end) ?? end
+            guard CMTimeCompare(e, s) > 0 else { return r }
+            return CMTimeRange(start: s, end: e)
+        }
+    }
 }
 
-/// Esegue la ricerca reale: codifica i campioni con VideoToolbox e misura il PSNR per indice.
+/// Runs the real search: encodes the samples with VideoToolbox and measures PSNR by index.
 public enum QualityProbe {
     public static func search(
         source: URL,
@@ -154,11 +186,13 @@ public enum QualityProbe {
         preset: QualityPreset,
         workDirectory: URL
     ) async throws -> QualitySearchResult {
-        let ranges = SampleRanges.make(duration: info.durationSeconds)
+        let nominal = SampleRanges.make(duration: info.durationSeconds)
+        let frames = try await CompressionPipeline.displayedFrameStarts(source)
+        let ranges = SampleRanges.aligned(nominal, toFrameStarts: frames.starts, end: frames.end)
         let floor = QualityStart.floor(preset: preset, hdr: info.isHDR)
         var search = QualitySearch(
             target: .forPreset(preset, hdr: info.isHDR),
-            start: floor)   // si parte dal pavimento: sotto non si scende, sopra si sale solo se serve
+            start: floor)   // start from the floor: never below it, above it only if needed
         search.lowerBound = floor
         try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
 
@@ -171,10 +205,12 @@ public enum QualityProbe {
                 try await VideoTranscoder.transcode(source: source, destination: out, rate: .quality(q),
                                                     timeRange: r, includeAudio: false)
                 bytes += (try FileManager.default.attributesOfItem(atPath: out.path)[.size] as? Int64) ?? 0
-                seconds += r.duration.seconds
+                // bytes per second over the nominal range, as before the alignment: an aligned range can be
+                // shorter than the movie it stands for (e.g. a video track that ends before the audio)
+                seconds += nominal[i].duration.seconds
                 psnrs.append(try await FrameComparator.measure(reference: source, distorted: out, timeRange: r, distortedIsSample: true))
             }
-            // combina i tratti: media pesata sul numero di fotogrammi (in MSE), peggiore tra i percentili
+            // combine the ranges: mean weighted by frame count (in MSE), worst of the percentiles
             let frames = psnrs.reduce(0) { $0 + $1.frames }
             let mse = psnrs.reduce(0.0) { $0 + pow(10, -$1.meanPSNR / 10) * Double($1.frames) } / Double(max(1, frames))
             let m = QualityMeasurement(

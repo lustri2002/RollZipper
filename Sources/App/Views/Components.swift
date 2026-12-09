@@ -1,14 +1,14 @@
 import SwiftUI
 
-// Componenti condivisi dalle sezioni: miniature, griglie, riquadri, barre d'avviso, avvisi di sicurezza.
+// Components shared by the sections: thumbnails, grids, tiles, warning bars, safety warnings.
 
-/// Durata nel formato di Foto (m:ss, h:mm:ss oltre l'ora).
+/// Duration in Photos' format (m:ss, h:mm:ss past one hour).
 func durationLabel(_ seconds: Double) -> String {
     let s = Int(seconds.rounded())
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
 }
 
-/// Miniatura quadrata di un video di Foto, caricata solo quando la cella è visibile.
+/// Square thumbnail of a Photos video, loaded only when the cell is visible.
 struct VideoThumbnail: View {
     let id: String
     var duration: Double?
@@ -20,8 +20,8 @@ struct VideoThumbnail: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image {
-                    // scaledToFill esce dal quadrato: il ritaglio nasconde l'eccesso ma non lo rende
-                    // trasparente ai clic, che finirebbero sui pulsanti delle celle vicine
+                    // scaledToFill overflows the square: clipping hides the excess but does not make it
+                    // transparent to clicks, which would land on the buttons of nearby cells
                     Image(nsImage: image).resizable().scaledToFill().allowsHitTesting(false)
                 } else {
                     ZStack {
@@ -44,14 +44,14 @@ struct VideoThumbnail: View {
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .opacity(dimmed ? 0.45 : 1)
             .task(id: id) {
-                // una richiesta annullata (cambio di video nella cella) non sovrascrive quella nuova
+                // a cancelled request (video changed in the cell) does not overwrite the new one
                 let img = await ThumbnailLoader.shared.image(for: id)
                 if !Task.isCancelled { image = img }
             }
     }
 }
 
-/// Griglia adattiva come in Foto: le celle (e le miniature) esistono solo quando sono visibili.
+/// Adaptive grid as in Photos: cells (and thumbnails) exist only while visible.
 struct VideoGrid<Item: Identifiable, Cell: View>: View {
     let items: [Item]
     let cell: (Item) -> Cell
@@ -68,7 +68,7 @@ struct VideoGrid<Item: Identifiable, Cell: View>: View {
     }
 }
 
-/// Riquadro numerico di vetro.
+/// Glass number tile.
 struct StatTile: View {
     let title: LocalizedStringKey, value: String, detail: LocalizedStringKey
     var highlight = false
@@ -86,7 +86,7 @@ struct StatTile: View {
     }
 }
 
-/// Barra di vetro per gli avvisi in fondo al contenuto (nuova versione, messaggi).
+/// Glass bar for the warnings at the bottom of the content (new version, messages).
 struct BannerBar: View {
     let systemImage: String
     let text: String
@@ -95,9 +95,9 @@ struct BannerBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage)
-            // niente fixedSize verticale: fuori da una vista a scorrimento, per la misura minima della finestra
-            // SwiftUI prova larghezza zero, il testo andrebbe a capo a ogni carattere e il contenuto
-            // diventerebbe più alto dello schermo (tagliato sopra e sotto). Va a capo da solo.
+            // no vertical fixedSize: outside a scroll view, to measure the window's minimum size
+            // SwiftUI tries zero width, the text would wrap at every character and the content
+            // would become taller than the screen (cut at top and bottom). It wraps by itself.
             Text(verbatim: text).font(.callout)
             Spacer()
             ForEach(actions.indices, id: \.self) { i in
@@ -109,13 +109,13 @@ struct BannerBar: View {
     }
 }
 
-/// Avviso rosso sugli originali da recuperare: in ogni schermata, finché ce n'è uno.
+/// Red warning about originals to recover: on every screen, as long as there is one.
 struct RecoverOriginalsBanner: View {
     let jobs: [Job]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label("\(jobs.count) originali sono in \"Eliminati di recente\" ma la loro copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperali da lì, se ci sono ancora (con lo spazio iCloud pieno Foto può averli eliminati subito). L'avviso sparisce quando sono di nuovo nella libreria (o, per quelli eliminati da oltre 30 giorni, non è più possibile recuperarli).",
+            Label("Originals in \"Recently Deleted\" whose compressed copy is no longer in the library: \(jobs.count). **Don't empty \"Recently Deleted\"**: recover them from there if they're still there (when iCloud storage is full, Photos may have deleted them right away). This warning goes away once they're back in the library (or, for those deleted more than 30 days ago, once they can no longer be recovered).",
                   systemImage: "exclamationmark.triangle.fill")
             ScrollView {
                 Text(verbatim: jobs.map(\.filename).joined(separator: "\n"))
@@ -131,7 +131,7 @@ struct RecoverOriginalsBanner: View {
     }
 }
 
-/// Avvisi sulla Libreria condivisa di iCloud e sui testi scritti in Foto (testo identico alla versione precedente).
+/// Warnings about the iCloud Shared Library and about text typed in Photos (text identical to the previous version).
 struct SafetyWarnings: View {
     @State private var expanded: Bool
 
@@ -143,9 +143,9 @@ struct SafetyWarnings: View {
                 withAnimation(.snappy) { expanded.toggle() }
             } label: {
                 HStack {
-                    Label("Avvertenze", systemImage: "exclamationmark.bubble").font(.headline)
+                    Label("Warnings", systemImage: "exclamationmark.bubble").font(.headline)
                     if !expanded {
-                        Text("Libreria condivisa di iCloud · titoli scritti in Foto").font(.callout).foregroundStyle(.secondary)
+                        Text("iCloud Shared Library · titles typed in Photos").font(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").rotationEffect(.degrees(expanded ? 90 : 0)).foregroundStyle(.secondary)
@@ -155,11 +155,11 @@ struct SafetyWarnings: View {
             .buttonStyle(.plain)
             if expanded {
                 Label {
-                    Text("**Libreria foto condivisa di iCloud:** macOS non permette alle app di sapere se un video fa parte della Libreria condivisa. Eliminarne l'originale lo toglie anche agli altri partecipanti. Se la usi, durante la beta scegli \"Raccogli in un album\" e controlla prima di eliminare.")
+                    Text("**iCloud Shared Photo Library:** macOS doesn't let apps know whether a video is part of the Shared Library. Deleting its original removes it for the other participants too. If you use it, choose \"Collect them in an album\" during the beta and check before deleting.")
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                 } icon: { Image(systemName: "person.2.badge.gearshape").foregroundStyle(.orange) }
                 Label {
-                    Text("**Titoli, didascalie e parole chiave scritti solo in Foto** non vengono trasferiti alla copia da questa versione dell'app. Se li usi, scegli \"Raccogli in un album\" e controlla le copie prima di eliminare gli originali.")
+                    Text("**Titles, captions and keywords typed only in Photos** are not carried over to the copy by this version of the app. If you use them, choose \"Collect them in an album\" and check the copies before deleting the originals.")
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                 } icon: { Image(systemName: "text.bubble").foregroundStyle(.orange) }
             }
@@ -169,17 +169,17 @@ struct SafetyWarnings: View {
     }
 }
 
-/// Avviso sullo spazio iCloud pieno (testo identico alla versione precedente).
+/// Warning about full iCloud storage (text identical to the previous version).
 struct SpaceWarning: View {
     var body: some View {
         Label {
-            Text("In modalità automatica macOS chiede un'unica conferma a fine lavoro. Gli originali restano recuperabili per 30 giorni in \"Eliminati di recente\", ma **se lo spazio iCloud è pieno Foto può eliminare subito**, anche quando elimini tu dall'album: libera spazio iCloud prima di eliminare.")
+            Text("In automatic mode macOS asks for a single confirmation when the job ends. Originals stay recoverable for 30 days in \"Recently Deleted\", but **if iCloud storage is full, Photos may delete them right away**, even when you delete them from the album yourself: free up iCloud space before deleting.")
                 .font(.footnote).fixedSize(horizontal: false, vertical: true)
         } icon: { Image(systemName: "icloud.slash").foregroundStyle(.orange) }
     }
 }
 
-/// Segno sopra la miniatura di un video del lotto: fatto, in lavorazione, saltato, fallito, in coda.
+/// Mark over the thumbnail of a batch video: done, in progress, skipped, failed, queued.
 struct JobBadge: View {
     let job: Job
     let live: AppModel.LiveItem?
@@ -202,11 +202,11 @@ struct JobBadge: View {
                 if let saved = savedPercent { caption(Text(verbatim: "−\(saved) %")).frame(maxHeight: .infinity, alignment: .bottom) }
             } else if job.state == .skipped {
                 corner("minus", .gray)
-                // il motivo è lungo e coprirebbe la durata: sta sotto la cella e nei dettagli
-                caption(Text("saltato")).frame(maxHeight: .infinity, alignment: .bottom)
+                // the reason is long and would cover the duration: it sits below the cell and in the details
+                caption(Text("skipped")).frame(maxHeight: .infinity, alignment: .bottom)
             } else if job.state == .failed {
                 corner("exclamationmark", .orange)
-                caption(Text("errore")).frame(maxHeight: .infinity, alignment: .bottom)
+                caption(Text("error")).frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
         .padding(5)

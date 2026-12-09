@@ -5,22 +5,22 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: Binding<SidebarSection?>(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
-            Section("Libreria") {
-                row("Panoramica", "square.grid.2x2", .overview)
-                row("Da comprimere", "arrow.down.right.and.arrow.up.left", .toCompress, count: model.summary?.eligibleCount)
-                row("Esclusi", "nosign", .excluded, count: model.summary.map { $0.skipped.values.reduce(0, +) })
+            Section("Library") {
+                row("Overview", "square.grid.2x2", .overview)
+                row("To Compress", "arrow.down.right.and.arrow.up.left", .toCompress, count: model.summary?.eligibleCount)
+                row("Excluded", "nosign", .excluded, count: model.summary.map { $0.skipped.values.reduce(0, +) })
             }
-            Section("Lavori") {
-                row("Prova", "testtube.2", .test, count: model.lastTestJobs.filter(\.state.isCompressed).count)
+            Section("Jobs") {
+                row("Test", "testtube.2", .test, count: model.lastTestJobs.filter(\.state.isCompressed).count)
                 if model.isWorking {
                     let p = model.progress
-                    Label("In corso", systemImage: model.isRunning ? "gearshape.2" : "pause.circle")
+                    Label("In Progress", systemImage: model.isRunning ? "gearshape.2" : "pause.circle")
                         .badge(Text(verbatim: "\(p.done)/\(p.total)").monospacedDigit())
                         .tag(SidebarSection.running)
                 }
-                row("Completati", "checkmark.circle", .completed,
+                row("Completed", "checkmark.circle", .completed,
                     count: model.jobs.filter { $0.state == .verified || $0.state == .originalDeleted }.count)
-                row("Originali da rivedere", "rectangle.stack.badge.person.crop", .review, count: model.reviewAlbumCount)
+                row("Originals to Review", "rectangle.stack.badge.person.crop", .review, count: model.reviewAlbumCount)
             }
         }
         .listStyle(.sidebar)

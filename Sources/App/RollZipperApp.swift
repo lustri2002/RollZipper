@@ -6,12 +6,12 @@ struct RollZipperApp: App {
     @StateObject private var model = AppModel()
 
     init() {
-        // prima di tutto il resto: le preferenze salvate quando l'app si chiamava OSxPhotoCompressor
+        // before anything else: the preferences saved when the app was called OSxPhotoCompressor
         LegacyName.migrateDefaults()
     }
 
     var body: some Scene {
-        // una sola finestra: due finestre potrebbero avviare analisi e lavori in parallelo
+        // a single window: two windows could start analyses and jobs in parallel
         Window("RollZipper", id: "main") {
             RootView()
                 .environmentObject(model)
@@ -21,20 +21,20 @@ struct RollZipperApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(after: .help) {
-                Button("Copia rapporto diagnostico") { Task { await model.copyDiagnostics() } }
-                Button("Segnala un problema…") { NSWorkspace.shared.open(AppInfo.newIssueURL) }
+                Button("Copy Diagnostic Report") { Task { await model.copyDiagnostics() } }
+                Button("Report a Problem…") { NSWorkspace.shared.open(AppInfo.newIssueURL) }
             }
         }
 
-        // confronto originale/copia di un video della prova (una finestra per video)
-        WindowGroup("Confronto", id: "compare", for: String.self) { $id in
+        // original/copy comparison of a test video (one window per video)
+        WindowGroup("Comparison", id: "compare", for: String.self) { $id in
             if let id {
                 CompareView(jobId: id).environmentObject(model)
             }
         }
         .windowResizability(.contentMinSize)
 
-        // Impostazioni (⌘,) raggiungibili anche senza accesso a Foto
+        // Settings (⌘,) reachable even without access to Photos
         Settings {
             Form { UpdateToggle() }
                 .padding(20)
@@ -46,7 +46,7 @@ struct RollZipperApp: App {
 struct UpdateToggle: View {
     @AppStorage(UpdateChecker.enabledKey) private var enabled = true
     var body: some View {
-        Toggle("Controlla gli aggiornamenti all'avvio (unica connessione di rete: una richiesta senza cookie né identificativi a GitHub, che vede l'indirizzo IP)",
+        Toggle("Check for updates at launch (the only network connection: a request to GitHub without cookies or identifiers; GitHub sees your IP address)",
                isOn: $enabled)
             .font(.footnote)
     }

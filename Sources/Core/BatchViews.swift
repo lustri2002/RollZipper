@@ -1,9 +1,9 @@
 import Foundation
 
-// Viste sul registro usate dall'interfaccia: nessuna scrittura, nessun accesso a Foto.
+// Views over the registry used by the interface: no writes, no access to Photos.
 
 extension JobState {
-    /// Il video non verrà più elaborato in questo lotto (compresso, saltato o fallito).
+    /// The video will no longer be processed in this batch (compressed, skipped or failed).
     public var isFinished: Bool {
         switch self {
         case .verified, .originalDeleted, .skipped, .failed, .checkedLocally: return true
@@ -11,20 +11,20 @@ extension JobState {
         }
     }
 
-    /// Copia compressa e verificata (in Foto o, nella prova locale, nella cartella).
+    /// Compressed and verified copy (in Photos or, in the local test run, in the folder).
     public var isCompressed: Bool { self == .verified || self == .originalDeleted || self == .checkedLocally }
 }
 
 extension Job {
-    /// Video di Foto da mostrare come miniatura: la copia quando è in Foto (dopo l'eliminazione l'originale
-    /// è in "Eliminati di recente" e Foto non lo restituisce), altrimenti l'originale.
+    /// Photos video to show as the thumbnail: the copy when it is in Photos (after deletion the original
+    /// is in "Recently Deleted" and Photos does not return it), otherwise the original.
     public var displayAssetId: String {
         if state == .verified || state == .originalDeleted, let n = newId { return n }
         return originalId
     }
 }
 
-/// Avanzamento di un lotto: conta anche i video della prova locale.
+/// Progress of a batch: it counts the local test run's videos too.
 public struct BatchProgress: Equatable {
     public let total: Int
     public let done: Int
@@ -43,13 +43,13 @@ public struct BatchProgress: Equatable {
     }
 
     public var fraction: Double { total > 0 ? Double(done) / Double(total) : 0 }
-    /// Ogni video del lotto è concluso: solo allora si possono eliminare o raccogliere gli originali.
+    /// Every video in the batch is finished: only then can the originals be deleted or collected.
     public var isComplete: Bool { total > 0 && done == total }
 }
 
-/// L'ultima prova locale, ricostruita dal registro: il lotto di prova con il video concluso più di recente
-/// (anche senza copie riuscite, così i motivi dei saltati restano visibili). Le copie i cui file non sono
-/// più nella cartella (che si svuota a ogni nuova prova) restano fuori.
+/// The last local test run, rebuilt from the registry: the test batch with the most recently finished video
+/// (even without successful copies, so the skip reasons stay visible). Copies whose files are no longer in
+/// the folder (which is emptied on every new test run) are left out.
 public enum LastLocalTest {
     public static func jobs(in all: [Job], fileExists: (String) -> Bool) -> [Job] {
         func hasFiles(_ j: Job) -> Bool {
@@ -59,15 +59,15 @@ public enum LastLocalTest {
         let finished = all.filter { $0.isTest && $0.state.isFinished && $0.batch != nil }
         guard let batch = finished.max(by: { $0.updatedAt < $1.updatedAt })?.batch else { return [] }
         let kept = finished.filter { $0.batch == batch && ($0.state != .checkedLocally || hasFiles($0)) }
-        // tutte le copie sparite (cartella svuotata a mano): non resta niente da confrontare
+        // every copy is gone (folder emptied by hand): nothing left to compare
         if !kept.contains(where: { $0.state == .checkedLocally }),
            finished.contains(where: { $0.batch == batch && $0.state == .checkedLocally }) { return [] }
         return kept.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
     }
 }
 
-/// Lotti definitivi raggruppati, il più recente prima: i video compressi in Foto e, a parte, quelli
-/// non compressi con il motivo. Un lotto senza copie riuscite compare lo stesso.
+/// Real batches grouped, the most recent first: the videos compressed in Photos and, separately, those
+/// not compressed with the reason. A batch without successful copies shows up anyway.
 public enum CompletedBatches {
     public static func groups(_ all: [Job]) -> [(batch: String, jobs: [Job], date: Date)] {
         let shown = all.filter { j in
@@ -84,7 +84,7 @@ public enum CompletedBatches {
         return result.sorted { $0.date > $1.date }
     }
 
-    /// Video del lotto non compressi (saltati o falliti), per nome file: si mostrano con il motivo.
+    /// Batch videos not compressed (skipped or failed), by file name: shown with the reason.
     public static func leftOut(_ all: [Job], batch: String) -> [Job] {
         all.filter { $0.batch == batch && ($0.state == .skipped || $0.state == .failed) }
             .sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }

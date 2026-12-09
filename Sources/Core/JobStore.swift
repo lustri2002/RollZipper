@@ -1,14 +1,14 @@
 import Foundation
 
-/// Stato di un video nel registro (SPEC RF-13).
+/// State of a video in the registry (SPEC FR-13).
 public enum JobState: String, Codable {
     case pending
     case running
-    case verified          // copia compressa importata e verificata: l'originale è eliminabile
-    case originalDeleted   // originale eliminato (in Eliminati di recente)
+    case verified          // compressed copy imported and verified: the original can be deleted
+    case originalDeleted   // original deleted (in Recently Deleted)
     case skipped
     case failed
-    case checkedLocally    // prova locale: copia verificata e salvata in una cartella, mai entrata in Foto
+    case checkedLocally    // local test run: copy verified and saved in a folder, never entered Photos
 }
 
 public struct Job: Codable, Identifiable, Equatable {
@@ -23,33 +23,33 @@ public struct Job: Codable, Identifiable, Equatable {
     public var meanPSNR: Double?
     public var lowPSNR: Double?
     public var wasHDR: Bool?
-    /// Copie di prova sostituite da una ricompressione: restano in Foto e non vanno mai trattate come originali.
+    /// Test copies replaced by a re-compression: they stay in Photos and must never be treated as originals.
     public var archivedCopyIds: [String]?
-    /// Dati tecnici del sorgente (per il rapporto diagnostico anonimo).
+    /// Technical data of the source (for the anonymous diagnostic report).
     public var traits: VideoTraits?
-    public var note: String?          // motivo di salto o errore
+    public var note: String?          // skip or error reason
     public var attempts: Int = 0
     public var updatedAt: Date = Date()
     public var isTest: Bool = false
-    /// La copia collegata (`newId`) è stata creata durante una prova e sta nell'album di prova.
+    /// The linked copy (`newId`) was created during a test run and is in the test album.
     public var testCopy: Bool?
-    /// Formato della copia: le copie di una versione precedente non si riusano mai, il video si ricomprime.
-    /// 1: senza metadati di traccia e tracce temporizzate. 2: senza date di filmato/tracce e legami audio ("fall").
+    /// Copy format: copies from an earlier version are never reused, the video is compressed again.
+    /// 1: without track metadata and timed tracks. 2: without movie/track dates and audio links ("fall").
     public var copyVersion: Int?
     public static let currentCopyVersion = 3
-    /// Eliminazione dell'originale richiesta a Foto, esito non ancora salvato.
+    /// Deletion of the original requested from Photos, outcome not saved yet.
     public var deletionRequested: Bool?
     public static let lostCopyNote = "copia sparita durante la conferma: recupera l'originale da Eliminati di recente"
-    /// Lavoro (lotto) a cui appartiene: pulizia e ripresa agiscono solo sul proprio lotto.
+    /// Job (batch) it belongs to: cleanup and resume act only on their own batch.
     public var batch: String?
-    /// Prova locale: dove sono la copia e l'originale.
+    /// Local test run: where the copy and the original are.
     public var localCopyPath: String?
     public var localOriginalPath: String?
-    /// Preset più leggero con cui la copia non veniva abbastanza più piccola. Con questo o con uno più pesante
-    /// il video non si riprova; resta anche se il video si rimette in coda con un preset più leggero.
+    /// Lightest preset with which the copy did not get small enough. With this one or a heavier one
+    /// the video is not tried again; it is kept even if the video is re-queued with a lighter preset.
     public var notWorthItPreset: QualityPreset?
-    /// Il file ha metadati che una copia perderebbe (riscritto da ffmpeg o simili): il file non cambia,
-    /// il video non si riprova con nessun preset.
+    /// The file has metadata a copy would lose (rewritten by ffmpeg or similar): the file does not change,
+    /// the video is not tried again with any preset.
     public var nonStandardMetadata: Bool?
 
     public init(originalId: String, filename: String, originalBytes: Int64, isTest: Bool = false, batch: String? = nil) {
@@ -57,8 +57,8 @@ public struct Job: Codable, Identifiable, Equatable {
         self.originalBytes = originalBytes; self.state = .pending; self.isTest = isTest; self.batch = batch
     }
 
-    /// Esito di un video non compresso sotto `preset`: stato, nota e, per gli scarti che si ripeterebbero
-    /// (risparmio insufficiente, metadati non standard), il motivo da ricordare.
+    /// Outcome of a video not compressed under `preset`: state, note and, for rejections that would repeat
+    /// (insufficient savings, non-standard metadata), the reason to remember.
     public mutating func record(_ e: PipelineError, preset: QualityPreset) {
         state = e.isSkip ? .skipped : .failed; note = e.description
         switch e {
@@ -68,15 +68,15 @@ public struct Job: Codable, Identifiable, Equatable {
         }
     }
 
-    /// Scartato per risparmio insufficiente con `preset`: si tiene il più leggero dei preset provati.
+    /// Rejected for insufficient savings with `preset`: the lightest of the presets tried is kept.
     public mutating func markNotWorthIt(under preset: QualityPreset) {
         if let old = notWorthItPreset, old.multiplier <= preset.multiplier { return }
         notWorthItPreset = preset
     }
 
-    /// Video da non riprovare con `preset`: scartati per risparmio insufficiente con un preset che comprime quanto
-    /// o più (con più qualità la copia verrebbe ancora più grande) e non compressi in Foto in seguito
-    /// (una prova locale riuscita lascia l'originale com'è: non conta).
+    /// Videos not to try again with `preset`: rejected for insufficient savings with a preset that compresses as
+    /// much or more (with more quality the copy would be even larger) and not compressed into Photos later
+    /// (a successful local test run leaves the original as it is: it does not count).
     public static func notWorthItIdentifiers(_ jobs: [Job], preset: QualityPreset) -> Set<String> {
         Set(jobs.filter { j in
             guard let tried = j.notWorthItPreset, [.pending, .skipped, .failed, .checkedLocally].contains(j.state) else { return false }
@@ -84,8 +84,8 @@ public struct Job: Codable, Identifiable, Equatable {
         }.map(\.originalId))
     }
 
-    /// Video da non riprovare con `preset`, con il motivo: metadati non standard (con qualunque preset)
-    /// e risparmio insufficiente (vedi `notWorthItIdentifiers`). Solo i video non compressi in Foto.
+    /// Videos not to try again with `preset`, with the reason: non-standard metadata (with any preset)
+    /// and insufficient savings (see `notWorthItIdentifiers`). Only videos not compressed into Photos.
     public static func rememberedSkips(_ jobs: [Job], preset: QualityPreset) -> [String: SkipReason] {
         var d: [String: SkipReason] = [:]
         for id in notWorthItIdentifiers(jobs, preset: preset) { d[id] = .notWorthIt }
@@ -101,17 +101,17 @@ public struct Job: Codable, Identifiable, Equatable {
     }
 }
 
-/// Registro persistente dei lavori: un file JSON scritto in modo atomico dopo ogni modifica.
-/// È la fonte di verità per riprendere il lavoro (RF-19) e per l'eliminazione (RF-15).
-/// Ogni modifica è applicata in memoria **solo dopo** che il salvataggio è riuscito.
+/// Persistent job registry: a JSON file written atomically after every change.
+/// It is the source of truth for resuming work (FR-19) and for deletion (FR-15).
+/// Every change is applied in memory **only after** the save succeeded.
 public actor JobStore {
     public let url: URL
     private var jobs: [String: Job] = [:]
-    /// Se il registro esistente non era leggibile: viene messo da parte (mai sovrascritto) e segnalato.
+    /// If the existing registry could not be read: it is set aside (never overwritten) and reported.
     public private(set) var loadError: String?
-    /// Impostazioni di ogni lotto (preset, modalità di eliminazione, prova): la ripresa usa queste.
+    /// Settings of every batch (preset, deletion mode, test): resume uses these.
     private var batches: [String: PipelineSettings] = [:]
-    /// Vero se il registro esistente non è stato letto né messo da parte: nessuna scrittura, per non perderlo.
+    /// True if the existing registry was neither read nor set aside: no writes, so it is not lost.
     private var writesBlocked = false
 
     public init(url: URL) {
@@ -124,10 +124,10 @@ public actor JobStore {
                 let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
                 let aside = url.deletingLastPathComponent().appendingPathComponent("jobs.corrotto-\(stamp).json")
                 if (try? fm.moveItem(at: url, to: aside)) != nil {
-                    loadError = String(localized: "Il registro dei lavori non era leggibile ed è stato conservato in \(aside.lastPathComponent).")
+                    loadError = String(localized: "The job log couldn't be read and was kept as \(aside.lastPathComponent).")
                 } else {
                     writesBlocked = true
-                    loadError = String(localized: "Il registro dei lavori (\(url.path)) non è leggibile e non è stato possibile metterlo da parte: l'app non scriverà nulla finché non viene sistemato.")
+                    loadError = String(localized: "The job log (\(url.path)) can't be read and couldn't be set aside: the app won't write anything until it's fixed.")
                 }
             }
         }
@@ -137,10 +137,10 @@ public actor JobStore {
                 batches = b
             } else {
                 writesBlocked = true
-                loadError = (loadError.map { $0 + " " } ?? "") + String(localized: "Le impostazioni dei lavori (\(bURL.lastPathComponent)) non sono leggibili: l'app non scriverà nulla finché non vengono sistemate.")
+                loadError = (loadError.map { $0 + " " } ?? "") + String(localized: "The job settings (\(bURL.lastPathComponent)) can't be read: the app won't write anything until they're fixed.")
             }
         }
-        // registro scritto prima di `notWorthItPreset`: lo scarto si ricava dalla nota e dal preset del lotto
+        // registry written before `notWorthItPreset`: the rejection is derived from the note and the batch's preset
         let savedBatches = batches
         for (k, j) in jobs where j.state == .skipped && j.notWorthItPreset == nil
             && j.note?.hasPrefix(PipelineError.notWorthItPrefix) == true {
@@ -150,30 +150,30 @@ public actor JobStore {
         for (k, j) in jobs where j.state == .skipped && j.nonStandardMetadata == nil && j.note == metadataNote {
             jobs[k]?.nonStandardMetadata = true
         }
-        // un lavoro rimasto "running" (crash/chiusura) torna in coda
+        // a job left "running" (crash/quit) goes back to the queue
         for (k, j) in jobs where j.state == .running { jobs[k]?.state = .pending }
     }
 
     public static func defaultURL() -> URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        // i dati creati quando l'app si chiamava OSxPhotoCompressor passano nella cartella nuova
+        // data created when the app was called OSxPhotoCompressor moves to the new folder
         return LegacyName.supportDirectory(in: support, newName: "RollZipper").appendingPathComponent("jobs.json")
     }
 
     public func all() -> [Job] { Self.sorted(jobs) }
     public func job(_ id: String) -> Job? { jobs[id] }
 
-    /// Identificatori degli asset creati dall'app (da non ricomprimere).
+    /// Identifiers of the assets created by the app (not to be compressed again).
     public func producedIdentifiers() -> Set<String> {
         Set(jobs.values.compactMap(\.newId) + jobs.values.flatMap { $0.archivedCopyIds ?? [] })
     }
 
-    /// Mette i video nel lotto `batch` e ne registra le impostazioni.
-    /// - nuovi, falliti o saltati → in coda (una copia già creata resta collegata in `newId`);
-    /// - saltati per metadati non standard → lasciati stare (si scarterebbero di nuovo);
-    /// - in coda in un altro lotto → spostati in questo, con il tipo (prova/definitivo) di questo;
-    /// - verificati **durante una prova** → adottati da un lavoro definitivo, senza ricodificare;
-    /// - verificati in un lavoro definitivo (es. in revisione manuale), in corso o già eliminati → lasciati stare.
+    /// Puts the videos in batch `batch` and records its settings.
+    /// - new, failed or skipped → queued (a copy already created stays linked in `newId`);
+    /// - skipped for non-standard metadata → left alone (they would be rejected again);
+    /// - queued in another batch → moved to this one, with this one's kind (test/real);
+    /// - verified **during a test run** → adopted by a real job, without re-encoding;
+    /// - verified in a real job (e.g. under manual review), in progress or already deleted → left alone.
     public func enqueue(_ items: [(id: String, filename: String, bytes: Int64)], batch: String, settings: PipelineSettings) throws {
         let isTest = settings.isTest
         var next = jobs
@@ -186,7 +186,7 @@ public actor JobStore {
                     if Self.meets(j, settings.preset) {
                         j.batch = batch; j.isTest = false; j.testCopy = true
                     } else {
-                        // copia di prova sotto il nuovo preset: si ricomprime; la copia di prova resta nel suo album
+                        // test copy under the new preset: compressed again; the test copy stays in its album
                         if let old = j.newId { j.archivedCopyIds = (j.archivedCopyIds ?? []) + [old] }
                         j.state = .pending; j.batch = batch; j.isTest = false; j.newId = nil; j.testCopy = nil; j.copyVersion = nil
                         j.newBytes = nil; j.quality = nil; j.meanPSNR = nil; j.lowPSNR = nil
@@ -195,12 +195,12 @@ public actor JobStore {
                             : "copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)"
                     }
                 case .pending, .failed, .skipped, .checkedLocally:
-                    // metadati non standard: il file non cambia, si scarterebbe di nuovo dopo il download
-                    // (anche alla ripresa del lotto). Resta escluso dov'è; una copia collegata va invece gestita sotto.
+                    // non-standard metadata: the file does not change, it would be rejected again after download
+                    // (also when the batch resumes). It stays excluded where it is; a linked copy is handled below instead.
                     if j.nonStandardMetadata == true, j.newId == nil { continue }
-                    // copia di una prova interrotta dopo l'import, sotto il preset del lavoro definitivo:
-                    // resta nell'album di prova, archiviata (mai trattata come originale), e si ricomprime
-                    // (verso un lavoro definitivo sempre: la copia è nell'album di prova, mai da riusare)
+                    // copy from a test run interrupted after import, under the real job's preset:
+                    // it stays in the test album, archived (never treated as an original), and is compressed again
+                    // (always towards a real job: the copy is in the test album, never to be reused)
                     if j.testCopy ?? j.isTest, let old = j.newId, !isTest || !Self.meets(j, settings.preset) {
                         j.archivedCopyIds = (j.archivedCopyIds ?? []) + [old]
                         j.newId = nil; j.newBytes = nil; j.quality = nil; j.meanPSNR = nil; j.lowPSNR = nil; j.testCopy = nil
@@ -225,17 +225,17 @@ public actor JobStore {
 
     public func settings(batch: String) -> PipelineSettings? { batches[batch] }
 
-    /// Video da non riprovare con `preset`, con il motivo (vedi `Job.rememberedSkips`).
+    /// Videos not to try again with `preset`, with the reason (see `Job.rememberedSkips`).
     public func rememberedSkips(preset: QualityPreset) -> [String: SkipReason] {
         Job.rememberedSkips(Array(jobs.values), preset: preset)
     }
 
-    /// Video da non riprovare con `preset` (vedi `Job.notWorthItIdentifiers`).
+    /// Videos not to try again with `preset` (see `Job.notWorthItIdentifiers`).
     public func notWorthItIdentifiers(preset: QualityPreset) -> Set<String> {
         Job.notWorthItIdentifiers(Array(jobs.values), preset: preset)
     }
 
-    /// La copia verificata rispetta il preset (pavimento di qualità e soglie PSNR)?
+    /// Does the verified copy meet the preset (quality floor and PSNR thresholds)?
     static func meets(_ j: Job, _ preset: QualityPreset) -> Bool {
         guard (j.copyVersion ?? 1) >= Job.currentCopyVersion else { return false }
         guard let q = j.quality, let mean = j.meanPSNR, let low = j.lowPSNR else { return false }
@@ -244,7 +244,7 @@ public actor JobStore {
             && QualityTarget.forPreset(preset, hdr: hdr).isMet(by: QualityMeasurement(frames: 1, meanPSNR: mean + 0.5, lowPSNR: low + 0.5, minPSNR: low))
     }
 
-    /// Più modifiche salvate insieme (es. esito di un'eliminazione): o tutte o nessuna.
+    /// Several changes saved together (e.g. the outcome of a deletion): all or none.
     public func updateMany(_ ids: [String], _ change: (inout Job) -> Void) throws {
         var next = jobs
         for id in ids {
@@ -265,7 +265,7 @@ public actor JobStore {
         jobs = next
     }
 
-    /// Passaggio atomico pending → running: un video non viene mai elaborato due volte in parallelo.
+    /// Atomic pending → running transition: a video is never processed twice in parallel.
     public func claim(_ id: String) throws -> Bool {
         guard let j = jobs[id], j.state == .pending else { return false }
         try update(id) { $0.state = .running; $0.attempts += 1; $0.note = nil }
@@ -276,8 +276,8 @@ public actor JobStore {
     public func verified(batch: String? = nil) -> [Job] { all().filter { $0.state == .verified && (batch == nil || $0.batch == batch) } }
     public func jobs(batch: String) -> [Job] { all().filter { $0.batch == batch } }
 
-    /// Lotto da riprendere all'avvio, con le sue impostazioni salvate: video ancora in coda, oppure
-    /// lavoro definitivo concluso ma con la pulizia mai eseguita (es. pausa all'ultimo istante).
+    /// Batch to resume at launch, with its saved settings: videos still queued, or a
+    /// real job finished but with cleanup never run (e.g. a last-moment pause).
     public func resumableBatch() -> PipelineSettings? {
         if let b = pending().last(where: { $0.batch != nil })?.batch, let s = batches[b] { return s }
         let waiting = batches.values.filter { s in
@@ -287,7 +287,7 @@ public actor JobStore {
         return waiting.first
     }
 
-    /// La pulizia (eliminazione o raccolta) del lotto è stata eseguita.
+    /// The batch's cleanup (deletion or collection) has been run.
     public func markCleanupDone(batch: String) {
         guard var s = batches[batch] else { return }
         s.cleanupDone = true
@@ -295,7 +295,7 @@ public actor JobStore {
         if (try? saveBatches(nb)) != nil { batches = nb }
     }
 
-    /// Il lotto è concluso solo se ogni video è in uno stato finale (né in coda né in corso).
+    /// The batch is finished only if every video is in a final state (neither queued nor in progress).
     public func isBatchFinished(_ batch: String) -> Bool {
         !jobs.values.contains { $0.batch == batch && ($0.state == .pending || $0.state == .running) }
     }

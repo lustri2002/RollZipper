@@ -1,6 +1,6 @@
 name: Release
 
-# Crea una release (pre-release se il tag ha un suffisso, es. v0.2.0-beta.1) con l'app firmata ad-hoc.
+# Creates a release (a pre-release if the tag has a suffix, e.g. v0.2.0-beta.1) with the ad-hoc signed app.
 on:
   push:
     tags: ["v*"]
@@ -18,13 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Versione dal tag (validata)
+      - name: Version from the tag (validated)
         id: v
         env:
           TAG: ${{ github.ref_name }}
         run: |
           if ! [[ "$TAG" =~ ^v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-            echo "::error::tag non valido: deve essere vMAJOR.MINOR.PATCH[-pre]"; exit 1
+            echo "::error::invalid tag: must be vMAJOR.MINOR.PATCH[-pre]"; exit 1
           fi
           FULL="${TAG#v}"
           echo "full=$FULL" >> "$GITHUB_OUTPUT"
@@ -34,17 +34,17 @@ jobs:
       - name: Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
 
-      - name: File generati allineati a project.yml
+      - name: Generated files match project.yml
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
-          if [ -n "$(git status --porcelain)" ]; then git status --short; echo "::error::file generati diversi da project.yml"; exit 1; fi
+          if [ -n "$(git status --porcelain)" ]; then git status --short; echo "::error::generated files differ from project.yml"; exit 1; fi
 
       - name: Test
         run: xcodebuild test -project RollZipper.xcodeproj -scheme RollZipper -derivedDataPath build
 
-      - name: Build Release (firma ad-hoc)
+      - name: Build Release (ad-hoc signing)
         env:
           FULL: ${{ steps.v.outputs.full }}
           SHORT: ${{ steps.v.outputs.short }}
@@ -56,7 +56,7 @@ jobs:
             CODE_SIGN_IDENTITY=- build
           codesign --verify --deep --strict build/Build/Products/Release/RollZipper.app
 
-      - name: Zip e SHA-256
+      - name: Zip and SHA-256
         env:
           FULL: ${{ steps.v.outputs.full }}
         run: |
@@ -64,21 +64,21 @@ jobs:
           ditto -c -k --keepParent build/Build/Products/Release/RollZipper.app "dist/RollZipper-$FULL.zip"
           (cd dist && shasum -a 256 "RollZipper-$FULL.zip" > "RollZipper-$FULL.zip.sha256")
 
-      - name: Note di rilascio dal CHANGELOG
+      - name: Release notes from the CHANGELOG
         env:
           FULL: ${{ steps.v.outputs.full }}
         run: |
           awk -v h="## $FULL" '
             /^## / { if (found) exit; if ($0 == h) { found=1; next } }
             found { print }' CHANGELOG.md > dist/notes.md
-          if ! [ -s dist/notes.md ]; then echo "::error::manca la sezione '## $FULL' in CHANGELOG.md"; exit 1; fi
+          if ! [ -s dist/notes.md ]; then echo "::error::section '## $FULL' missing from CHANGELOG.md"; exit 1; fi
           SHA="$(cut -d' ' -f1 "dist/RollZipper-$FULL.zip.sha256")"
           cat >> dist/notes.md <<NOTES
 
           ---
-          **Installazione (beta, non notarizzata):** scompatta lo zip e apri l'app; macOS la blocca. Vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**. Concedi l'accesso completo a Foto: con la firma ad-hoc va ridato a ogni aggiornamento. Inizia dalla **Prova**.
+          **Install (beta, not notarized):** unzip and open the app; macOS blocks it. Go to **System Settings → Privacy & Security** and click **Open Anyway**. Grant full access to Photos: with ad-hoc signing it must be granted again after every update. Start with the **Test run**.
 
-          SHA-256 dello zip: \`$SHA\` — verifica con \`shasum -a 256 RollZipper-$FULL.zip\`
+          SHA-256 of the zip: \`$SHA\` — check with \`shasum -a 256 RollZipper-$FULL.zip\`
           NOTES
 
       - uses: actions/upload-artifact@v4
@@ -97,7 +97,7 @@ jobs:
           name: dist
           path: dist
 
-      - name: Pubblica la release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

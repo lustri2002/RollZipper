@@ -4,7 +4,7 @@
 
 > ⚠️ **Public beta (v0.2.0-beta).** It works on real libraries, but it is new software that deletes originals (after verification, and only with your confirmation). Read [Safety](#safety) and start with the **Test run**.
 
-🇮🇹 [Versione italiana più sotto](#italiano)
+The app is available in English and Italian and follows your Mac's language.
 
 ## What it does
 
@@ -42,7 +42,7 @@ In our tests the verified copies were **~79 % smaller** (1.97 GB → 0.41 GB on 
 
 ## Report a problem
 
-In the app: **Help → Copia rapporto diagnostico** (or the button at the end of a run) → **Report a problem…**, and paste the report into the issue. Never attach your videos.
+In the app: **Help → Copy Diagnostic Report** (or the button at the end of a run) → **Report a problem…**, and paste the report into the issue. Never attach your videos.
 
 ## Build from source
 
@@ -55,21 +55,9 @@ xcodebuild test -project RollZipper.xcodeproj -scheme RollZipper
 
 Integration tests run only if sample videos are present (see `Tests/TranscodeIntegrationTests.swift`); otherwise they are skipped.
 
-To check copies independently of the app, `tools/confronta-metadati.py` compares every field [exiftool](https://exiftool.org) reads in an original and its copy (`brew install exiftool`): pass two files, or `--registro` to check every verified copy in the app's registry against your Photos library (read-only). Values are printed only with `--valori`. The design is in [SPEC.md](SPEC.md) and [docs/](docs/) (in Italian).
+To check copies independently of the app, `tools/compare-metadata.py` compares every field [exiftool](https://exiftool.org) reads in an original and its copy (`brew install exiftool`): pass two files, or `--registry` to check every verified copy in the app's registry against your Photos library (read-only). Values are printed only with `--values`. The design is in [SPEC.md](SPEC.md) and [docs/](docs/).
 
 ## License
 
 [MIT](LICENSE)
 
----
-
-## Italiano
-
-**RollZipper libera spazio su iCloud ricomprimendo i video della libreria Foto, sul tuo Mac, senza perdere date, luoghi e album.**
-
-- **Beta pubblica:** inizia con la **Prova**, che comprime pochi video e mette copie e originali nella cartella "RollZipper — Prova" in Filmati per confrontarli, senza importare né eliminare nulla.
-- Ogni copia viene verificata (fotogrammi, durata, colore, qualità visiva, metadati) e riletta da Foto prima che l'originale possa essere eliminato, con **un'unica conferma** di sistema. Gli originali restano 30 giorni in "Eliminati di recente" **Se lo spazio iCloud è pieno, Foto può eliminare subito, sia quando elimina l'app sia quando elimini tu: libera spazio iCloud prima di eliminare.**
-- L'elaborazione avviene sul tuo Mac e l'app non invia video, foto o metadati; le copie finiscono in Foto e, se usi Foto di iCloud, si sincronizzano come gli altri video. L'unica connessione dell'app è il controllo degli aggiornamenti su GitHub, senza cookie né identificativi (GitHub vede l'indirizzo IP); si disattiva in **Impostazioni** (⌘,).
-- **Libreria foto condivisa di iCloud:** le app non possono riconoscerla; se la usi, durante la beta scegli "Raccogli in un album".
-- **Installazione:** scarica lo zip dalle Release, verifica lo SHA-256 indicato nelle note di rilascio; al primo avvio macOS la blocca: **Impostazioni di Sistema → Privacy e sicurezza → Apri comunque**; concedi l'accesso completo a Foto (con la beta va ridato a ogni aggiornamento).
-- **Segnalazioni:** nell'app, menu **Aiuto → Copia rapporto diagnostico** (o il pulsante a fine lavoro) → "Segnala un problema…". Non allegare mai i video.

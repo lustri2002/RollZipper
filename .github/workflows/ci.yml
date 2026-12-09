@@ -20,19 +20,19 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
 
-      - name: Il progetto Xcode è allineato a project.yml
+      - name: Xcode project matches project.yml
         run: |
-          # versione fissata: la stessa usata per generare il progetto committato
+          # pinned version: the one used to generate the committed project
           curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
           if [ -n "$(git status --porcelain)" ]; then
             git status --short
-            echo "::error::file generati (progetto, plist) diversi da project.yml: rigenera con xcodegen 2.49.0 e committa"; exit 1
+            echo "::error::generated files (project, plist) differ from project.yml: regenerate with xcodegen 2.49.0 and commit"; exit 1
           fi
 
       - name: Build
         run: xcodebuild -project RollZipper.xcodeproj -scheme RollZipper -configuration Release -derivedDataPath build build
 
-      - name: Test (i test d'integrazione si saltano senza video di prova)
+      - name: Test (integration tests are skipped without sample videos)
         run: xcodebuild test -project RollZipper.xcodeproj -scheme RollZipper -derivedDataPath build

@@ -1,9 +1,9 @@
 import Foundation
 
-/// Date di creazione e modifica scritte nella struttura del file QuickTime: filmato (`mvhd`), tracce (`tkhd`)
-/// e media (`mdhd`). AVAssetWriter ci mette l'ora della compressione; alcuni programmi fuori da Foto le usano
-/// per ordinare i video, quindi la copia riceve quelle dell'originale.
-/// I valori sono secondi dal 1° gennaio 1904 (UTC), come nel file.
+/// Creation and modification dates written in the QuickTime file structure: movie (`mvhd`), tracks (`tkhd`)
+/// and media (`mdhd`). AVAssetWriter puts the compression time there; some programs outside Photos use them
+/// to sort videos, so the copy gets the original's.
+/// Values are seconds since 1 January 1904 (UTC), as in the file.
 public struct ContainerDates: Equatable, Sendable {
     public struct Pair: Equatable, Sendable { public var created: UInt64; public var modified: UInt64 }
     public struct Track: Equatable, Sendable {
@@ -14,10 +14,10 @@ public struct ContainerDates: Equatable, Sendable {
     public var movie: Pair
     public var tracks: [Track]
 
-    /// Le tracce si accoppiano per tipo, nell'ordine del file: la prima video con la prima video, e così via.
+    /// Tracks are paired by type, in file order: the first video with the first video, and so on.
     public func tracks(of handler: String) -> [Track] { tracks.filter { $0.handler == handler } }
 
-    // MARK: - lettura
+    // MARK: - reading
 
     public static func read(_ url: URL) throws -> ContainerDates {
         let f = try FileHandle(forReadingFrom: url)
@@ -26,23 +26,51 @@ public struct ContainerDates: Equatable, Sendable {
         guard let moov = try find("moov", in: f, from: 0, to: size).first else { throw DatesError.missing("moov") }
         guard let mvhd = try find("mvhd", in: f, from: moov.body, to: moov.end).first else { throw DatesError.missing("mvhd") }
         let movie = try pair(f, mvhd.body)
+        let fragmented = try isFragmented(f, moov)
         var tracks: [Track] = []
         for trak in try find("trak", in: f, from: moov.body, to: moov.end) {
             guard let tkhd = try find("tkhd", in: f, from: trak.body, to: trak.end).first,
                   let mdia = try find("mdia", in: f, from: trak.body, to: trak.end).first,
                   let mdhd = try find("mdhd", in: f, from: mdia.body, to: mdia.end).first,
                   let hdlr = try find("hdlr", in: f, from: mdia.body, to: mdia.end).first else { throw DatesError.missing("trak") }
-            try f.seek(toOffset: hdlr.body + 8)   // versione+flag, pre_defined
+            try f.seek(toOffset: hdlr.body + 8)   // version+flags, pre_defined
             let handler = String(decoding: try f.read(upToCount: 4) ?? Data(), as: UTF8.self)
+            // a track without samples (empty media) is never in a copy: AVAssetWriter doesn't write it.
+            // Leaving it out keeps the pairing by type of the other tracks right.
+            if try isEmpty(f, mdia, fragmented: fragmented) { continue }
             tracks.append(Track(handler: handler, header: try pair(f, tkhd.body), media: try pair(f, mdhd.body)))
         }
         return ContainerDates(movie: movie, tracks: tracks)
     }
 
-    // MARK: - scrittura
+    /// The track has no samples: an empty sample table in a file that isn't fragmented (in a fragmented
+    /// file the samples are in the fragments and the table in `moov` is empty anyway).
+    static func isEmpty(_ f: FileHandle, _ mdia: Box, fragmented: Bool) throws -> Bool {
+        guard !fragmented else { return false }
+        return try sampleCount(f, mdia) == 0
+    }
 
-    /// Scrive in `url` le date di `source`: filmato e ogni traccia accoppiata per tipo. Un valore che non sta
-    /// nel campo (versione 0, 32 bit) o tracce senza corrispondente lanciano un errore: la copia non si usa.
+    /// Fragmented file: `moov` declares fragments (`mvex`).
+    static func isFragmented(_ f: FileHandle, _ moov: Box) throws -> Bool {
+        try !find("mvex", in: f, from: moov.body, to: moov.end).isEmpty
+    }
+
+    /// Number of samples of a track (`stsz` or `stz2` in `mdia`/`minf`/`stbl`); nil if the table isn't there.
+    static func sampleCount(_ f: FileHandle, _ mdia: Box) throws -> UInt64? {
+        guard let minf = try find("minf", in: f, from: mdia.body, to: mdia.end).first,
+              let stbl = try find("stbl", in: f, from: minf.body, to: minf.end).first,
+              let sz = try find("stsz", in: f, from: stbl.body, to: stbl.end).first
+                ?? find("stz2", in: f, from: stbl.body, to: stbl.end).first else { return nil }
+        try f.seek(toOffset: sz.body + 8)   // version+flags, sample_size (stz2: reserved + field_size)
+        let bytes = try f.read(upToCount: 4) ?? Data()
+        guard bytes.count == 4 else { return nil }
+        return bytes.reduce(0) { $0 << 8 | UInt64($1) }
+    }
+
+    // MARK: - writing
+
+    /// Writes `source`'s dates into `url`: movie and every track paired by type. A value that does not fit
+    /// the field (version 0, 32 bits) or tracks without a counterpart throw an error: the copy is not used.
     public static func copy(from source: ContainerDates, to url: URL) throws {
         let f = try FileHandle(forUpdating: url)
         defer { try? f.close() }
@@ -50,12 +78,15 @@ public struct ContainerDates: Equatable, Sendable {
         guard let moov = try find("moov", in: f, from: 0, to: size).first,
               let mvhd = try find("mvhd", in: f, from: moov.body, to: moov.end).first else { throw DatesError.missing("moov") }
         try write(source.movie, f, mvhd.body)
+        let fragmented = try isFragmented(f, moov)
         var seen: [String: Int] = [:]
         for trak in try find("trak", in: f, from: moov.body, to: moov.end) {
             guard let tkhd = try find("tkhd", in: f, from: trak.body, to: trak.end).first,
                   let mdia = try find("mdia", in: f, from: trak.body, to: trak.end).first,
                   let mdhd = try find("mdhd", in: f, from: mdia.body, to: mdia.end).first,
                   let hdlr = try find("hdlr", in: f, from: mdia.body, to: mdia.end).first else { throw DatesError.missing("trak") }
+            // the same tracks as `read`: an empty one has no counterpart and keeps its dates
+            if try isEmpty(f, mdia, fragmented: fragmented) { continue }
             try f.seek(toOffset: hdlr.body + 8)
             let handler = String(decoding: try f.read(upToCount: 4) ?? Data(), as: UTF8.self)
             let i = seen[handler, default: 0]; seen[handler] = i + 1
@@ -83,7 +114,7 @@ public struct ContainerDates: Equatable, Sendable {
 
     struct Box { let type: String; let start: UInt64; let body: UInt64; let end: UInt64 }
 
-    /// Box figli di tipo `type` tra `from` e `to` (solo il livello indicato, senza scendere).
+    /// Child boxes of type `type` between `from` and `to` (only the given level, without descending).
     static func find(_ type: String, in f: FileHandle, from: UInt64, to: UInt64) throws -> [Box] {
         var out: [Box] = []
         var off = from

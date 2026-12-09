@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// Fase 0 — app di verifica tecnica (SPEC §11: R1 fuso orario, R2 titolo/didascalia/keyword,
-/// R3 GPS, R4 download, encoder nativo). Si avvia con argomenti, scrive un report JSON ed esce.
+/// Phase 0 — technical spike app (SPEC §11: R1 time zone, R2 title/caption/keywords,
+/// R3 GPS, R4 download, native encoder). It starts with arguments, writes a JSON report and quits.
 ///
-/// Esempio:
+/// Example:
 ///   open -W build/.../PhotoKitSpike.app --args --run --quit \
 ///     --out /path/spike-output --album "Spike PhotoKit" --variants A,B \
 ///     --import-uuids U1,U2 --transcode-only-uuids U3 --download-only-uuids U4
@@ -33,7 +33,7 @@ struct SpikeApp: App {
                     await runner.run(args)
                     if args.quit { NSApp.terminate(nil) }
                 } else {
-                    runner.append("Avvia con --run (vedi SpikeApp.swift).")
+                    runner.append("Start with --run (see SpikeApp.swift).")
                 }
             }
         }

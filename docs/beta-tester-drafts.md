@@ -1,16 +1,16 @@
-# Bozze per cercare beta tester
+# Drafts for finding beta testers
 
-Tre testi pronti da incollare: la issue da fissare sul repository, il post per r/macapps (in inglese) e il post per un gruppo italiano. Prima di pubblicare su Reddit leggi le regole del subreddit, e aggiungi una GIF o un breve video della Prova e del confronto: fa molta differenza.
+Three texts ready to paste: the issue to pin on the repository (in Italian and English), the post for r/macapps (English) and the post for an Italian group (Italian, so it stays in Italian). Before posting on Reddit, read the subreddit's rules and add a GIF or a short video of the Test run and the comparison: it makes a big difference.
 
-**Nota:** dalla 0.2.0-beta.2 l'interfaccia è in italiano e in inglese e segue la lingua del Mac. I testi qui sotto usano i nomi di quella versione: pubblicali dopo averla rilasciata.
+**Note:** since 0.2.0-beta.2 the interface is in English and Italian and follows the Mac's language. The texts below use that version's names.
 
 ---
 
-## 1. Issue da fissare su GitHub
+## 1. Issue to pin on GitHub
 
-**Titolo:** Cerchiamo beta tester / Beta testers wanted
+**Title:** Beta testers wanted / Cerchiamo beta tester
 
-**Testo:**
+**Body:**
 
 ```markdown
 🇬🇧 English below
@@ -82,11 +82,11 @@ The app follows your Mac's language: English or Italian (English for any other l
 
 ---
 
-## 2. Post per r/macapps (inglese)
+## 2. Post for r/macapps
 
-**Titolo:** I made a free, open-source Mac app that shrinks the videos in your Photos library to free up iCloud space — looking for beta testers
+**Title:** I made a free, open-source Mac app that shrinks the videos in your Photos library to free up iCloud space — looking for beta testers
 
-**Testo:**
+**Body:**
 
 ```markdown
 My iCloud was full: 144 GB, and 95 GB of it was videos straight from the iPhone. The existing tools only run on iPhone, with small limits per session, so I built a Mac app that does it for the whole library.
@@ -111,14 +111,14 @@ On my test videos the copies were **~79% smaller** (1.97 GB → 0.41 GB on five 
 **What I need:** people with real, big libraries to run it and tell me what breaks — skipped videos, failed checks, anything confusing. The app makes an anonymous diagnostic report (no file names, dates or places).
 
 GitHub: https://github.com/lustri2002/RollZipper
-How to help: [link alla issue fissata]
+How to help: [link to the pinned issue]
 
 Happy to answer anything about how the verification works.
 ```
 
 ---
 
-## 3. Post per un gruppo italiano (Facebook, Telegram, forum)
+## 3. Post for an Italian group (Facebook, Telegram, forums)
 
 ```markdown
 Ciao a tutti! Avete lo spazio iCloud pieno di video dell'iPhone?

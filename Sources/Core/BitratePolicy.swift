@@ -1,6 +1,6 @@
 import Foundation
 
-/// Bitrate obiettivo per la ricompressione HEVC (SPEC §7.2, preset "Bilanciata").
+/// Target bitrate for HEVC re-compression (SPEC §7.2, "Balanced" preset).
 public enum QualityPreset: String, Codable, CaseIterable {
     case maximum, balanced, maxSavings
 
@@ -14,10 +14,10 @@ public enum QualityPreset: String, Codable, CaseIterable {
 }
 
 public enum BitratePolicy {
-    /// Bitrate obiettivo in bit/s.
+    /// Target bitrate in bit/s.
     /// - Parameters:
-    ///   - width, height: dimensioni dei fotogrammi (l'orientamento non conta: si usa il lato corto)
-    ///   - fps: frame rate nominale
+    ///   - width, height: frame dimensions (orientation does not matter: the short side is used)
+    ///   - fps: nominal frame rate
     public static func targetBitrate(width: Int, height: Int, fps: Double, preset: QualityPreset = .balanced) -> Int {
         let short = min(width, height)
         let baseMbps: Double
@@ -31,7 +31,7 @@ public enum BitratePolicy {
         return Int(baseMbps * fpsFactor * preset.multiplier * 1_000_000)
     }
 
-    /// Vale la pena comprimere? Solo se il bitrate attuale supera l'obiettivo di almeno il 25%.
+    /// Is it worth compressing? Only if the current bitrate exceeds the target by at least 25%.
     public static func isWorthCompressing(currentBitrate: Double, target: Int) -> Bool {
         currentBitrate > Double(target) * 1.25
     }

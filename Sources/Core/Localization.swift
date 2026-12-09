@@ -1,15 +1,15 @@
 import Foundation
 
-/// Lingua dell'interfaccia. I testi nel codice sono in italiano; l'inglese è nel catalogo `Localizable.xcstrings`.
-/// Le **note** dei lavori restano in italiano nel registro (la logica e il rapporto diagnostico le riconoscono
-/// da lì) e si traducono solo quando si mostrano (`NoteText`).
+/// Interface language. Source strings are in English; the Italian translation is in the `Localizable.xcstrings` catalog.
+/// Job **notes** stay in Italian in the registry (the logic and the diagnostic report recognize them
+/// from there) and are translated only when shown (`NoteText`).
 public enum AppLanguage {
-    /// L'app è mostrata in inglese: macOS ha scelto l'inglese tra le lingue dell'app (anche come ripiego
-    /// per chi non usa né l'italiano né l'inglese).
+    /// The app is shown in English: macOS picked English among the app's languages (also as the fallback
+    /// for people who use neither Italian nor English).
     public static var isEnglish: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true }
 }
 
-/// Nome creato dall'app (album, cartella) nelle due lingue: si crea nella lingua dell'app e si ritrova in entrambe.
+/// Name the app creates (album, folder) in both languages: created in the app's language and found in either.
 public struct BilingualName: Equatable {
     public let it: String
     public let en: String
@@ -18,16 +18,16 @@ public struct BilingualName: Equatable {
     public var all: [String] { [it, en] }
 }
 
-/// Traduzione in inglese delle note dei lavori (motivi di salto, esiti delle verifiche, errori).
-/// Le note si scrivono in italiano e restano così nel registro: qui si sostituiscono le frasi note,
-/// lasciando com'è il resto (numeri, chiavi dei metadati, testo degli errori di sistema).
+/// English translation of the job notes (skip reasons, check results, errors).
+/// Notes are written in Italian and stay that way in the registry: here the known phrases are replaced,
+/// leaving the rest as it is (numbers, metadata keys, text of system errors).
 public enum NoteText {
-    /// Nota nella lingua dell'app.
+    /// Note in the app's language.
     public static func display(_ note: String) -> String { AppLanguage.isEnglish ? english(note) : note }
 
     public static func english(_ note: String) -> String {
         var s = note
-        // confronto dopo l'importazione: "metadati: data, posizione mancante, nome file…" (voci fisse)
+        // comparison after import: "metadati: data, posizione mancante, nome file…" (fixed items)
         if let r = s.range(of: "verifica fallita: metadati: ") {
             let items = s[r.upperBound...].components(separatedBy: ", ").map { importedItems[$0] ?? $0 }
             s = String(s[..<r.upperBound]) + items.joined(separator: ", ")
@@ -44,7 +44,7 @@ public enum NoteText {
         "nome file": "file name", "preferito": "favorite", "nascosto": "hidden", "album": "albums",
     ]
 
-    /// Frasi con valori in mezzo: si traducono per prime, intere.
+    /// Phrases with values in the middle: translated first, whole.
     static let patterns: [(String, String)] = [
         (#"fotogramma (\d+) a ([\d.]+) s invece di ([\d.]+) s"#, "frame $1 at $2 s instead of $3 s"),
         (#"fotogramma (\d+) dura ([\d.]+) s invece di ([\d.]+) s"#, "frame $1 lasts $2 s instead of $3 s"),
@@ -69,13 +69,13 @@ public enum NoteText {
         (#"tracce di metadati (\d+) vs (\d+)"#, "metadata tracks $1 vs $2"),
         (#"fotogrammi (\d+) vs (\d+)"#, "frames $1 vs $2"),
         (#"campioni (\d+) vs (\d+)"#, "samples $1 vs $2"),
-        // errore di sistema nel rapporto diagnostico: "errore <dominio> <codice>"
+        // system error in the diagnostic report: "errore <domain> <code>"
         (#"^errore\b"#, "error"),
     ]
 
-    /// Frasi fisse, dalle più lunghe (che contengono le più corte) alle più corte.
+    /// Fixed phrases, from the longest (which contain the shorter ones) to the shortest.
     static let phrases: [(String, String)] = [
-        // registro e ripresa
+        // registry and resume
         ("copia sparita durante la conferma: recupera l'originale da Eliminati di recente",
          "copy disappeared during confirmation: recover the original from Recently Deleted"),
         ("copia di prova creata da una versione precedente: ricompressa (la copia di prova resta nell'album di prova)",
@@ -83,7 +83,7 @@ public enum NoteText {
         ("copia di prova sotto il nuovo preset: ricompressa (la copia di prova resta nell'album di prova)",
          "test copy below the new preset: compressed again (the test copy stays in the test album)"),
         ("copia ritrovata dopo un'interruzione: da riverificare", "copy found after an interruption: to be verified again"),
-        // controllo prima dell'eliminazione
+        // check before deletion
         ("la copia compressa non è più nella libreria", "the compressed copy is no longer in the library"),
         ("originale cambiato dopo la verifica", "original changed after verification"),
         ("la copia è stata modificata in Foto dopo la verifica", "the copy was edited in Photos after verification"),
@@ -96,7 +96,7 @@ public enum NoteText {
         (": originale conservato", ": original kept"),
         ("originale rimosso fuori dall'app", "original removed outside the app"),
         ("originale non più presente in Foto", "original no longer in Photos"),
-        // verifica della copia
+        // verification of the copy
         ("esiste già una copia compressa", "a compressed copy already exists"),
         ("con qualità non registrata o sotto l'obiettivo: controllala ed eliminala in Foto prima di riprovare",
          "with unrecorded or below-target quality: check it and delete it in Photos before trying again"),
@@ -126,9 +126,9 @@ public enum NoteText {
         (": abilitazione diversa", ": different enabled state"),
         (": metadati della traccia", ": track metadata"),
         ("verifica fallita: ", "verification failed: "),
-        // confronto di metadati dopo l'importazione ("metadati: data, posizione mancante…")
+        // metadata comparison after import ("metadati: data, posizione mancante…")
         ("metadati: ", "metadata: "),
-        // salti
+        // skips
         ("escluso: ", "excluded: "),
         ("modificato in foto", "edited in photos"),
         ("modalità cinema", "cinematic mode"),
@@ -140,7 +140,7 @@ public enum NoteText {
         ("risparmio insufficiente", "not enough savings"),
         ("spazio su disco insufficiente", "not enough disk space"),
         ("il video non è più nella libreria", "the video is no longer in the library"),
-        // errori di lettura, codifica e download
+        // read, encode and download errors
         ("struttura del file senza", "file structure without"),
         ("data dell'originale fuori dal campo della copia", "original date out of the copy's range"),
         ("file troncato", "truncated file"),

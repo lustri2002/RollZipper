@@ -1,8 +1,8 @@
 import AVFoundation
 import SwiftUI
 
-/// Il video del confronto, senza i controlli di sistema (i controlli sono la barra di vetro).
-/// Il livello del player mostra in HDR (EDR) i video HDR sugli schermi che lo supportano.
+/// The comparison video, without the system controls (the controls are the glass bar).
+/// The player layer shows HDR videos in HDR (EDR) on displays that support it.
 struct PlayerLayerView: NSViewRepresentable {
     let player: AVPlayer
 
@@ -27,6 +27,6 @@ struct PlayerLayerView: NSViewRepresentable {
             layer = playerLayer
         }
 
-        required init?(coder: NSCoder) { fatalError("non usato") }
+        required init?(coder: NSCoder) { fatalError("unused") }
     }
 }

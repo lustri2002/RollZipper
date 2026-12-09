@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 import Photos
 
-/// Fotografia dei metadati di un asset, per confrontare originale e copia compressa (SPEC RF-11).
+/// Snapshot of an asset's metadata, to compare the original and the compressed copy (SPEC FR-11).
 public struct AssetSnapshot: Codable {
     public var localIdentifier: String
     public var originalFilename: String?
@@ -12,8 +12,8 @@ public struct AssetSnapshot: Codable {
     public var altitude: Double?
     public var isFavorite: Bool
     public var isHidden: Bool
-    public var albums: [String]          // titoli (per i report)
-    public var albumIds: [String] = []   // identificatori: due album omonimi restano distinti
+    public var albums: [String]          // titles (for reports)
+    public var albumIds: [String] = []   // identifiers: two same-named albums stay distinct
     public var durationSeconds: Double
     public var pixelWidth: Int
     public var pixelHeight: Int
@@ -55,18 +55,18 @@ public enum LibraryWriterError: Error, CustomStringConvertible {
     }
 }
 
-/// Opzioni per la creazione della copia compressa in Foto.
+/// Options for creating the compressed copy in Photos.
 public struct CreationOptions {
-    /// Imposta esplicitamente `creationDate` dall'originale (variante A) oppure lascia che Foto
-    /// la legga dai metadati del file (variante B). Serve allo spike R1 sul fuso orario.
+    /// Sets `creationDate` explicitly from the original (variant A) or lets Photos
+    /// read it from the file's metadata (variant B). Used by the R1 time zone spike.
     public var setCreationDateExplicitly = true
-    /// Imposta esplicitamente la posizione dall'originale (R3).
+    /// Sets the location explicitly from the original (R3).
     public var setLocationExplicitly = true
     /// Album aggiuntivo (es. "Test") oltre a quelli dell'originale.
     public var extraAlbumTitle: String?
-    /// Album aggiuntivo già risolto (preferito al titolo: evita album omonimi creati in parallelo).
+    /// Additional album already resolved (preferred to the title: avoids same-named albums created in parallel).
     public var extraAlbum: PHAssetCollection?
-    /// Chiamata **dentro** la richiesta, prima del commit, con l'id della copia (diario delle importazioni).
+    /// Called **inside** the request, before the commit, with the copy's id (import journal).
     public var onPlaceholder: ((String) -> Void)?
     public init() {}
 }
@@ -77,15 +77,15 @@ public enum LibraryWriter {
         PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: includingHidden).firstObject
     }
 
-    /// Opzioni di fetch che includono i video nascosti (esclusi per impostazione predefinita).
+    /// Fetch options that include hidden videos (excluded by default).
     public static var includingHidden: PHFetchOptions {
         let o = PHFetchOptions(); o.includeHiddenAssets = true; return o
     }
 
-    /// Identificatore locale PhotoKit dall'UUID mostrato da osxphotos.
+    /// PhotoKit local identifier from the UUID shown by osxphotos.
     public static func localIdentifier(fromUUID uuid: String) -> String { "\(uuid)/L0/001" }
 
-    /// Album utente (modificabili) che contengono l'asset.
+    /// User albums (editable) that contain the asset.
     public static func userAlbums(containing asset: PHAsset) -> [PHAssetCollection] {
         var out: [PHAssetCollection] = []
         PHAssetCollection.fetchAssetCollectionsContaining(asset, with: .album, options: nil)
@@ -112,8 +112,8 @@ public enum LibraryWriter {
         return album
     }
 
-    /// Crea in Foto un nuovo asset video dal file compresso, copiando dall'originale i metadati
-    /// gestibili con API pubbliche. Restituisce il localIdentifier del nuovo asset. Non elimina nulla.
+    /// Creates a new video asset in Photos from the compressed file, copying from the original the metadata
+    /// that public APIs can handle. Returns the new asset's localIdentifier. Deletes nothing.
     public static func createCompressedCopy(
         of original: PHAsset,
         fileURL: URL,

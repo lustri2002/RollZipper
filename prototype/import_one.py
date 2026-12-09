@@ -1,6 +1,6 @@
-"""Importa in Foto un video ricompresso e gli riapplica i metadati dell'originale.
-uso: python import_one.py ALL_JSON UUID_ORIGINALE FILE_NUOVO [ALBUM_EXTRA]
-Stampa una riga JSON con il nuovo uuid e l'esito delle verifiche. NON elimina nulla.
+"""Imports a re-compressed video into Photos and reapplies the original's metadata.
+usage: python import_one.py ALL_JSON ORIGINAL_UUID NEW_FILE [EXTRA_ALBUM]
+Prints a JSON line with the new uuid and the outcome of the checks. Deletes NOTHING.
 """
 import json, subprocess, sys, os
 from datetime import datetime
@@ -12,7 +12,7 @@ orig = next(x for x in json.load(open(all_json)) if x["uuid"] == uuid)
 lib = photoscript.PhotosLibrary()
 
 new = lib.import_photos([path], skip_duplicate_check=True)
-assert len(new) == 1, f"import ha restituito {len(new)} elementi"
+assert len(new) == 1, f"import returned {len(new)} items"
 p = new[0]
 
 if orig.get("favorite"): p.favorite = True
@@ -29,7 +29,7 @@ if extra_album:
     a = lib.album(extra_album) or lib.create_album(extra_album)
     a.add([p])
 
-# --- verifiche: data di ripresa e posizione devono coincidere con l'originale
+# --- checks: capture date and location must match the original
 want_date = datetime.fromisoformat(orig["date"]).astimezone().replace(tzinfo=None)
 got_date = p.date
 date_ok = abs((got_date - want_date).total_seconds()) <= 2
@@ -37,9 +37,9 @@ loc_ok = True
 if orig.get("latitude") is not None:
     lat, lon = p.location
     loc_ok = lat is not None and abs(lat - orig["latitude"]) < 1e-3 and abs(lon - orig["longitude"]) < 1e-3
-    if not loc_ok:  # riapplica dall'originale
+    if not loc_ok:  # reapply from the original
         p.location = (orig["latitude"], orig["longitude"]); loc_ok = "fixed"
-# fuso orario e ora locale identici all'originale (stesso istante, stessa ora mostrata)
+# time zone and local time identical to the original (same instant, same time shown)
 d = datetime.fromisoformat(orig["date"]); off = int(orig.get("tzoffset") or 0)
 tz = ("+" if off >= 0 else "-") + f"{abs(off)//3600:02d}{abs(off)%3600//60:02d}"
 osx = os.path.expanduser("~/.local/bin/osxphotos")

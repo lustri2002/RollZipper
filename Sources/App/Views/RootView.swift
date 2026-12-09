@@ -5,7 +5,7 @@ struct RootView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // visibile in ogni schermata finché resta un originale da recuperare
+            // visible on every screen as long as there is an original to recover
             if !model.originalsToRecover.isEmpty {
                 RecoverOriginalsBanner(jobs: model.originalsToRecover)
             }
@@ -19,8 +19,8 @@ struct RootView: View {
     }
 }
 
-/// Finestra principale: barra laterale e sezione scelta. La fase (`model.phase`) decide cosa è possibile,
-/// la barra laterale solo cosa si guarda.
+/// Main window: sidebar and the chosen section. The phase (`model.phase`) decides what is possible,
+/// the sidebar only what is being looked at.
 struct MainSplitView: View {
     @EnvironmentObject var model: AppModel
     @State private var showCompress = false
@@ -44,40 +44,40 @@ struct MainSplitView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Picker("Qualità", selection: $model.settings.preset) {
-                Text("Bilanciata").tag(QualityPreset.balanced)
-                Text("Massima").tag(QualityPreset.maximum)
-                Text("Risparmio").tag(QualityPreset.maxSavings)
+            Picker("Quality", selection: $model.settings.preset) {
+                Text("Balanced").tag(QualityPreset.balanced)
+                Text("Maximum").tag(QualityPreset.maximum)
+                Text("Savings").tag(QualityPreset.maxSavings)
             }
             .pickerStyle(.segmented)
             .disabled(!model.canStart)
-            .help("Qualità delle copie compresse. Bilanciata è quella consigliata.")
+            .help("Quality of the compressed copies. Balanced is recommended.")
         }
         if let p = model.inlineScanProgress {
             ToolbarItem(placement: .status) {
                 HStack(spacing: 6) {
                     ProgressView(value: p).tint(Palette.gold).frame(width: 110)
-                    Text("Analisi \(Int(p * 100)) %").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text("Scanning \(Int(p * 100))%").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { Task { await model.scan() } } label: { Label("Rianalizza", systemImage: "arrow.clockwise") }
+            Button { Task { await model.scan() } } label: { Label("Rescan", systemImage: "arrow.clockwise") }
                 .disabled(!model.canRescan)
-                .help("Analizza di nuovo la libreria")
+                .help("Scan the library again")
             if model.isRunning {
-                Button { Task { await model.pause() } } label: { Label("Pausa", systemImage: "pause.fill") }
+                Button { Task { await model.pause() } } label: { Label("Pause", systemImage: "pause.fill") }
             } else if model.isWorking {
-                Button { Task { await model.resume() } } label: { Label("Riprendi", systemImage: "play.fill") }
+                Button { Task { await model.resume() } } label: { Label("Resume", systemImage: "play.fill") }
                     .disabled(model.cleaning)
             }
-            Button { Task { await model.startTest() } } label: { Label("Prova", systemImage: "testtube.2") }
+            Button { Task { await model.startTest() } } label: { Label("Test", systemImage: "testtube.2") }
                 .labelStyle(.titleAndIcon)
                 .disabled(!model.canStart)
                 .help(AppModel.localTests
-                      ? "Comprime pochi video rappresentativi nella cartella \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" in Filmati: niente entra in Foto né in iCloud."
-                      : "Comprime pochi video rappresentativi nell'album \"\(AppModel.testAlbumDisplayTitle)\", senza eliminare nulla.")
-            Button { showCompress = true } label: { Label("Comprimi…", systemImage: "arrow.down.right.and.arrow.up.left") }
+                      ? "Compresses a few representative videos into the \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" folder in Movies: nothing goes into Photos or iCloud."
+                      : "Compresses a few representative videos into the album \"\(AppModel.testAlbumDisplayTitle)\", without deleting anything.")
+            Button { showCompress = true } label: { Label("Compress…", systemImage: "arrow.down.right.and.arrow.up.left") }
                 .labelStyle(.titleAndIcon)
                 .glassButton(prominent: true)
                 .disabled(!model.canStart || (model.summary?.eligibleCount ?? 0) == 0)
@@ -88,11 +88,11 @@ struct MainSplitView: View {
     private var bottomBanners: some View {
         VStack(spacing: 8) {
             if let u = model.update {
-                BannerBar(systemImage: "arrow.down.circle", text: String(localized: "È disponibile la versione \(u.version)."),
-                          actions: [("Apri su GitHub", { NSWorkspace.shared.open(u.url) }), ("Chiudi", { model.update = nil })])
+                BannerBar(systemImage: "arrow.down.circle", text: String(localized: "Version \(u.version) is available."),
+                          actions: [("Open on GitHub", { NSWorkspace.shared.open(u.url) }), ("Close", { model.update = nil })])
             }
             if let m = model.message {
-                BannerBar(systemImage: "info.circle", text: m, actions: [("Chiudi", { model.message = nil })])
+                BannerBar(systemImage: "info.circle", text: m, actions: [("Close", { model.message = nil })])
             }
         }
         .padding(.horizontal, 16)
@@ -100,7 +100,7 @@ struct MainSplitView: View {
     }
 }
 
-/// Contenuto della sezione scelta nella barra laterale.
+/// Content of the section chosen in the sidebar.
 struct SectionDetail: View {
     let section: SidebarSection
 
@@ -117,7 +117,7 @@ struct SectionDetail: View {
     }
 }
 
-/// Intestazione comune delle sezioni.
+/// Common section header.
 struct SectionHeader<Trailing: View>: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?

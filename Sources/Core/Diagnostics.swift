@@ -1,6 +1,6 @@
 import Foundation
 
-/// Caratteristiche tecniche di un video, senza nulla che lo identifichi (SPEC §9, issue template).
+/// Technical characteristics of a video, with nothing that identifies it (SPEC §9, issue template).
 public struct VideoTraits: Codable, Equatable {
     public var codec: String
     public var width: Int
@@ -20,17 +20,17 @@ public struct VideoTraits: Codable, Equatable {
     }
 }
 
-/// Rapporto diagnostico **anonimo** da incollare in una issue GitHub: nessun nome di file, nessun
-/// identificativo di Foto, nessuna data, nessuna posizione. Solo dati tecnici ed esiti.
+/// **Anonymous** diagnostic report to paste into a GitHub issue: no file name, no
+/// Photos identifier, no date, no location. Only technical data and outcomes.
 public enum DiagnosticReport {
 
-    /// Toglie dai messaggi d'errore identificativi e nomi di file che potrebbero contenerli.
+    /// Strips from error messages identifiers and file names that could contain them.
     public static func scrub(_ text: String) -> String {
         var s = text
         let patterns = [
-            #"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(/L0/\d+)?"#,   // id di Foto
-            #"[^\s/"'()]+\.(mov|MOV|mp4|MP4|m4v|M4V|heic|HEIC|jpg|JPG|jpeg|png)\b"#,                     // nomi di file
-            #"(file://)?/(Users|Volumes|private|var|tmp|Library)/[^"'\n]*"#,                               // percorsi, anche con spazi
+            #"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(/L0/\d+)?"#,   // Photos id
+            #"[^\s/"'()]+\.(mov|MOV|mp4|MP4|m4v|M4V|heic|HEIC|jpg|JPG|jpeg|png)\b"#,                     // file names
+            #"(file://)?/(Users|Volumes|private|var|tmp|Library)/[^"'\n]*"#,                               // paths, even with spaces
         ]
         for p in patterns {
             s = s.replacingOccurrences(of: p, with: "‹…›", options: .regularExpression)
@@ -38,17 +38,17 @@ public enum DiagnosticReport {
         return s
     }
 
-    /// Nota di un lavoro ridotta a ciò che si può pubblicare: mai valori di metadati (GPS, date,
-    /// didascalie), solo categorie fisse, chiavi dei metadati e codici d'errore.
+    /// A job's note reduced to what can be published: never metadata values (GPS, dates,
+    /// captions), only fixed categories, metadata keys and error codes.
     public static func reportNote(_ note: String?) -> String {
         guard let note, !note.isEmpty else { return "" }
         if note.hasPrefix("verifica fallita: metadati del file mancanti") {
-            // si riportano solo chiavi di un elenco fisso, mai testo preso dalla nota (può contenere didascalie)
+            // only keys from a fixed list are reported, never text taken from the note (it may contain captions)
             let list = note.components(separatedBy: "metadati del file mancanti: ").dropFirst().joined()
             let found = knownMetadataKeys.filter { list.hasPrefix("\($0) [") || list.contains(", \($0) [") }
             return "verifica fallita: metadati del file mancanti: " + (found.isEmpty ? "altri" : found.joined(separator: ", "))
         }
-        // può contenere valori (obiettivo, campioni): nel rapporto solo la categoria
+        // may contain values (lens, samples): only the category in the report
         if note.hasPrefix("verifica fallita: metadati delle tracce mancanti") { return "verifica fallita: metadati delle tracce mancanti" }
         let safePrefixes = [
             "verifica fallita: metadati in formato non standard",
@@ -64,13 +64,13 @@ public enum DiagnosticReport {
         if safePrefixes.contains(where: { note.hasPrefix($0) }) {
             return String(scrub(note).prefix(160))
         }
-        // Errore di sistema: solo dominio e codice, mai il testo (può contenere percorsi o nomi).
+        // System error: only domain and code, never the text (it may contain paths or names).
         let domain = matches(#"(?<=Domain=)[A-Za-z0-9._]+"#, in: note).first
         let code = matches(#"(?<=Code=)-?\d+"#, in: note).first
         return "errore" + (domain.map { " \($0)" } ?? "") + (code.map { " \($0)" } ?? "")
     }
 
-    /// Chiavi di metadati QuickTime note, le sole che il rapporto può nominare.
+    /// Known QuickTime metadata keys, the only ones the report may name.
     static let knownMetadataKeys = [
         "location.ISO6709", "location.accuracy.horizontal", "location.name", "location.body", "location.note",
         "location.role", "location.date", "creationdate", "make", "model", "software", "description", "title",
@@ -85,7 +85,7 @@ public enum DiagnosticReport {
         return re.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range, in: s).map { String(s[$0]) } }
     }
 
-    /// Versione di macOS in cifre, con la build ("27.2.0 (25C56)"): `operatingSystemVersionString` è nella lingua del Mac.
+    /// Numeric macOS version, with the build ("27.2.0 (25C56)"): `operatingSystemVersionString` is in the Mac's language.
     public static var osVersion: String {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         var size = 0
@@ -96,9 +96,9 @@ public enum DiagnosticReport {
         return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" + (b.isEmpty ? "" : " (\(b))")
     }
 
-    /// Il rapporto è sempre in inglese, qualunque sia la lingua dell'app: lo leggono i manutentori nelle issue.
-    /// - Parameter maxRows: righe di dettaglio al massimo (le issue GitHub hanno un limite di lunghezza);
-    ///   prima i video falliti o saltati, che sono quelli utili per una segnalazione.
+    /// The report is always in English, whatever the app's language: maintainers read it in the issues.
+    /// - Parameter maxRows: maximum number of detail rows (GitHub issues have a length limit);
+    ///   failed or skipped videos first, since they are the useful ones for a report.
     public static func make(jobs allJobs: [Job], appVersion: String,
                             osVersion: String = DiagnosticReport.osVersion,
                             maxRows: Int = 150, excluded: [String: Int] = [:]) -> String {
@@ -143,9 +143,9 @@ public enum DiagnosticReport {
     }
 }
 
-/// Confronto delle versioni di rilascio (tag GitHub).
+/// Comparison of release versions (GitHub tags).
 public enum ReleaseVersion {
-    /// Versione "v1.2.3-beta.4+build": nil se non conforme (tag estranei vengono ignorati).
+    /// Version "v1.2.3-beta.4+build": nil if non-conforming (unrelated tags are ignored).
     public static func parse(_ s: String) -> (nums: [Int], pre: [String]?)? {
         let num = #"(0|[1-9][0-9]*)"#, pre = #"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"#
         let pattern = "^v?\(num)\\.\(num)\\.\(num)(?:-(\(pre)(?:\\.\(pre))*))?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
@@ -159,7 +159,7 @@ public enum ReleaseVersion {
 
     public static func isValid(_ s: String) -> Bool { parse(s) != nil }
 
-    /// Ordine SemVer; una versione non valida non è mai "più vecchia" né "più nuova".
+    /// SemVer order; an invalid version is never "older" or "newer".
     public static func isOlder(_ a: String, than b: String) -> Bool {
         guard let (na, pa) = parse(a), let (nb, pb) = parse(b) else { return false }
         if na != nb { return na.lexicographicallyPrecedes(nb) }
@@ -168,11 +168,11 @@ public enum ReleaseVersion {
         case (_?, nil): return true
         case let (x?, y?):
             for (i, j) in zip(x, y) where i != j {
-                // numerici: solo cifre ASCII, confrontati come stringhe (nessun limite di Int)
+                // numeric: ASCII digits only, compared as strings (no Int limit)
                 func numeric(_ s: String) -> String? { s.utf8.allSatisfy { (48...57).contains($0) } ? s : nil }
                 switch (numeric(i), numeric(j)) {
                 case let (m?, n?): return m.count != n.count ? m.count < n.count : m < n
-                case (_?, nil): return true          // numerico < alfanumerico
+                case (_?, nil): return true          // numeric < alphanumeric
                 case (nil, _?): return false
                 default: return i < j
                 }

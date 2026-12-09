@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreImage
 
-/// Impostazioni del confronto, lette dal compositore a ogni fotogramma e cambiate dalla vista.
+/// Comparison settings, read by the compositor on every frame and changed by the view.
 public final class ComparisonSettings: @unchecked Sendable {
     public struct Snapshot: Sendable, Equatable {
         public var mode: CompareMode = .sideBySide
@@ -24,7 +24,7 @@ public final class ComparisonSettings: @unchecked Sendable {
     }
 }
 
-/// Istruzione unica per tutta la composizione: le due tracce e come raddrizzarle.
+/// Single instruction for the whole composition: the two tracks and how to straighten them.
 final class ComparisonInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
     let timeRange: CMTimeRange
     let enablePostProcessing = false
@@ -36,11 +36,11 @@ final class ComparisonInstruction: NSObject, AVVideoCompositionInstructionProtoc
     let copyID: CMPersistentTrackID
     let originalOrientation: CGImagePropertyOrientation
     let copyOrientation: CGImagePropertyOrientation
-    /// Dimensione del video raddrizzato, con i pixel non quadrati già considerati.
+    /// Size of the straightened video, with non-square pixels already taken into account.
     let orientedSize: CGSize
     let settings: ComparisonSettings
     let colorSpace: CGColorSpace
-    /// Etichette di colore (primari, trasferimento, matrice) dei fotogrammi composti.
+    /// Colour tags (primaries, transfer, matrix) of the composed frames.
     let colorAttachments: [String: String]
 
     init(timeRange: CMTimeRange, originalID: CMPersistentTrackID, copyID: CMPersistentTrackID,
@@ -54,7 +54,7 @@ final class ComparisonInstruction: NSObject, AVVideoCompositionInstructionProtoc
         self.orientedSize = orientedSize; self.settings = settings; self.colorSpace = colorSpace
     }
 
-    /// Orientamento Core Image corrispondente alla rotazione del `preferredTransform` (le tracce specchiate non esistono nei video di Foto).
+    /// Core Image orientation matching the rotation of `preferredTransform` (mirrored tracks do not exist in Photos videos).
     static func orientation(for t: CGAffineTransform) -> CGImagePropertyOrientation {
         switch (Int((atan2(t.b, t.a) * 180 / .pi).rounded()) + 360) % 360 {
         case 90: return .right
@@ -65,8 +65,8 @@ final class ComparisonInstruction: NSObject, AVVideoCompositionInstructionProtoc
     }
 }
 
-/// Compositore del confronto: disegna originale e copia dello **stesso istante**, affiancati o divisi
-/// dalla tendina, con lo stesso ingrandimento. Versione SDR (8 bit); per l'HDR c'è la sottoclasse.
+/// Comparison compositor: draws original and copy of the **same instant**, side by side or split
+/// by the wipe, at the same magnification. SDR (8-bit) version; HDR has the subclass.
 public class ComparisonCompositor: NSObject, AVVideoCompositing {
     private let context = CIContext(options: [.cacheIntermediates: false, .workingFormat: CIFormat.RGBAh])
 
@@ -89,32 +89,32 @@ public class ComparisonCompositor: NSObject, AVVideoCompositing {
               let cb = request.sourceFrame(byTrackID: ins.copyID),
               let out = request.renderContext.newPixelBuffer() else {
             request.finish(with: NSError(domain: "RollZipper.Confronto", code: 1,
-                                         userInfo: [NSLocalizedDescriptionKey: String(localized: "Fotogramma del confronto non disponibile")]))
+                                         userInfo: [NSLocalizedDescriptionKey: String(localized: "Comparison frame not available")]))
             return
         }
         let size = request.renderContext.size
-        // i fotogrammi arrivano già nello spazio colore della composizione: letti e scritti nello stesso
-        // spazio, i valori non cambiano (niente schiarimento degli scuri tra sRGB e BT.709)
+        // frames already arrive in the composition's colour space: read and written in the same
+        // space, values do not change (no lifting of the darks between sRGB and BT.709)
         let opts: [CIImageOption: Any] = [.colorSpace: ins.colorSpace]
         let image = Self.compose(original: CIImage(cvPixelBuffer: ob, options: opts), copy: CIImage(cvPixelBuffer: cb, options: opts),
                                  instruction: ins, renderSize: size)
         context.render(image, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: ins.colorSpace)
-        // senza etichette il fotogramma verrebbe letto come sRGB e i colori cambierebbero rispetto al video
+        // without tags the frame would be read as sRGB and the colours would change from the video
         for (k, v) in ins.colorAttachments { CVBufferSetAttachment(out, k as CFString, v as CFString, .shouldPropagate) }
         request.finish(withComposedVideoFrame: out)
     }
 
     public func cancelAllPendingVideoCompositionRequests() {}
 
-    /// Il fotogramma composto. Core Image ha l'origine in basso a sinistra: le zone di `CompareLayout`
-    /// (origine in alto a sinistra) vengono capovolte qui.
+    /// The composed frame. Core Image has the origin at the bottom left: `CompareLayout`'s areas
+    /// (origin at the top left) are flipped here.
     static func compose(original: CIImage, copy: CIImage, instruction ins: ComparisonInstruction, renderSize: CGSize) -> CIImage {
         let s = ins.settings.snapshot
         let oriented = ins.orientedSize
         let vp = CompareLayout.viewport(source: oriented, zoom: s.zoom, center: s.center)
         let ciViewport = CGRect(x: vp.minX, y: oriented.height - vp.maxY, width: vp.width, height: vp.height)
 
-        /// Raddrizza, porta alla dimensione orientata, ingrandisce la zona e la mette nel riquadro `pane`.
+        /// Straightens, brings to the oriented size, magnifies the area and puts it in the `pane`.
         func place(_ img: CIImage, _ orientation: CGImagePropertyOrientation, in pane: CGRect) -> CIImage {
             var i = img.oriented(orientation)
             i = i.transformed(by: CGAffineTransform(translationX: -i.extent.minX, y: -i.extent.minY))
@@ -143,7 +143,7 @@ public class ComparisonCompositor: NSObject, AVVideoCompositing {
     }
 }
 
-/// Compositore per i video HDR: fotogrammi a 16 bit in virgola mobile, nessuna perdita delle luci oltre il bianco.
+/// Compositor for HDR videos: 16-bit floating-point frames, no loss of the highlights beyond white.
 public final class ComparisonCompositorHDR: ComparisonCompositor {
     override class var pixelFormat: OSType { kCVPixelFormatType_64RGBAHalf }
 }

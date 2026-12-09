@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Ricomprime un video in HEVC conservando metadati (data, GPS, make/model).
-uso: compress.py ORIG OUTDIR  -> stampa JSON con esito
+"""Re-compresses a video to HEVC keeping metadata (date, GPS, make/model).
+usage: compress.py ORIG OUTDIR  -> prints JSON with the outcome
 """
 import json, os, subprocess, sys
 
 orig, outdir = sys.argv[1], sys.argv[2]
-name = sys.argv[3] if len(sys.argv) > 3 else os.path.basename(orig)  # nome originale (es. IMG_1234.MOV)
+name = sys.argv[3] if len(sys.argv) > 3 else os.path.basename(orig)  # original name (e.g. IMG_1234.MOV)
 probe = json.loads(subprocess.check_output(
     ["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", "-show_format", orig]))
 v = next(s for s in probe["streams"] if s["codec_type"] == "video")
@@ -32,7 +32,7 @@ cmd = ["ffmpeg", "-y", "-v", "error", "-i", orig, "-map", "0:v:0", "-map", "0:a?
        "-movflags", "+faststart+use_metadata_tags"]
 cmd += ["-profile:v", "main10", "-pix_fmt", "p010le"] if ten_bit else ["-profile:v", "main", "-pix_fmt", "nv12"]
 subprocess.check_call(cmd + [out])
-# copia tutti i metadati QuickTime/Keys (data con fuso, GPS, make/model) dall'originale
+# copies every QuickTime/Keys metadata (date with time zone, GPS, make/model) from the original
 subprocess.check_call(["exiftool", "-q", "-overwrite_original", "-tagsFromFile", orig,
                        "-all:all", "-Keys:all", "-UserData:all", out])
 st = os.stat(orig); os.utime(out, (st.st_atime, st.st_mtime))

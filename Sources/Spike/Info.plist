@@ -21,8 +21,8 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Spike: importa i video compressi di test.</string>
+	<string>Spike: imports the compressed test videos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Spike: legge e scarica i video di test dalla libreria Foto.</string>
+	<string>Spike: reads and downloads the test videos from the Photos library.</string>
 </dict>
 </plist>

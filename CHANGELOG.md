@@ -1,49 +1,53 @@
 # Changelog
 
-## Non pubblicato
+## Unreleased
 
-- I video con metadati in formato non standard (riscritti da ffmpeg o simili, per esempio molti video scaricati dal web) non tornano tra quelli da comprimere a ogni giro: restano in Esclusi con questo motivo, con qualunque preset. Prima si scaricavano da iCloud e si scartavano di nuovo a ogni lavoro.
+- Videos with metadata in a non-standard format (rewritten by ffmpeg or similar tools, such as many videos downloaded from the web) no longer come back to the to-compress list on every run: they stay in Excluded with this reason, with any preset. Before, they were downloaded from iCloud and rejected again on every job.
+- The sample ranges used to choose and check the quality start and end exactly on a frame. A range starting a fraction of a microsecond before a frame (videos with a 1/1,000,000 s timescale, e.g. from ffmpeg) or in the gap before the first frame (some .mp4 files) paired the frames wrongly, and the video failed with "frames not aligned".
+- An iPhone timed metadata track with no samples and no metadata of its own (for example the video-orientation track when the orientation never changes) is left out of the copy: it carries nothing and AVAssetWriter can't write it. Before, the verification rejected these videos ("metadata tracks 3 vs 2"). Track ends and dates are now paired without empty tracks, so each copied track keeps its own end.
+- The verification step shown during compression follows the app's language (it always read "Verifica"). In Italian, counts of one original now read in the singular.
+- The repository is now in English: documentation, code comments, commit messages and tools. English is the app's source language, with Italian as a translation. The options of `tools/compare-metadata.py` are now `--registry`, `--values`, `--library` and `--all`.
 
 ## 0.2.0-beta.2
 
-- **Interfaccia in inglese.** L'app segue la lingua del Mac: italiano o inglese (per tutte le altre lingue, inglese). Si può scegliere la lingua solo per RollZipper in Impostazioni di Sistema → Generali → Lingua e regione → Applicazioni.
-- Le note sui video (motivi di salto, esiti delle verifiche) restano in italiano nel registro e si mostrano nella lingua dell'app; il rapporto diagnostico è sempre in inglese, per chi legge le segnalazioni.
-- Gli album creati dall'app in Foto e la cartella della prova in Filmati prendono il nome nella lingua dell'app ("RollZipper — Replaced Originals", "RollZipper — Test"). Gli album già creati si rinominano da soli quando cambia la lingua, ritrovati per identificativo: un album rinominato da te non si tocca. Alla prova successiva la cartella della prova precedente, se ha il nome nell'altra lingua, si elimina (contiene solo file dell'app).
-- I video saltati per risparmio insufficiente non tornano tra quelli da comprimere a ogni giro: restano in Esclusi con questo motivo. Scegliendo un preset che comprime di più di quello con cui sono stati provati (per esempio Risparmio dopo Bilanciata) tornano da comprimere.
+- **English interface.** The app follows your Mac's language: Italian or English (English for every other language). You can choose a language for RollZipper alone in System Settings → General → Language & Region → Applications.
+- Video notes (skip reasons, check results) are stored in Italian in the job registry and shown in the app's language; the diagnostic report is always in English, for whoever reads the reports.
+- The albums the app creates in Photos and the test folder in Movies are named in the app's language ("RollZipper — Replaced Originals", "RollZipper — Test"). Existing albums are renamed automatically when the language changes, found by identifier: an album you renamed yourself is left alone. On the next test run, the previous test folder is deleted if it has the other language's name (it contains only the app's files).
+- Videos skipped for insufficient savings no longer come back to the to-compress list on every run: they stay in Excluded with this reason. Choosing a preset that compresses more than the one they were tried with (for example Savings after Balanced) puts them back in the to-compress list.
 
 ## 0.2.0-beta.1
 
-Prima beta pubblica (SPEC §12, fase 2).
+First public beta (SPEC §12, phase 2).
 
-- Nuova interfaccia in stile macOS: barra laterale con Panoramica, Da comprimere, Esclusi, Prova, In corso, Completati e Originali da rivedere; colori dell'icona e, su macOS 26, materiale Liquid Glass (su macOS 14 e 15 un materiale traslucido equivalente).
-- Miniature dei video come in Foto, lette solo dalla cache locale (nessun download da iCloud). Dopo l'eliminazione dell'originale si vede la miniatura della copia.
-- In corso: griglia dei video del lotto con l'avanzamento di ciascuno. Completati: lavori raggruppati per lotto, con i video non compressi e il motivo.
-- Confronto originale/copia per i video della prova: affiancati o a tendina, zoom fino a 4× con spostamento, fotogramma per fotogramma, colore e HDR come nell'originale.
-- L'ultimo fotogramma della copia conserva la sua durata. Prima il codificatore ne inventava una (l'intervallo precedente o il frame rate nominale) e la verifica scartava circa un video su 200, soprattutto quelli a frame rate variabile. Se con i B-frame la durata cambia comunque, il video si ricodifica una volta senza riordino dei fotogrammi.
-- Analisi della libreria senza download, stima del risparmio, esclusioni automatiche (video modificati, slow motion, time-lapse, Cinema, Album condivisi).
-- Compressione HEVC con VideoToolbox, qualità scelta per video con pavimento per preset e soglie PSNR tarate sul VMAF.
-- Verifica di ogni copia: tracce, fotogrammi mostrati (anche con pre-roll nella edit list o l'ultimo fotogramma tagliato), colore/HDR, metadati del file e delle tracce (obiettivo, focale), tracce di metadati temporizzati dell'iPhone (orientamento, volti rilevati, Live Photo) con i loro legami, qualità; rilettura dei metadati da Foto.
-- La copia usa la stessa scala dei tempi dell'originale e ogni traccia finisce esattamente dove finisce nell'originale (anche quando il video è più corto del filmato o una traccia ha una scala dei tempi diversa).
-- Video senza etichette di colore (alcuni salvati dal web): la copia riceve quelle che i player gli attribuiscono già, senza convertire i pixel.
-- Geometria come l'originale: stessi pixel codificati, stesso rapporto dei pixel (video con pixel non quadrati, prima ricampionati e scartati dalla verifica) e stessa zona visibile (apertura pulita). La verifica controlla tutte e tre. Un'apertura dichiarata più grande dell'immagine non fa più chiudere l'app.
-- Il software che ha creato il file, quando è scritto in formato MP4 (es. Instagram), passa alla copia come voce software di QuickTime, con lo stesso testo.
-- La prova non importa più nulla in Foto (né in iCloud): copie e originali restano nella cartella "OSxPhotoCompressor — Prova" in Filmati per confrontarli, e la cartella si svuota a ogni nuova prova.
-- Date di creazione e modifica di filmato, tracce e media copiate dall'originale (prima erano quelle della compressione: in Foto l'ordine non cambiava, ma altri programmi le usano) e controllate dalla verifica.
-- Legami tra tracce copiati per tutte le tracce, compreso il ripiego dell'audio spaziale (APAC) sull'audio AAC.
-- `tools/confronta-metadati.py`: confronto indipendente di tutti i metadati con exiftool, per una coppia di file o per tutte le copie verificate (tracce confrontate per tipo).
-- Eliminazione degli originali verificati con un'unica conferma, ricontrollo al momento dell'eliminazione; modalità revisione manuale.
-- Registro dei lavori con ripresa dopo interruzione, pausa, lotti separati; le copie importate in Foto poco prima di una chiusura improvvisa vengono ritrovate e riverificate, senza duplicati.
-- Download da iCloud fermi da 3 minuti interrotti e riprovati; spazio su disco prenotato per ogni video (originale e copia, più 2 GB di margine), così il disco non si riempie.
-- Rapporto diagnostico anonimo e link per le segnalazioni; controllo aggiornamenti su GitHub (disattivabile).
+- New macOS-style interface: sidebar with Overview, To Compress, Excluded, Test, In Progress, Completed and Originals to Review; the icon's colours and, on macOS 26, the Liquid Glass material (an equivalent translucent material on macOS 14 and 15).
+- Video thumbnails as in Photos, read only from the local cache (no iCloud download). After the original is deleted, the copy's thumbnail is shown.
+- In Progress: a grid of the batch's videos with each one's progress. Completed: jobs grouped by batch, with the videos that were not compressed and why.
+- Original/copy comparison for test videos: side by side or with a wipe, zoom up to 4× with panning, frame by frame, colour and HDR as in the original.
+- The copy's last frame keeps its duration. Before, the encoder made one up (the previous interval or the nominal frame rate) and verification rejected about one video in 200, mostly variable frame rate ones. If the duration still changes with B-frames, the video is encoded once more without frame reordering.
+- Library analysis without downloads, savings estimate, automatic exclusions (edited videos, slow motion, time-lapse, Cinematic, Shared Albums).
+- HEVC compression with VideoToolbox, quality chosen per video with a per-preset floor and PSNR thresholds calibrated on VMAF.
+- Every copy is verified: tracks, displayed frames (including pre-roll in the edit list or a trimmed last frame), colour/HDR, file and track metadata (lens, focal length), iPhone timed metadata tracks (orientation, detected faces, Live Photo) with their links, quality; metadata read back from Photos.
+- The copy uses the original's timescale and every track ends exactly where it ends in the original (even when the video is shorter than the movie or a track has a different timescale).
+- Videos without colour tags (some saved from the web): the copy gets the tags players already assume, without converting pixels.
+- Geometry as in the original: same encoded pixels, same pixel aspect ratio (non-square pixel videos were resampled and rejected by verification before) and same visible area (clean aperture). Verification checks all three. An aperture declared larger than the picture no longer makes the app quit.
+- The software that created the file, when written in MP4 format (e.g. Instagram), is carried to the copy as a QuickTime software entry with the same text.
+- The test run no longer imports anything into Photos (or iCloud): copies and originals stay in the "OSxPhotoCompressor — Prova" folder in Movies for comparison, and the folder is emptied on every new test run.
+- Creation and modification dates of movie, tracks and media copied from the original (before they were the compression's: the order in Photos did not change, but other programs use them) and checked by verification.
+- Track links copied for every track, including the spatial audio (APAC) fallback to AAC audio.
+- `tools/compare-metadata.py`: independent comparison of all metadata with exiftool, for a pair of files or for every verified copy (tracks compared by type).
+- Verified originals deleted with a single confirmation, re-checked at deletion time; manual review mode.
+- Job registry with resume after interruption, pause, separate batches; copies imported into Photos shortly before a crash are found again and re-verified, without duplicates.
+- iCloud downloads stalled for 3 minutes are stopped and retried; disk space reserved for each video (original and copy, plus a 2 GB margin), so the disk never fills up.
+- Anonymous diagnostic report and link for reporting problems; update check on GitHub (can be turned off).
 
-### Limiti noti
+### Known limitations
 
-- **macOS 14 e 15:** l'interfaccia è stata provata solo su macOS 27. Se qualcosa non si vede bene, segnalalo.
-- **Libreria foto condivisa di iCloud:** macOS non dice alle app se un video ne fa parte; se la usi, scegli la revisione manuale.
-- **Titoli, didascalie e parole chiave scritti solo in Foto** non passano alla copia (PhotoKit li espone da macOS 27: previsto per una versione successiva).
-- **Conferma dell'eliminazione:** macOS applica l'eliminazione dopo la conferma senza un nuovo controllo dell'app. Se nel frattempo una copia sparisce, l'app lo segnala e l'originale si recupera da "Eliminati di recente", salvo spazio iCloud pieno (vedi sotto). Una modifica all'originale sincronizzata da iCloud proprio in quell'intervallo (data, luogo) non viene rilevata.
-- **Spazio iCloud pieno:** in questo caso Foto può eliminare subito gli elementi invece di tenerli 30 giorni in "Eliminati di recente". Vale anche per gli originali che elimini a mano dopo la revisione: se il tuo spazio iCloud è pieno, liberalo prima di eliminare.
-- **Video riscritti da altri programmi basati su ffmpeg** (circa lo 0,7 % in una libreria di prova) **o con metadati MP4 diversi dal software** (es. una data in formato ISO, circa lo 0,1 %): una copia .mov non saprebbe conservarli. L'app li riconosce prima di comprimerli e li esclude: il video resta com'è.
-- **Video con edit list multiple o rallentate** (rari, non prodotti da iPhone): la verifica dei fotogrammi usa una lettura decodificata meno precisa.
-- **Album "Originali sostituiti":** l'app lo ricontrolla a ogni analisi e ci tiene solo originali con una copia verificata, ma una copia cancellata da un altro dispositivo proprio mentre l'album si aggiorna può sfuggire: prima di eliminare l'album in blocco, apri un'ultima analisi.
-- **Più librerie di Foto:** se apri un'altra libreria con lavori in sospeso, l'app non modifica i lavori che non trova; non riprendere un lotto da una libreria diversa da quella in cui è nato. L'album "Originali sostituiti" viene ricontrollato solo nella libreria in cui l'app l'ha creato per ultimo.
+- **macOS 14 and 15:** the interface has only been tried on macOS 27. If something does not look right, please report it.
+- **iCloud Shared Photo Library:** macOS does not tell apps whether a video belongs to it; if you use one, choose manual review.
+- **Titles, captions and keywords typed only in Photos** are not carried to the copy (PhotoKit exposes them since macOS 27: planned for a later version).
+- **Deletion confirmation:** macOS applies the deletion after the confirmation without a new check by the app. If a copy disappears in the meantime, the app reports it and the original can be recovered from "Recently Deleted", unless iCloud storage is full (see below). A change to the original synced from iCloud in exactly that interval (date, place) is not detected.
+- **iCloud storage full:** in this case Photos may delete items right away instead of keeping them for 30 days in "Recently Deleted". This also applies to originals you delete by hand after review: if your iCloud storage is full, free some up before deleting.
+- **Videos rewritten by other ffmpeg-based programs** (about 0.7 % in a test library) **or with MP4 metadata other than the software** (e.g. a date in ISO format, about 0.1 %): a .mov copy could not keep them. The app recognises them before compressing and excludes them: the video stays as it is.
+- **Videos with multiple or slowed-down edit lists** (rare, not produced by iPhone): frame verification uses a less precise decoded read.
+- **"Replaced Originals" album:** the app re-checks it on every analysis and keeps only originals with a verified copy in it, but a copy deleted from another device while the album is being updated can slip through: before deleting the whole album, run one last analysis.
+- **Multiple Photos libraries:** if you open another library with pending jobs, the app does not change the jobs it cannot find; do not resume a batch from a library other than the one it started in. The "Replaced Originals" album is only re-checked in the library where the app last created it.

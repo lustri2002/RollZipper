@@ -3,7 +3,7 @@ import XCTest
 
 final class QualitySearchTests: XCTestCase {
 
-    /// Modello sintetico: PSNR cresce linearmente con q, byte/s esponenziali (come VideoToolbox).
+    /// Synthetic model: PSNR grows linearly with q, bytes/s exponentially (like VideoToolbox).
     private func model(psnrAt: @escaping (Double) -> Double) -> (Double) async throws -> (QualityMeasurement, Double) {
         { q in
             let p = psnrAt(q)
@@ -12,7 +12,7 @@ final class QualitySearchTests: XCTestCase {
     }
 
     func testFindsLowestPassingQualityWhenStartPasses() async throws {
-        // obiettivo 39/36: soddisfatto da q >= 0.55 circa (PSNR = 25 + 25q)
+        // target 39/36: met from about q >= 0.55 (PSNR = 25 + 25q)
         let s = QualitySearch(target: QualityTarget(minMeanPSNR: 39, minLowPSNR: 36), start: 0.70)
         let r = try await s.run(durationSeconds: 10, evaluate: model { 25 + 25 * $0 })
         XCTAssertTrue(s.target.isMet(by: r.measurement))
@@ -29,7 +29,7 @@ final class QualitySearchTests: XCTestCase {
     }
 
     func testNeverGoesBelowFloor() async throws {
-        // PSNR altissimo ovunque: senza pavimento scenderebbe fino a 0.20
+        // very high PSNR everywhere: without the floor it would go down to 0.20
         var s = QualitySearch(target: QualityTarget(minMeanPSNR: 30, minLowPSNR: 28), start: 0.58)
         s.lowerBound = QualityStart.floor(preset: .balanced, hdr: false)
         let r = try await s.run(durationSeconds: 10, evaluate: model { 40 + 10 * $0 })
@@ -60,9 +60,9 @@ final class QualitySearchTests: XCTestCase {
 
 final class FrameComparatorTests: XCTestCase {
     func testSummaryAveragesInMSEDomain() {
-        // un fotogramma pessimo deve pesare più di una media aritmetica in dB
+        // a very bad frame must weigh more than in an arithmetic mean in dB
         let m = FrameComparator.summarize([50, 50, 50, 20], frames: 4)
-        // media in MSE: 10·log10(4 / (3·1e-5 + 1e-2)) ≈ 26,0 dB; la media aritmetica in dB darebbe 42,5
+        // mean in MSE: 10·log10(4 / (3·1e-5 + 1e-2)) ≈ 26.0 dB; the arithmetic mean in dB would give 42.5
         XCTAssertEqual(m.meanPSNR, 26.0, accuracy: 0.05)
         XCTAssertEqual(m.minPSNR, 20)
     }
@@ -87,7 +87,7 @@ final class FrameComparatorTests: XCTestCase {
             CVPixelBufferUnlockBaseAddress(b, [])
             return b
         }
-        // errore costante 10 → MSE 100 → PSNR = 10·log10(255²/100) ≈ 28,13 dB
+        // constant error 10 → MSE 100 → PSNR = 10·log10(255²/100) ≈ 28.13 dB
         XCTAssertEqual(try FrameComparator.lumaPSNR(try make(100), try make(110)), 28.13, accuracy: 0.01)
     }
 }
@@ -138,7 +138,7 @@ final class JobStoreTests: XCTestCase {
 
         let s2 = JobStore(url: url)
         let pending = await s2.pending().map(\.originalId)
-        XCTAssertEqual(pending, ["A/L0/001"], "un lavoro interrotto torna in coda")
+        XCTAssertEqual(pending, ["A/L0/001"], "an interrupted job goes back into the queue")
         let produced = await s2.producedIdentifiers()
         XCTAssertEqual(produced, ["N/L0/001"])
         let saved = await s2.job("B/L0/001")?.savedBytes
@@ -157,7 +157,7 @@ final class JobStoreTests: XCTestCase {
         try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "tutto", settings: PipelineSettings())
         let j = await s.job("A/L0/001")
         XCTAssertEqual(j?.state, .verified)
-        // verificato in prova → adottato dal lotto definitivo, senza ricodificare
+        // verified in a test → adopted by the final batch, without re-encoding
         XCTAssertEqual(j?.batch, "tutto")
         let v = await s.verified(batch: "tutto").count
         XCTAssertEqual(v, 1)
@@ -165,24 +165,24 @@ final class JobStoreTests: XCTestCase {
 
     private func tmpURL() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent("jobs-\(UUID().uuidString).json") }
 
-    /// Una copia di prova sotto il preset del lavoro definitivo non viene adottata: si ricomprime.
+    /// A test copy below the preset of the final job is not adopted: it is re-compressed.
     func testTestCopyBelowNewPresetIsRecompressed() async throws {
         let url = tmpURL(); defer { try? FileManager.default.removeItem(at: url) }
         let s = JobStore(url: url)
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "prova", settings: .test)
         try await s.update("A/L0/001") {
             $0.state = .verified; $0.newId = "N/L0/001"
-            $0.quality = 0.52; $0.meanPSNR = 37; $0.lowPSNR = 34.5; $0.wasHDR = false   // da "Massimo risparmio"
+            $0.quality = 0.52; $0.meanPSNR = 37; $0.lowPSNR = 34.5; $0.wasHDR = false   // from "Savings"
         }
         var maximum = PipelineSettings(); maximum.preset = .maximum
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "tutto", settings: maximum)
         let j = await s.job("A/L0/001")
         XCTAssertEqual(j?.state, JobState.pending)
-        XCTAssertNil(j?.newId, "la copia di prova non va riusata né eliminata")
+        XCTAssertNil(j?.newId, "the test copy must be neither reused nor deleted")
     }
 
-    /// Una copia di prova di una versione precedente (senza metadati di traccia) non viene mai adottata,
-    /// anche se la qualità basta: si archivia e si ricomprime. Una copia della versione attuale sì.
+    /// A test copy from an earlier version (without track metadata) is never adopted,
+    /// even if its quality is enough: it is archived and re-compressed. A copy from the current version is.
     func testOldFormatTestCopyIsNeverAdopted() async throws {
         let url = tmpURL(); defer { try? FileManager.default.removeItem(at: url) }
         let s = JobStore(url: url)
@@ -197,12 +197,12 @@ final class JobStoreTests: XCTestCase {
         let old = await s.job("A/L0/001"), cur = await s.job("B/L0/001")
         XCTAssertEqual(old?.state, .pending)
         XCTAssertNil(old?.newId)
-        XCTAssertEqual(old?.archivedCopyIds, ["NA/L0/001"], "la vecchia copia resta archiviata, mai trattata come originale")
+        XCTAssertEqual(old?.archivedCopyIds, ["NA/L0/001"], "the old copy stays archived, never treated as an original")
         XCTAssertEqual(cur?.state, .verified)
         XCTAssertEqual(cur?.newId, "NB/L0/001")
     }
 
-    /// Pulizia e coda di un lotto non toccano gli altri lotti.
+    /// Cleanup and queue of one batch don't touch the other batches.
     func testBatchesAreIsolated() async throws {
         let url = tmpURL(); defer { try? FileManager.default.removeItem(at: url) }
         let s = JobStore(url: url)
@@ -217,7 +217,7 @@ final class JobStoreTests: XCTestCase {
         XCTAssertTrue(p.isEmpty)
     }
 
-    /// Un fallimento rientra in coda conservando l'id della copia già creata.
+    /// A failure goes back into the queue keeping the id of the copy already created.
     func testRetryKeepsCreatedCopy() async throws {
         let url = tmpURL(); defer { try? FileManager.default.removeItem(at: url) }
         let s = JobStore(url: url)
@@ -229,7 +229,7 @@ final class JobStoreTests: XCTestCase {
         XCTAssertEqual(j?.newId, "N/L0/001")
     }
 
-    /// Un video si può prendere in carico una sola volta.
+    /// A video can be taken on only once.
     func testClaimIsExclusive() async throws {
         let url = tmpURL(); defer { try? FileManager.default.removeItem(at: url) }
         let s = JobStore(url: url)
@@ -239,7 +239,7 @@ final class JobStoreTests: XCTestCase {
         XCTAssertTrue(first); XCTAssertFalse(second)
     }
 
-    /// Se il salvataggio fallisce, la memoria non cambia.
+    /// If saving fails, memory does not change.
     func testFailedSaveDoesNotChangeMemory() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ro-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -249,12 +249,12 @@ final class JobStoreTests: XCTestCase {
         }
         let s = JobStore(url: dir.appendingPathComponent("jobs.json"))
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
-        do { try await s.enqueue([("A/L0/001", "a", 1)], batch: "b1", settings: PipelineSettings()); XCTFail("doveva fallire") } catch {}
+        do { try await s.enqueue([("A/L0/001", "a", 1)], batch: "b1", settings: PipelineSettings()); XCTFail("should have failed") } catch {}
         let n = await s.all().count
         XCTAssertEqual(n, 0)
     }
 
-    /// Un registro illeggibile non viene sovrascritto: è messo da parte e segnalato.
+    /// An unreadable registry is not overwritten: it is set aside and reported.
     func testCorruptRegistryIsSetAside() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("bad-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -281,7 +281,7 @@ final class JobStoreBatchTests: XCTestCase {
         return d.appendingPathComponent("jobs.json")
     }
 
-    /// Un verificato di un lavoro definitivo (es. in revisione manuale) non entra nella pulizia di un altro lavoro.
+    /// A verified job of a final run (e.g. in manual review) is not included in another job's cleanup.
     func testVerifiedFromDefinitiveRunIsNotAdopted() async throws {
         let s = JobStore(url: tmpURL())
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "manuale", settings: .manual)
@@ -291,7 +291,7 @@ final class JobStoreBatchTests: XCTestCase {
         XCTAssertTrue(v.isEmpty)
     }
 
-    /// La ripresa usa le impostazioni salvate del lotto, anche dopo il riavvio.
+    /// Resuming uses the batch's saved settings, even after a restart.
     func testResumeUsesSavedBatchSettings() async throws {
         let url = tmpURL()
         let s1 = JobStore(url: url)
@@ -303,7 +303,7 @@ final class JobStoreBatchTests: XCTestCase {
         XCTAssertEqual(r?.preset, .maximum)
     }
 
-    /// Un video spostato da un lavoro definitivo a una prova diventa di prova.
+    /// A video moved from a final job to a test becomes a test video.
     func testPendingMovedToTestBecomesTest() async throws {
         let s = JobStore(url: tmpURL())
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "def", settings: PipelineSettings())
@@ -313,7 +313,7 @@ final class JobStoreBatchTests: XCTestCase {
         XCTAssertEqual(j?.batch, "prova")
     }
 
-    /// Un lotto con un video ancora "running" non è concluso.
+    /// A batch with a video still "running" is not finished.
     func testBatchWithRunningJobIsNotFinished() async throws {
         let s = JobStore(url: tmpURL())
         try await s.enqueue([("A/L0/001", "a", 1), ("B/L0/001", "b", 1)], batch: "b1", settings: PipelineSettings())
@@ -326,7 +326,7 @@ final class JobStoreBatchTests: XCTestCase {
         XCTAssertTrue(f2)
     }
 
-    /// Lavoro definitivo concluso ma pulizia mai eseguita (pausa all'ultimo istante): si riprende anche dopo il riavvio.
+    /// Final job finished but cleanup never run (paused at the last moment): it resumes even after a restart.
     func testFinishedBatchWithPendingCleanupIsResumable() async throws {
         let url = tmpURL()
         let s1 = JobStore(url: url)
@@ -338,10 +338,10 @@ final class JobStoreBatchTests: XCTestCase {
         await s2.markCleanupDone(batch: "b1")
         let s3 = JobStore(url: url)
         let r3 = await s3.resumableBatch()
-        XCTAssertNil(r3, "pulizia eseguita: niente da riprendere")
+        XCTAssertNil(r3, "cleanup done: nothing to resume")
     }
 
-    /// Una copia di prova sostituita da una ricompressione resta esclusa dalla scansione (mai trattata come originale).
+    /// A test copy replaced by a re-compression stays excluded from the scan (never treated as an original).
     func testArchivedTestCopyStaysExcluded() async throws {
         let s = JobStore(url: tmpURL())
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "prova", settings: .test)
@@ -361,20 +361,60 @@ final class JobStoreBatchTests: XCTestCase {
     }
 }
 
+/// Sample ranges start and end on the start of a displayed frame: a boundary inside a frame leaves a
+/// sliver of it (even 1 µs) that the encoded sample doesn't reproduce.
+final class SampleRangeAlignmentTests: XCTestCase {
+    private func frames(_ n: Int, first: Int64, step: Double, timescale: CMTimeScale) -> [CMTime] {
+        (0..<n).map { CMTime(value: first + Int64((Double($0) * step).rounded()), timescale: timescale) }
+    }
+
+    /// 30 fps video with a 1/1,000,000 timescale: the nominal start (6100/600 s) falls 0.33 µs before a frame.
+    func testRangeStartsOnTheFrameInsteadOfASliverOfThePreviousOne() {
+        let starts = frames(730, first: 0, step: 1_000_000 / 30.0, timescale: 1_000_000)
+        let nominal = SampleRanges.make(duration: 24.334)
+        XCTAssertEqual(nominal[1].start, CMTime(value: 6100, timescale: 600))
+        let r = SampleRanges.aligned(nominal, toFrameStarts: starts, end: CMTime(value: 24_333_333, timescale: 1_000_000))
+        XCTAssertEqual(r[1].start, CMTime(value: 10_166_667, timescale: 1_000_000))
+        XCTAssertEqual(r[1].end, CMTime(value: 14_166_667, timescale: 1_000_000))
+        XCTAssertEqual(r.count, 3)
+    }
+
+    /// First frame at 0.0667 s: the range starts there, not in the gap before it.
+    func testRangeSkipsTheGapBeforeTheFirstFrame() {
+        let starts = frames(91, first: 1024, step: 512, timescale: 15360)
+        let nominal = SampleRanges.make(duration: 3.067318)
+        XCTAssertEqual(nominal.count, 1)
+        let r = SampleRanges.aligned(nominal, toFrameStarts: starts, end: CMTime(value: 47_115, timescale: 15360))
+        XCTAssertEqual(r[0].start, CMTime(value: 1024, timescale: 15360))
+        XCTAssertEqual(r[0].end, CMTime(value: 1024 + 512 * 90, timescale: 15360), "ends on the start of the last frame")
+    }
+
+    /// A range ending past the last frame ends at the end of the video; without frames it stays as it is.
+    func testRangePastTheLastFrameEndsAtTheVideoEndAndNoFramesKeepsIt() {
+        let starts = frames(10, first: 0, step: 20, timescale: 600)
+        let end = CMTime(value: 200, timescale: 600)
+        let past = CMTimeRange(start: CMTime(value: 150, timescale: 600), duration: CMTime(value: 300, timescale: 600))
+        let r = SampleRanges.aligned([past], toFrameStarts: starts, end: end)
+        XCTAssertEqual(r[0].start, CMTime(value: 160, timescale: 600))
+        XCTAssertEqual(r[0].end, end)
+        XCTAssertEqual(SampleRanges.aligned([past], toFrameStarts: [], end: end), [past])
+    }
+}
+
 final class QualitySearchBoundsTests: XCTestCase {
-    /// Tre insuccessi non devono sprecare la quarta prova: l'ultimo passo si ferma al tetto.
+    /// Three failures must not waste the fourth trial: the last step stops at the ceiling.
     func testLastStepIsClampedToUpperBound() async throws {
         var s = QualitySearch(target: QualityTarget(minMeanPSNR: 40, minLowPSNR: 0), start: 0.58)
         s.lowerBound = 0.58
-        // soddisfatto solo da q >= 0.89
+        // satisfied only by q >= 0.89
         let r = try await s.run(durationSeconds: 1) { q in
             (QualityMeasurement(frames: 10, meanPSNR: q >= 0.89 ? 41 : 30, lowPSNR: 30, minPSNR: 30), 1)
         }
-        XCTAssertTrue(s.target.isMet(by: r.measurement), "prove: \(r.trials.map(\.quality))")
+        XCTAssertTrue(s.target.isMet(by: r.measurement), "trials: \(r.trials.map(\.quality))")
         XCTAssertEqual(r.quality, 0.90, accuracy: 0.001)
     }
 
-    /// Partendo sopra il pavimento, la discesa arriva esattamente al pavimento.
+    /// Starting above the floor, the descent lands exactly on the floor.
     func testDescentReachesFloor() async throws {
         var s = QualitySearch(target: QualityTarget(minMeanPSNR: 0, minLowPSNR: 0), start: 0.58)
         s.lowerBound = 0.52
@@ -384,7 +424,7 @@ final class QualitySearchBoundsTests: XCTestCase {
 }
 
 final class LocalizationTests: XCTestCase {
-    /// Album dell'app rinominati nella lingua dell'app; mai un album che l'utente ha rinominato.
+    /// The app's albums renamed into the app's language; never an album the user renamed.
     func testAppAlbumsFollowLanguage() {
         let key = OriginalsCleaner.reviewAlbumTitle
         XCTAssertEqual(LegacyName.renamedTitle(current: "RollZipper — Originali sostituiti", key: key, english: true), "RollZipper — Replaced Originals")
@@ -395,9 +435,9 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(OriginalsCleaner.displayTitle(OriginalsCleaner.testAlbumTitle, english: true), "RollZipper — Test")
     }
 
-    /// Ogni testo del catalogo ha l'italiano e l'inglese. L'italiano va scritto anche se uguale alla chiave:
-    /// la lingua di ripiego dell'app è l'inglese, e senza la tabella italiana macOS mostrerebbe l'inglese
-    /// anche a chi usa l'app in italiano.
+    /// Every catalog text has Italian and English. Italian must be written even if equal to the key:
+    /// the app's fallback language is English, and without the Italian table macOS would show English
+    /// even to people using the app in Italian.
     func testStringCatalogIsComplete() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../Sources/App/Localizable.xcstrings").standardizedFileURL
@@ -406,12 +446,12 @@ final class LocalizationTests: XCTestCase {
         XCTAssertGreaterThan(strings.count, 100)
         for (key, entry) in strings where entry["shouldTranslate"] as? Bool != false {
             let locs = entry["localizations"] as? [String: Any] ?? [:]
-            for lang in ["it", "en"] { XCTAssertNotNil(locs[lang], "\(lang) mancante: \(key)") }
-            XCTAssertNil(entry["extractionState"].flatMap { $0 as? String == "stale" ? $0 : nil }, "testo non più usato: \(key)")
+            for lang in ["it", "en"] { XCTAssertNotNil(locs[lang], "\(lang) missing: \(key)") }
+            XCTAssertNil(entry["extractionState"].flatMap { $0 as? String == "stale" ? $0 : nil }, "text no longer used: \(key)")
         }
     }
 
-    /// Le note restano in italiano nel registro e si traducono intere quando si mostrano.
+    /// Notes stay Italian in the registry and are translated whole when shown.
     func testNotesTranslateToEnglish() {
         let cases = [
             ("risparmio insufficiente (87 % dell'originale)", "not enough savings (87% of the original)"),
@@ -432,7 +472,7 @@ final class LocalizationTests: XCTestCase {
         for (it, en) in cases { XCTAssertEqual(NoteText.english(it), en) }
     }
 
-    /// Ogni nota fissa scritta dall'app ha una traduzione: nessuna parola italiana resta nel testo inglese.
+    /// Every fixed note written by the app has a translation: no Italian word remains in the English text.
     func testFixedNotesLeaveNoItalian() {
         let notes = [PipelineError.assetMissing.description, PipelineError.verification("ordine delle tracce diverso").description,
                      PipelineError.verification("rotazione diversa").description,
@@ -546,13 +586,13 @@ final class InterruptedTestCopyTests: XCTestCase {
         try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "prova", settings: .test)
         _ = try await s.claim("A/L0/001")
         try await s.update("A/L0/001") { $0.newId = "COPIA/L0/001"; $0.quality = 0.52; $0.meanPSNR = 40; $0.lowPSNR = 37; $0.wasHDR = false; $0.state = .failed }
-        var max = PipelineSettings.test; max.preset = .maximum   // anche una nuova prova con preset più alto
+        var max = PipelineSettings.test; max.preset = .maximum   // also a new test with a higher preset
         try await s.enqueue([("A/L0/001", "IMG_1.MOV", 1000)], batch: "tutto", settings: max)
         let j = await s.job("A/L0/001")
         XCTAssertNil(j?.newId)
         XCTAssertEqual(j?.archivedCopyIds, ["COPIA/L0/001"])
         XCTAssertEqual(j?.state, JobState.pending)
-        XCTAssertEqual(j?.isTest, true)   // la nuova esecuzione è anch'essa una prova
+        XCTAssertEqual(j?.isTest, true)   // the new run is a test too
     }
 
     func testUnverifiedTestCopyIsArchivedWhenMovingToDefinitiveRun() async throws {
@@ -578,7 +618,7 @@ final class RobustnessTests: XCTestCase {
         let r1 = await b.reservedBytes
         XCTAssertEqual(r1, 800)
         await b.release(800)
-        do { try await b.reserve(950); XCTFail("doveva fallire") } catch PipelineError.noDiskSpace(let n) {
+        do { try await b.reserve(950); XCTFail("should have failed") } catch PipelineError.noDiskSpace(let n) {
             XCTAssertEqual(n, 50)                          // 950 + 100 - 1000
         }
     }
@@ -589,7 +629,7 @@ final class RobustnessTests: XCTestCase {
         let waiter = Task { try await b.reserve(600, pollNanoseconds: 10_000_000) }
         try await Task.sleep(nanoseconds: 50_000_000)
         let r1 = await b.reservedBytes
-        XCTAssertEqual(r1, 700)                            // il secondo aspetta
+        XCTAssertEqual(r1, 700)                            // the second one waits
         await b.release(700)
         try await waiter.value
         let r2 = await b.reservedBytes
@@ -616,12 +656,12 @@ final class RobustnessTests: XCTestCase {
         let a = await s.job("A/L0/001")
         XCTAssertEqual(a?.newId, "COPIA-A/L0/001")
         XCTAssertEqual(a?.quality, 0.6)
-        XCTAssertEqual(a?.state, .pending)                  // da riverificare, non da ricodificare
+        XCTAssertEqual(a?.state, .pending)                  // to verify again, not to encode again
         let b = await s.job("B/L0/001")
-        XCTAssertNil(b?.newId)                              // commit mai avvenuto: nessun collegamento
+        XCTAssertNil(b?.newId)                              // commit never happened: no link
         XCTAssertTrue(journal.entries().isEmpty)
         let produced = await s.producedIdentifiers()
-        XCTAssertTrue(produced.contains("COPIA-A/L0/001"))  // esclusa dalle scansioni successive
+        XCTAssertTrue(produced.contains("COPIA-A/L0/001"))  // excluded from later scans
     }
 
     func testRecoverImportsKeepsPreviousCopyArchived() async throws {
@@ -690,7 +730,7 @@ final class RobustnessTests: XCTestCase {
         XCTAssertTrue(CompressionPipeline.geometryDiffers(info(640, 1136, par: [639, 640]), info(640, 1136)))
         XCTAssertFalse(CompressionPipeline.geometryDiffers(info(1920, 1080), info(1920, 1080, par: nil)))
         XCTAssertTrue(CompressionPipeline.geometryDiffers(info(1920, 1080, clap: ["Width": 1916, "Height": 1080]), info(1920, 1080)))
-        // apertura più larga dell'immagine (607 su 606): i player mostrano tutto, equivale a nessuna
+        // aperture wider than the picture (607 on 606): players show everything, same as none
         let wide = info(606, 1080, clap: ["Width": 607, "Height": 1080, "HorizontalOffset": 0, "VerticalOffset": 0])
         XCTAssertNil(VideoTranscoder.effectiveCleanAperture(wide))
         XCTAssertFalse(CompressionPipeline.geometryDiffers(wide, info(606, 1080)))
@@ -699,8 +739,8 @@ final class RobustnessTests: XCTestCase {
         XCTAssertFalse(VideoTranscoder.cleanApertureFits(["Width": 607, "Height": 1080], width: 606, height: 1080))
     }
 
-    /// Prova locale: lo stato "verificato in locale" non rende mai eliminabile l'originale, la prova
-    /// successiva sceglie altri video e il lavoro definitivo lo rimette in coda (in Foto non c'è nessuna copia).
+    /// Local test: the "verified locally" state never makes the original deletable, the next
+    /// test picks other videos and the final job puts it back in the queue (there is no copy in Photos).
     func testLocalTestNeverMakesOriginalsDeletable() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("jobs-\(UUID().uuidString).json"); defer { try? FileManager.default.removeItem(at: url) }
         let s = JobStore(url: url)
@@ -722,8 +762,8 @@ final class RobustnessTests: XCTestCase {
         XCTAssertNil(j?.localCopyPath)
     }
 
-    /// Cartella della prova: originale col suo nome, copia "— compresso", numerati se il nome c'è già;
-    /// svuotarla toglie tutto il contenuto.
+    /// Test folder: original with its name, copy "— compresso", numbered if the name is already there;
+    /// emptying it removes all the content.
     func testLocalTestFolderNamesAndEmptying() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("prova-\(UUID().uuidString)")
@@ -750,8 +790,8 @@ final class RobustnessTests: XCTestCase {
         XCTAssertEqual(english.copy.lastPathComponent, "IMG_1 — compressed.MOV")
     }
 
-    /// Cartella della prova nelle due lingue: si ritrova quella che c'è; una nuova prova usa la lingua
-    /// dell'app ed elimina quella dell'altra lingua, senza toccare il resto di Filmati.
+    /// Test folder in both languages: the existing one is found; a new test uses the app's
+    /// language and deletes the other language's one, without touching the rest of Movies.
     func testLocalTestFolderFollowsLanguage() throws {
         let fm = FileManager.default
         let movies = fm.temporaryDirectory.appendingPathComponent("filmati-\(UUID().uuidString)")
@@ -759,25 +799,25 @@ final class RobustnessTests: XCTestCase {
         let it = movies.appendingPathComponent("RollZipper — Prova"), en = movies.appendingPathComponent("RollZipper — Test")
         let mine = movies.appendingPathComponent("Vacanze")
         try fm.createDirectory(at: mine, withIntermediateDirectories: true)
-        // nessuna cartella: quella della lingua dell'app
+        // no folder: the one in the app's language
         XCTAssertEqual(CompressionPipeline.localTestFolder(in: movies, english: true).lastPathComponent, en.lastPathComponent)
-        // prova fatta in italiano, app ora in inglese: si mostra la cartella italiana
+        // test run in Italian, app now in English: the Italian folder is shown
         try fm.createDirectory(at: it, withIntermediateDirectories: true)
         try Data("x".utf8).write(to: it.appendingPathComponent("IMG_1.MOV"))
         XCTAssertEqual(CompressionPipeline.localTestFolder(in: movies, english: true).lastPathComponent, it.lastPathComponent)
-        // nuova prova in inglese: cartella inglese vuota, quella italiana eliminata, il resto intatto
+        // new test in English: English folder empty, Italian one deleted, the rest intact
         let folder = try CompressionPipeline.newLocalTestFolder(in: movies, english: true)
         XCTAssertEqual(folder.lastPathComponent, en.lastPathComponent)
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: folder.path), [".rollzipper-prova"])
         XCTAssertFalse(fm.fileExists(atPath: it.path))
         XCTAssertTrue(fm.fileExists(atPath: mine.path))
         XCTAssertEqual(CompressionPipeline.localTestFolder(in: movies, english: true).lastPathComponent, en.lastPathComponent)
-        // la cartella nuova è contrassegnata: tornando all'italiano si elimina
+        // the new folder is marked: switching back to Italian deletes it
         _ = try CompressionPipeline.newLocalTestFolder(in: movies, english: false)
         XCTAssertFalse(fm.fileExists(atPath: en.path))
     }
 
-    /// Una cartella dell'utente con il nome inglese della prova non si svuota né si elimina mai.
+    /// A user folder with the test's English name is never emptied or deleted.
     func testUserFolderWithTestNameIsNeverDeleted() throws {
         let fm = FileManager.default
         let movies = fm.temporaryDirectory.appendingPathComponent("filmati-\(UUID().uuidString)")
@@ -785,16 +825,16 @@ final class RobustnessTests: XCTestCase {
         let en = movies.appendingPathComponent("RollZipper — Test")
         try fm.createDirectory(at: en, withIntermediateDirectories: true)
         try Data("mio".utf8).write(to: en.appendingPathComponent("video.mov"))
-        // app in italiano: la cartella inglese dell'utente resta
+        // app in Italian: the user's English folder stays
         _ = try CompressionPipeline.newLocalTestFolder(in: movies, english: false)
         XCTAssertTrue(fm.fileExists(atPath: en.appendingPathComponent("video.mov").path))
-        // app in inglese: la prova si rifiuta di partire
+        // app in English: the test refuses to start
         XCTAssertThrowsError(try CompressionPipeline.checkNewLocalTestFolder(in: movies, english: true))
         XCTAssertThrowsError(try CompressionPipeline.newLocalTestFolder(in: movies, english: true))
         XCTAssertTrue(fm.fileExists(atPath: en.appendingPathComponent("video.mov").path))
     }
 
-    /// Metadati che una copia .mov perderebbe: chiavi ffmpeg (`itsk/`) e chiavi ISO tranne il software.
+    /// Metadata a .mov copy would lose: ffmpeg keys (`itsk/`) and ISO keys except the software.
     func testUnportableMetadataDetection() {
         func item(_ key: String, _ space: AVMetadataKeySpace) -> AVMetadataItem {
             let m = AVMutableMetadataItem()
@@ -820,7 +860,7 @@ final class FrameTimingTests: XCTestCase {
         XCTAssertNil(CompressionPipeline.frameTimingDifference(a, a))
     }
 
-    /// Solo l'ultimo fotogramma dura diversamente: è il caso che si ritenta senza riordino dei fotogrammi.
+    /// Only the last frame has a different duration: the case retried without frame reordering.
     func testOnlyLastFrameDurationIsRecognized() {
         let d = CompressionPipeline.frameTimingDifference(frames([0.033, 0.033, 0.06]), frames([0.033, 0.033, 0.03]))
         XCTAssertEqual(d, .duration(index: 2, copy: 0.03, original: 0.06, isLast: true))
@@ -842,7 +882,7 @@ final class FrameTimingTests: XCTestCase {
 }
 
 final class HoldLastFrameTests: XCTestCase {
-    /// I fotogrammi escono con un passo di ritardo; alla fine resta l'ultimo, da ritoccare.
+    /// Frames come out one step late; at the end the last one remains, to be adjusted.
     func testFramesAreDelayedByOneAndTheLastIsKept() {
         var h = HoldLastFrame<String>()
         XCTAssertEqual(h.push("A", isFrame: true), [])
@@ -851,8 +891,8 @@ final class HoldLastFrameTests: XCTestCase {
         XCTAssertNil(h.finish())
     }
 
-    /// Un marcatore non scavalca mai il fotogramma tenuto da parte; dopo un marcatore finale non c'è un
-    /// "ultimo fotogramma" da ritoccare (la sua durata la definisce il marcatore).
+    /// A marker never jumps over the frame held back; after a final marker there is no
+    /// "last frame" to adjust (its duration is defined by the marker).
     func testMarkerFlushesTheHeldFrameFirst() {
         var h = HoldLastFrame<String>()
         _ = h.push("A", isFrame: true)
@@ -862,7 +902,7 @@ final class HoldLastFrameTests: XCTestCase {
     }
 }
 
-/// Dati creati quando l'app si chiamava OSxPhotoCompressor: registro e preferenze non vanno persi.
+/// Data created when the app was called OSxPhotoCompressor: registry and preferences must not be lost.
 final class LegacyNameTests: XCTestCase {
     private var base: URL!
     override func setUpWithError() throws {
@@ -902,8 +942,8 @@ final class LegacyNameTests: XCTestCase {
         try write("altro", "RollZipper/batches.json")
         XCTAssertEqual(LegacyName.supportDirectory(in: base, newName: "RollZipper").lastPathComponent, "RollZipper")
         XCTAssertEqual(read("RollZipper/jobs.json"), "registro")
-        XCTAssertEqual(read("RollZipper/batches.json"), "altro", "un file già presente nella nuova non si sovrascrive")
-        XCTAssertEqual(read("OSxPhotoCompressor/batches.json"), "lotti", "e quello della vecchia resta dov'è")
+        XCTAssertEqual(read("RollZipper/batches.json"), "altro", "a file already in the new folder is not overwritten")
+        XCTAssertEqual(read("OSxPhotoCompressor/batches.json"), "lotti", "and the old folder's one stays where it is")
     }
 
     func testLegacyTestAlbumTitleIsRenamedInSavedBatch() throws {
@@ -929,10 +969,10 @@ final class LegacyNameTests: XCTestCase {
         LegacyName.migrateDefaults(to: d, from: legacy)
         XCTAssertEqual(d.dictionary(forKey: "technicalAlbumIds") as? [String: String],
                        [OriginalsCleaner.reviewAlbumTitle: "ALBUM-1", OriginalsCleaner.testAlbumTitle: "ALBUM-NUOVO"],
-                       "gli album mancanti si aggiungono, quelli già creati col nome nuovo restano")
+                       "missing albums are added, those already created under the new name stay")
         XCTAssertEqual(d.object(forKey: "controllaAggiornamenti") as? Bool, false)
-        XCTAssertEqual(d.object(forKey: "giaImpostato") as? Bool, false, "un valore già presente non si sovrascrive")
-        // seconda volta: niente da ricopiare, anche se nel frattempo il valore è cambiato
+        XCTAssertEqual(d.object(forKey: "giaImpostato") as? Bool, false, "a value already present is not overwritten")
+        // second time: nothing to copy again, even if the value changed in the meantime
         d.set(true, forKey: "controllaAggiornamenti")
         LegacyName.migrateDefaults(to: d, from: legacy)
         XCTAssertEqual(d.object(forKey: "controllaAggiornamenti") as? Bool, true)
@@ -950,8 +990,8 @@ final class LegacyNameTests: XCTestCase {
     }
 }
 
-/// Video saltati per risparmio insufficiente: non tornano tra quelli da comprimere a ogni giro,
-/// finché non si sceglie un preset che comprime di più di quello con cui sono stati provati.
+/// Videos skipped for insufficient savings: they don't come back to the to-compress list on every run,
+/// until a preset that compresses more than the one they were tried with is chosen.
 final class RememberedSkipTests: XCTestCase {
     private func tmpURL() -> URL {
         let d = FileManager.default.temporaryDirectory.appendingPathComponent("js-\(UUID().uuidString)")
@@ -974,11 +1014,11 @@ final class RememberedSkipTests: XCTestCase {
         let maximum = await s.notWorthItIdentifiers(preset: .maximum)
         let lighter = await s.notWorthItIdentifiers(preset: .maxSavings)
         XCTAssertEqual(balanced, ["A/L0/001"])
-        XCTAssertEqual(maximum, ["A/L0/001"], "con più qualità la copia verrebbe ancora più grande")
-        XCTAssertEqual(lighter, [], "con Risparmio il video si riprova")
+        XCTAssertEqual(maximum, ["A/L0/001"], "with more quality the copy would be even bigger")
+        XCTAssertEqual(lighter, [], "with Savings the video is tried again")
     }
 
-    /// Rimesso in coda con Risparmio e mai concluso (pausa, download fallito): con Bilanciata resta escluso.
+    /// Put back in the queue with Savings and never finished (pause, failed download): with Balanced it stays excluded.
     func testRequeuedVideoKeepsItsEarlierSkip() async throws {
         let s = JobStore(url: tmpURL())
         try await s.enqueue([("A/L0/001", "a", 1)], batch: "b1", settings: PipelineSettings())
@@ -991,20 +1031,20 @@ final class RememberedSkipTests: XCTestCase {
         XCTAssertEqual(lighter, [])
         try await s.update("A/L0/001") { $0.state = .checkedLocally }
         let tested = await s.notWorthItIdentifiers(preset: .balanced)
-        XCTAssertEqual(tested, ["A/L0/001"], "una prova locale riuscita non comprime l'originale in Foto")
+        XCTAssertEqual(tested, ["A/L0/001"], "a successful local test does not compress the original in Photos")
         try await s.update("A/L0/001") { $0.state = .verified }
         let done = await s.notWorthItIdentifiers(preset: .balanced)
-        XCTAssertEqual(done, [], "compresso con Risparmio: non è più un escluso")
+        XCTAssertEqual(done, [], "compressed with Savings: no longer excluded")
     }
 
-    /// Vale il preset più leggero tra quelli con cui il video è stato scartato.
+    /// The lightest preset among those the video was rejected with is what counts.
     func testLightestPresetWins() {
         var j = Job(originalId: "A", filename: "a", originalBytes: 1)
         j.markNotWorthIt(under: .balanced); j.markNotWorthIt(under: .maxSavings); j.markNotWorthIt(under: .maximum)
         XCTAssertEqual(j.notWorthItPreset, .maxSavings)
     }
 
-    /// Registro scritto prima di questo campo: lo scarto si ricava dalla nota e dal preset del suo lotto.
+    /// Registry written before this field: the rejection is derived from the note and its batch's preset.
     func testOlderRegistryIsReadFromNoteAndBatch() async throws {
         let url = tmpURL()
         let s1 = JobStore(url: url)
@@ -1015,10 +1055,10 @@ final class RememberedSkipTests: XCTestCase {
         let atMaximum = await s2.notWorthItIdentifiers(preset: .maximum)
         let atBalanced = await s2.notWorthItIdentifiers(preset: .balanced)
         XCTAssertEqual(atMaximum, ["A/L0/001"])
-        XCTAssertEqual(atBalanced, [], "scartato con Massima: con Bilanciata si riprova")
+        XCTAssertEqual(atBalanced, [], "rejected with Maximum: tried again with Balanced")
     }
 
-    /// Metadati non standard: il file non cambia, il video non si riprova con nessun preset.
+    /// Non-standard metadata: the file does not change, the video is not tried again with any preset.
     func testNonStandardMetadataIsRememberedWithAnyPreset() async throws {
         let s = JobStore(url: tmpURL())
         try await s.enqueue([("A/L0/001", "a", 1), ("B/L0/001", "b", 1), ("C/L0/001", "c", 1), ("D/L0/001", "d", 1)],
@@ -1031,11 +1071,11 @@ final class RememberedSkipTests: XCTestCase {
         let balanced = await s.rememberedSkips(preset: .balanced)
         XCTAssertEqual(lighter, ["A/L0/001": .nonStandardMetadata])
         XCTAssertEqual(balanced, ["A/L0/001": .nonStandardMetadata, "B/L0/001": .notWorthIt],
-                       "le modifiche in Foto si ricontrollano a ogni analisi, gli errori si riprovano")
+                       "changes in Photos are checked again at every analysis, errors are retried")
         let job = await s.job("A/L0/001")
         XCTAssertEqual(job?.state, .skipped)
         XCTAssertEqual(job?.note, "escluso: metadati non standard")
-        // rimesso in coda: non torna in attesa (Riprendi lo riscaricherebbe) e resta escluso
+        // put back in the queue: it doesn't go back to waiting (Resume would download it again) and stays excluded
         try await s.enqueue([("A/L0/001", "a", 1), ("D/L0/001", "d", 1)], batch: "b2", settings: PipelineSettings())
         let queued = await s.pending(batch: "b2").map(\.originalId)
         XCTAssertEqual(queued, ["D/L0/001"])
@@ -1045,7 +1085,7 @@ final class RememberedSkipTests: XCTestCase {
         XCTAssertFalse(finished)
     }
 
-    /// Registro scritto prima di questo campo: i metadati non standard si riconoscono dalla nota.
+    /// Registry written before this field: non-standard metadata is recognized from the note.
     func testOlderRegistryRemembersNonStandardMetadataFromNote() async throws {
         let url = tmpURL()
         let s1 = JobStore(url: url)

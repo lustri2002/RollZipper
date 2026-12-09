@@ -2,11 +2,11 @@ import Accelerate
 import AVFoundation
 import Foundation
 
-/// Risultato del confronto di qualità tra originale e copia compressa.
+/// Result of the quality comparison between the original and the compressed copy.
 public struct QualityMeasurement: Codable, Equatable {
     public var frames: Int
     public var meanPSNR: Double        // dB, luma
-    public var lowPSNR: Double         // 5° percentile (scene peggiori)
+    public var lowPSNR: Double         // 5th percentile (worst scenes)
     public var minPSNR: Double
 
     public static let identicalPSNR = 100.0
@@ -32,16 +32,16 @@ public enum CompareError: Error, CustomStringConvertible {
     }
 }
 
-/// PSNR della luminanza calcolato **per indice di fotogramma** (SPEC RF-9).
-/// Confrontare per timestamp accoppia fotogrammi sfasati e dà falsi negativi (vedi docs/ricerca-codec.md).
+/// Luma PSNR computed **by frame index** (SPEC FR-9).
+/// Comparing by timestamp pairs misaligned frames and gives false negatives (see docs/codec-research.md).
 public enum FrameComparator {
 
-    /// Confronta `reference` e `distorted` fotogramma per fotogramma.
+    /// Compares `reference` and `distorted` frame by frame.
     /// - Parameters:
-    ///   - timeRange: intervallo nella timeline dell'originale.
-    ///   - distortedIsSample: vero se `distorted` è un campione prodotto da quell'intervallo: AVAssetWriter
-    ///     riporta l'inizio della sessione a 0, quindi il campione va letto per intero.
-    ///   - stride: confronta un fotogramma ogni `stride` (1 = tutti).
+    ///   - timeRange: range in the original's timeline.
+    ///   - distortedIsSample: true if `distorted` is a sample produced from that range: AVAssetWriter
+    ///     resets the session start to 0, so the sample is read in full.
+    ///   - stride: compares one frame every `stride` (1 = all).
     public static func measure(
         reference: URL,
         distorted: URL,
@@ -49,12 +49,12 @@ public enum FrameComparator {
         distortedIsSample: Bool = false,
         stride: Int = 1
     ) async throws -> QualityMeasurement {
-        // un solo formato, deciso dall'originale: i due buffer vanno letti con lo stesso layout
+        // a single format, decided by the original: both buffers must be read with the same layout
         let pf = try await pixelFormat(for: reference)
         let refReader = try await makeReader(reference, timeRange: timeRange, pixelFormat: pf)
         let disReader = try await makeReader(distorted, timeRange: distortedIsSample ? nil : timeRange, pixelFormat: pf)
-        // file intero: stessi timestamp. Campione: la timeline parte da 0, quindi lo scarto atteso è
-        // l'inizio dell'intervallo; la prima coppia deve rispettarlo entro mezzo fotogramma, poi resta fisso.
+        // whole file: same timestamps. Sample: the timeline starts at 0, so the expected offset is
+        // the start of the range; the first pair must match it within half a frame, then it stays fixed.
         let expectedOffset = distortedIsSample ? (timeRange?.start.seconds ?? 0) : 0
         var offset: Double? = distortedIsSample ? nil : 0
         guard refReader.reader.startReading() else { throw CompareError.readerFailed(refReader.reader.error) }
@@ -68,13 +68,13 @@ public enum FrameComparator {
             let b = disReader.output.copyNextSampleBuffer()
             if a == nil && b == nil { break }
             guard let a, let b else {
-                // conta i fotogrammi rimasti per un messaggio preciso
+                // counts the remaining frames for a precise message
                 var ra = index + (a == nil ? 0 : 1), rb = index + (b == nil ? 0 : 1)
                 while refReader.output.copyNextSampleBuffer() != nil { ra += 1 }
                 while disReader.output.copyNextSampleBuffer() != nil { rb += 1 }
                 throw CompareError.frameCountMismatch(ra, rb)
             }
-            // la copia conserva i timestamp originali: ogni coppia deve avere lo stesso istante
+            // the copy keeps the original timestamps: every pair must have the same instant
             let ta = CMSampleBufferGetPresentationTimeStamp(a).seconds
             let tb = CMSampleBufferGetPresentationTimeStamp(b).seconds
             guard ta.isFinite, tb.isFinite else { throw CompareError.frameMisaligned(ta, tb) }
@@ -102,18 +102,18 @@ public enum FrameComparator {
         guard !psnrs.isEmpty else { return QualityMeasurement(frames: frames, meanPSNR: 0, lowPSNR: 0, minPSNR: 0) }
         let sorted = psnrs.sorted()
         let p5 = sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.05))]
-        // media sul MSE (non sui dB), come fa ffmpeg: penalizza correttamente i fotogrammi peggiori
+        // mean over MSE (not over dB), as ffmpeg does: it correctly penalizes the worst frames
         let mses = psnrs.map { pow(10, -$0 / 10) }
         let meanMSE = mses.reduce(0, +) / Double(mses.count)
         let mean = meanMSE > 0 ? min(QualityMeasurement.identicalPSNR, -10 * log10(meanMSE)) : QualityMeasurement.identicalPSNR
         return QualityMeasurement(frames: frames, meanPSNR: mean, lowPSNR: p5, minPSNR: sorted[0])
     }
 
-    // MARK: - privati
+    // MARK: - private
 
     private struct ReaderPair { let reader: AVAssetReader; let output: AVAssetReaderTrackOutput }
 
-    /// 8 o 10 bit secondo l'originale. Si confrontano i valori di luma così come codificati (senza rotazione).
+    /// 8 or 10 bits depending on the original. Luma values are compared as encoded (without rotation).
     private static func pixelFormat(for url: URL) async throws -> OSType {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw CompareError.noVideoTrack(url) }
@@ -126,7 +126,7 @@ public enum FrameComparator {
                 || tf == (kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String)
             full = (ext[kCMFormatDescriptionExtension_FullRangeVideo as String] as? Bool) ?? false
         }
-        // stessa scelta (profondità e range) del transcoder
+        // same choice (depth and range) as the transcoder
         switch (tenBit, full) {
         case (true, true): return kCVPixelFormatType_420YpCbCr10BiPlanarFullRange
         case (true, false): return kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
@@ -146,7 +146,7 @@ public enum FrameComparator {
         return ReaderPair(reader: reader, output: out)
     }
 
-    /// PSNR della luma (piano 0) tra due pixel buffer dello stesso formato e dimensione.
+    /// Luma PSNR (plane 0) between two pixel buffers of the same format and size.
     static func lumaPSNR(_ a: CVPixelBuffer, _ b: CVPixelBuffer) throws -> Double {
         CVPixelBufferLockBaseAddress(a, .readOnly); CVPixelBufferLockBaseAddress(b, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(a, .readOnly); CVPixelBufferUnlockBaseAddress(b, .readOnly) }
@@ -181,7 +181,7 @@ public enum FrameComparator {
                 vDSP_vfltu16(pb, 1, &rowB, 1, vDSP_Length(w))
                 var d: Float = 0
                 vDSP_distancesq(rowA, 1, rowB, 1, &d, vDSP_Length(w))
-                sse += Double(d) / 4096   // 10 bit nei 6 bit alti di 16: (64)^2
+                sse += Double(d) / 4096   // 10 bits in the high 6 bits of 16: (64)^2
             }
         default:
             throw CompareError.unsupportedPixelFormat(fmt)

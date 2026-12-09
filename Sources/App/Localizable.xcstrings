@@ -1,2384 +1,2436 @@
 {
-  "sourceLanguage": "it",
-  "strings": {
-    "": {
-      "shouldTranslate": false
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
     },
-    "\"%@\" non contiene una traccia video.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "\"%@\" has no video track."
+    "\"%@\" has no video track." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" has no video track."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "\"%@\" non contiene una traccia video."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" non contiene una traccia video."
           }
         }
       }
     },
-    "%@": {
-      "shouldTranslate": false
+    "%@" : {
+      "shouldTranslate" : false
     },
-    "%@ → circa %@ · qualità %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ → about %2$@ · %3$@ quality"
+    "%@ → about %@ · %@ quality" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → about %@ · %@ quality"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ → circa %@ · qualità %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → circa %@ · qualità %@"
           }
         }
       }
     },
-    "%lld di %lld · risparmiati finora %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld of %2$lld · saved so far %3$@"
+    "%lld of %lld · saved so far %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld · saved so far %@"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld di %lld · risparmiati finora %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld · risparmiati finora %@"
           }
         }
       }
     },
-    "%lld originali nell'album \"%@\"": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originals in the album \"%2$@\": %1$lld"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld originali nell'album \"%@\""
-          }
-        }
-      }
-    },
-    "%lld originali raccolti nell'album \"%@\".": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originals collected in the album \"%2$@\": %1$lld."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld originali raccolti nell'album \"%@\"."
-          }
-        }
-      }
-    },
-    "%lld originali sono in \"Eliminati di recente\" ma la loro copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperali da lì, se ci sono ancora (con lo spazio iCloud pieno Foto può averli eliminati subito). L'avviso sparisce quando sono di nuovo nella libreria (o, per quelli eliminati da oltre 30 giorni, non è più possibile recuperarli).": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originals in \"Recently Deleted\" whose compressed copy is no longer in the library: %lld. **Don't empty \"Recently Deleted\"**: recover them from there if they're still there (when iCloud storage is full, Photos may have deleted them right away). This warning goes away once they're back in the library (or, for those deleted more than 30 days ago, once they can no longer be recovered)."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld originali sono in \"Eliminati di recente\" ma la loro copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperali da lì, se ci sono ancora (con lo spazio iCloud pieno Foto può averli eliminati subito). L'avviso sparisce quando sono di nuovo nella libreria (o, per quelli eliminati da oltre 30 giorni, non è più possibile recuperarli)."
-          }
-        }
-      }
-    },
-    "%lld originali spostati in \"Eliminati di recente\": Foto li elimina definitivamente dopo 30 giorni e fino ad allora di norma si possono recuperare (non se lo spazio iCloud è pieno). Prima di svuotare \"Eliminati di recente\" a mano, controlla in Foto che le copie compresse ci siano.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originals moved to \"Recently Deleted\": %lld. Photos deletes them permanently after 30 days, and until then they can usually be recovered (not if iCloud storage is full). Before emptying \"Recently Deleted\" yourself, check in Photos that the compressed copies are there."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld originali spostati in \"Eliminati di recente\": Foto li elimina definitivamente dopo 30 giorni e fino ad allora di norma si possono recuperare (non se lo spazio iCloud è pieno). Prima di svuotare \"Eliminati di recente\" a mano, controlla in Foto che le copie compresse ci siano."
-          }
-        }
-      }
-    },
-    "%lld video ancora da elaborare. Nessun originale è stato eliminato.": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld video still to process. No original has been deleted."
+    "%lld videos still to process. No original has been deleted." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld video still to process. No original has been deleted."
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld videos still to process. No original has been deleted."
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld videos still to process. No original has been deleted."
                 }
               }
             }
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld video ancora da elaborare. Nessun originale è stato eliminato."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld video ancora da elaborare. Nessun originale è stato eliminato."
           }
         }
       }
     },
-    "%lld video compressi · risparmio %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Videos compressed: %1$lld · saved %2$@"
+    "**Titles, captions and keywords typed only in Photos** are not carried over to the copy by this version of the app. If you use them, choose \"Collect them in an album\" and check the copies before deleting the originals." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Titles, captions and keywords typed only in Photos** are not carried over to the copy by this version of the app. If you use them, choose \"Collect them in an album\" and check the copies before deleting the originals."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld video compressi · risparmio %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Titoli, didascalie e parole chiave scritti solo in Foto** non vengono trasferiti alla copia da questa versione dell'app. Se li usi, scegli \"Raccogli in un album\" e controlla le copie prima di eliminare gli originali."
           }
         }
       }
     },
-    "%lld video · %@ → circa %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Videos: %1$lld · %2$@ → about %3$@"
+    "**iCloud Shared Photo Library:** macOS doesn't let apps know whether a video is part of the Shared Library. Deleting its original removes it for the other participants too. If you use it, choose \"Collect them in an album\" during the beta and check before deleting." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**iCloud Shared Photo Library:** macOS doesn't let apps know whether a video is part of the Shared Library. Deleting its original removes it for the other participants too. If you use it, choose \"Collect them in an album\" during the beta and check before deleting."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld video · %@ → circa %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Libreria foto condivisa di iCloud:** macOS non permette alle app di sapere se un video fa parte della Libreria condivisa. Eliminarne l'originale lo toglie anche agli altri partecipanti. Se la usi, durante la beta scegli \"Raccogli in un album\" e controlla prima di eliminare."
           }
         }
       }
     },
-    "**Libreria foto condivisa di iCloud:** macOS non permette alle app di sapere se un video fa parte della Libreria condivisa. Eliminarne l'originale lo toglie anche agli altri partecipanti. Se la usi, durante la beta scegli \"Raccogli in un album\" e controlla prima di eliminare.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**iCloud Shared Photo Library:** macOS doesn't let apps know whether a video is part of the Shared Library. Deleting its original removes it for the other participants too. If you use it, choose \"Collect them in an album\" during the beta and check before deleting."
+    "A compression job was left unfinished." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A compression job was left unfinished."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Libreria foto condivisa di iCloud:** macOS non permette alle app di sapere se un video fa parte della Libreria condivisa. Eliminarne l'originale lo toglie anche agli altri partecipanti. Se la usi, durante la beta scegli \"Raccogli in un album\" e controlla prima di eliminare."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un lavoro di compressione è rimasto a metà."
           }
         }
       }
     },
-    "**Titoli, didascalie e parole chiave scritti solo in Foto** non vengono trasferiti alla copia da questa versione dell'app. Se li usi, scegli \"Raccogli in un album\" e controlla le copie prima di eliminare gli originali.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Titles, captions and keywords typed only in Photos** are not carried over to the copy by this version of the app. If you use them, choose \"Collect them in an album\" and check the copies before deleting the originals."
+    "A test was left unfinished." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A test was left unfinished."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Titoli, didascalie e parole chiave scritti solo in Foto** non vengono trasferiti alla copia da questa versione dell'app. Se li usi, scegli \"Raccogli in un album\" e controlla le copie prima di eliminare gli originali."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una prova è rimasta a metà."
           }
         }
       }
     },
-    "Affiancati": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Side by Side"
+    "After verification, the originals:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After verification, the originals:"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiancati"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo la verifica, gli originali:"
           }
         }
       }
     },
-    "Album non creato: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Album not created: %@"
+    "Album not created: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album not created: %@"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Album non creato: %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album non creato: %@"
           }
         }
       }
     },
-    "Alla fine del lavoro gli originali verificati verranno eliminati, con un'unica conferma di macOS.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When the job finishes, the verified originals will be deleted, with a single macOS confirmation."
+    "All the videos chosen for the test are already compressed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All the videos chosen for the test are already compressed."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alla fine del lavoro gli originali verificati verranno eliminati, con un'unica conferma di macOS."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i video scelti per la prova sono già stati compressi."
           }
         }
       }
     },
-    "Analisi %lld %%": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scanning %lld%%"
+    "Allow Access to Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Access to Photos"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analisi %lld %%"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti l'accesso a Foto"
           }
         }
       }
     },
-    "Analisi della libreria… %lld %%": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scanning the library… %lld%%"
+    "Already compressed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already compressed"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analisi della libreria… %lld %%"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Già compresso"
           }
         }
       }
     },
-    "Analizza di nuovo la libreria": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan the library again"
+    "Already efficient" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already efficient"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analizza di nuovo la libreria"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Già leggero"
           }
         }
       }
     },
-    "Ancora nessun video compresso in Foto.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No videos compressed in Photos yet."
+    "Balanced" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balanced"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ancora nessun video compresso in Foto."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilanciata"
           }
         }
       }
     },
-    "Annulla": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel"
+    "By Date" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By Date"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Annulla"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per data"
           }
         }
       }
     },
-    "Apri Foto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Photos"
+    "By Size" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By Size"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri Foto"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per peso"
           }
         }
       }
     },
-    "Apri Impostazioni": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Settings"
+    "Can't write the job log: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't write the job log: %@"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri Impostazioni"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro non scrivibile: %@"
           }
         }
       }
     },
-    "Apri Impostazioni di Sistema → Privacy e sicurezza → Foto e imposta RollZipper su \"Accesso completo\", poi riapri l'app.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open System Settings → Privacy & Security → Photos, set RollZipper to \"Full Access\", then reopen the app."
+    "Cancel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri Impostazioni di Sistema → Privacy e sicurezza → Foto e imposta RollZipper su \"Accesso completo\", poi riapri l'app."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulla"
           }
         }
       }
     },
-    "Apri su GitHub": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open on GitHub"
+    "Check for updates at launch (the only network connection: a request to GitHub without cookies or identifiers; GitHub sees your IP address)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for updates at launch (the only network connection: a request to GitHub without cookies or identifiers; GitHub sees your IP address)"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri su GitHub"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla gli aggiornamenti all'avvio (unica connessione di rete: una richiesta senza cookie né identificativi a GitHub, che vede l'indirizzo IP)"
           }
         }
       }
     },
-    "Avvertenze": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warnings"
+    "Choose \"Full Access\": it's needed to read the originals and replace them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose \"Full Access\": it's needed to read the originals and replace them."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avvertenze"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli \"Accesso completo\": serve per leggere gli originali e sostituirli."
           }
         }
       }
     },
-    "Bilanciata": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Balanced"
+    "Choosing the quality" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choosing the quality"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bilanciata"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricerca della qualità"
           }
         }
       }
     },
-    "Chiudi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close"
+    "Cinematic mode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinematic mode"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chiudi"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modalità Cinema"
           }
         }
       }
     },
-    "Completati": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Completed"
+    "Close" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Completati"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi"
           }
         }
       }
     },
-    "Compressione (qualità %lld)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compressing (quality %lld)"
+    "Collect them in an album, I'll delete them myself" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collect them in an album, I'll delete them myself"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compressione (qualità %lld)"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccogli in un album, li elimino io"
           }
         }
       }
     },
-    "Comprime pochi video rappresentativi nell'album \"%@\", senza eliminare nulla.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compresses a few representative videos into the album \"%@\", without deleting anything."
+    "Compare" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprime pochi video rappresentativi nell'album \"%@\", senza eliminare nulla."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronta"
           }
         }
       }
     },
-    "Comprime pochi video rappresentativi nella cartella \"%@\" in Filmati: niente entra in Foto né in iCloud.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compresses a few representative videos into the \"%@\" folder in Movies: nothing goes into Photos or iCloud."
+    "Comparison" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparison"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprime pochi video rappresentativi nella cartella \"%@\" in Filmati: niente entra in Foto né in iCloud."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronto"
           }
         }
       }
     },
-    "Comprimere %lld video?": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Compress %lld video?"
+    "Comparison frame not available" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparison frame not available"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotogramma del confronto non disponibile"
+          }
+        }
+      }
+    },
+    "Comparison · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparison · %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronto · %@"
+          }
+        }
+      }
+    },
+    "Completed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completati"
+          }
+        }
+      }
+    },
+    "Compress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compress"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimi"
+          }
+        }
+      }
+    },
+    "Compress %lld videos?" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Compress %lld video?"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Compress %lld videos?"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Compress %lld videos?"
                 }
               }
             }
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprimere %lld video?"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimere %lld video?"
           }
         }
       }
     },
-    "Comprimi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compress"
+    "Compresses a few representative videos into the \"%@\" folder in Movies: nothing goes into Photos or iCloud." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compresses a few representative videos into the \"%@\" folder in Movies: nothing goes into Photos or iCloud."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprimi"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprime pochi video rappresentativi nella cartella \"%@\" in Filmati: niente entra in Foto né in iCloud."
           }
         }
       }
     },
-    "Comprimi…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compress…"
+    "Compresses a few representative videos into the album \"%@\", without deleting anything." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compresses a few representative videos into the album \"%@\", without deleting anything."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprimi…"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprime pochi video rappresentativi nell'album \"%@\", senza eliminare nulla."
           }
         }
       }
     },
-    "Con la scelta \"Raccogli in un album, li elimino io\" gli originali dei video compressi e verificati finiscono in questo album. Controlla in Foto le copie compresse, poi elimina gli originali dall'album quando vuoi.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "With \"Collect them in an album, I'll delete them myself\", the originals of the compressed and verified videos go into this album. Check the compressed copies in Photos, then delete the originals from the album whenever you like."
+    "Compressing (quality %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressing (quality %lld)"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Con la scelta \"Raccogli in un album, li elimino io\" gli originali dei video compressi e verificati finiscono in questo album. Controlla in Foto le copie compresse, poi elimina gli originali dall'album quando vuoi."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressione (qualità %lld)"
           }
         }
       }
     },
-    "Condiviso": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared"
+    "Compress…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compress…"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Condiviso"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimi…"
           }
         }
       }
     },
-    "Confronta": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compare"
+    "Copies and originals are in the \"%@\" folder in Movies. The folder is emptied at the next test. Nothing has changed in Photos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copies and originals are in the \"%@\" folder in Movies. The folder is emptied at the next test. Nothing has changed in Photos."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confronta"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie e originali sono nella cartella \"%@\" in Filmati. La cartella si svuota alla prova successiva. In Foto non è cambiato nulla."
           }
         }
       }
     },
-    "Confronto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comparison"
+    "Copy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confronto"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia"
           }
         }
       }
     },
-    "Confronto · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comparison · %@"
+    "Copy Diagnostic Report" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Diagnostic Report"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confronto · %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia rapporto diagnostico"
           }
         }
       }
     },
-    "Consenti l'accesso a Foto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow Access to Photos"
+    "Couldn't check the album \"%@\" again: don't delete its videos until another scan succeeds." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't check the album \"%@\" again: don't delete its videos until another scan succeeds."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consenti l'accesso a Foto"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile ricontrollare l'album \"%@\": non eliminarne i video finché un'altra analisi non riesce."
           }
         }
       }
     },
-    "Controlla gli aggiornamenti all'avvio (unica connessione di rete: una richiesta senza cookie né identificativi a GitHub, che vede l'indirizzo IP)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check for updates at launch (the only network connection: a request to GitHub without cookies or identifiers; GitHub sees your IP address)"
+    "Couldn't empty the test folder: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't empty the test folder: %@"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controlla gli aggiornamenti all'avvio (unica connessione di rete: una richiesta senza cookie né identificativi a GitHub, che vede l'indirizzo IP)"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile svuotare la cartella della prova: %@"
           }
         }
       }
     },
-    "Copia": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy"
+    "Date, time, time zone, location and albums stay exactly the same." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date, time, time zone, location and albums stay exactly the same."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data, ora, fuso orario, posizione e album restano identici."
           }
         }
       }
     },
-    "Copia rapporto diagnostico": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy Diagnostic Report"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia rapporto diagnostico"
-          }
-        }
-      }
-    },
-    "Copie e originali sono nella cartella \"%@\" in Filmati. La cartella si svuota alla prova successiva. In Foto non è cambiato nulla.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copies and originals are in the \"%@\" folder in Movies. The folder is emptied at the next test. Nothing has changed in Photos."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copie e originali sono nella cartella \"%@\" in Filmati. La cartella si svuota alla prova successiva. In Foto non è cambiato nulla."
-          }
-        }
-      }
-    },
-    "Da comprimere": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To Compress"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Da comprimere"
-          }
-        }
-      }
-    },
-    "Data, ora, fuso orario, posizione e album restano identici.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Date, time, time zone, location and albums stay exactly the same."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Data, ora, fuso orario, posizione e album restano identici."
-          }
-        }
-      }
-    },
-    "Dimensione sconosciuta": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unknown size"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dimensione sconosciuta"
-          }
-        }
-      }
-    },
-    "Dopo la verifica, gli originali:": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "After verification, the originals:"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dopo la verifica, gli originali:"
-          }
-        }
-      }
-    },
-    "Download da iCloud": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Downloading from iCloud"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Download da iCloud"
-          }
-        }
-      }
-    },
-    "Elimina %lld originali verificati…": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Delete %lld Verified Original…"
+    "Delete %lld Verified Originals…" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Verified Original…"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Delete %lld Verified Originals…"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Verified Originals…"
                 }
               }
             }
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina %lld originali verificati…"
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Elimina %lld originale verificato…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Elimina %lld originali verificati…"
+                }
+              }
+            }
           }
         }
       }
     },
-    "Elimina automaticamente dopo la verifica": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete automatically after verification"
+    "Delete automatically after verification" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete automatically after verification"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina automaticamente dopo la verifica"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina automaticamente dopo la verifica"
           }
         }
       }
     },
-    "Eliminazione non completata: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deletion not completed: %@"
+    "Deletion not completed: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletion not completed: %@"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminazione non completata: %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminazione non completata: %@"
           }
         }
       }
     },
-    "Esclusi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Excluded"
+    "Diagnostic report copied: it contains no file names, dates, places or identifiers. Paste it into your GitHub issue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostic report copied: it contains no file names, dates, places or identifiers. Paste it into your GitHub issue."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esclusi"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapporto diagnostico copiato: non contiene nomi di file, date, luoghi né identificativi. Incollalo nella segnalazione su GitHub."
           }
         }
       }
     },
-    "Fotogramma del confronto non disponibile": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comparison frame not available"
+    "Downloading from iCloud" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading from iCloud"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogramma del confronto non disponibile"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download da iCloud"
           }
         }
       }
     },
-    "Fotogramma precedente (←)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previous frame (←)"
+    "Edited in Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited in Photos"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogramma precedente (←)"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modificato in Foto"
           }
         }
       }
     },
-    "Fotogramma successivo (→)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next frame (→)"
+    "Everything happens on your Mac: no video leaves your computer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything happens on your Mac: no video leaves your computer."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogramma successivo (→)"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto avviene sul tuo Mac: nessun video lascia il computer."
           }
         }
       }
     },
-    "Già compresso": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Already compressed"
+    "Excluded" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Già compresso"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esclusi"
           }
         }
       }
     },
-    "Già leggero": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Already efficient"
+    "Free up iCloud space by compressing your videos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free up iCloud space by compressing your videos"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Già leggero"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera spazio su iCloud comprimendo i tuoi video"
           }
         }
       }
     },
-    "Gli originali vanno in \"Eliminati di recente\" solo dopo la verifica.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originals go to \"Recently Deleted\" only after verification."
+    "Full access to Photos is required" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full access to Photos is required"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gli originali vanno in \"Eliminati di recente\" solo dopo la verifica."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serve l'accesso completo a Foto"
           }
         }
       }
     },
-    "I video più pesanti": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largest videos"
+    "Importing into Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importing into Photos"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I video più pesanti"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importazione in Foto"
           }
         }
       }
     },
-    "Il Mac non andrà in stop durante il lavoro. Puoi chiudere l'app: riprenderà da dove si è fermata.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your Mac won't sleep during the job. You can quit the app: it will pick up where it left off."
+    "In Progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Progress"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il Mac non andrà in stop durante il lavoro. Puoi chiudere l'app: riprenderà da dove si è fermata."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In corso"
           }
         }
       }
     },
-    "Il file \"%@\" non c'è più: la cartella della prova si svuota a ogni nuova prova.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The file \"%@\" is gone: the test folder is emptied at every new test."
+    "In automatic mode macOS asks for a single confirmation when the job ends. Originals stay recoverable for 30 days in \"Recently Deleted\", but **if iCloud storage is full, Photos may delete them right away**, even when you delete them from the album yourself: free up iCloud space before deleting." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In automatic mode macOS asks for a single confirmation when the job ends. Originals stay recoverable for 30 days in \"Recently Deleted\", but **if iCloud storage is full, Photos may delete them right away**, even when you delete them from the album yourself: free up iCloud space before deleting."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il file \"%@\" non c'è più: la cartella della prova si svuota a ogni nuova prova."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In modalità automatica macOS chiede un'unica conferma a fine lavoro. Gli originali restano recuperabili per 30 giorni in \"Eliminati di recente\", ma **se lo spazio iCloud è pieno Foto può eliminare subito**, anche quando elimini tu dall'album: libera spazio iCloud prima di eliminare."
           }
         }
       }
     },
-    "Il registro dei lavori (%@) non è leggibile e non è stato possibile metterlo da parte: l'app non scriverà nulla finché non viene sistemato.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The job log (%@) can't be read and couldn't be set aside: the app won't write anything until it's fixed."
+    "Job on %@ · videos compressed: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Job on %@ · videos compressed: %lld"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il registro dei lavori (%@) non è leggibile e non è stato possibile metterlo da parte: l'app non scriverà nulla finché non viene sistemato."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lavoro del %@ · video compressi: %lld"
           }
         }
       }
     },
-    "Il registro dei lavori non era leggibile ed è stato conservato in %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The job log couldn't be read and was kept as %@."
+    "Job paused: the originals can be deleted once every video in the job has been processed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Job paused: the originals can be deleted once every video in the job has been processed."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il registro dei lavori non era leggibile ed è stato conservato in %@."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lavoro in pausa: gli originali si potranno eliminare quando tutti i video del lavoro saranno elaborati."
           }
         }
       }
     },
-    "Importazione in Foto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Importing into Photos"
+    "Jobs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jobs"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Importazione in Foto"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lavori"
           }
         }
       }
     },
-    "Impossibile svuotare la cartella della prova: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't empty the test folder: %@"
+    "Largest videos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largest videos"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossibile svuotare la cartella della prova: %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I video più pesanti"
           }
         }
       }
     },
-    "Impostazioni del lavoro interrotto non trovate.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings of the interrupted job not found."
+    "Library" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impostazioni del lavoro interrotto non trovate."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libreria"
           }
         }
       }
     },
-    "In Filmati c'è già una cartella \"%@\" che non è stata creata da RollZipper: spostala o rinominala, poi riprova.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your Movies folder already has a \"%@\" folder that RollZipper didn't create: move or rename it, then try again."
+    "Maximum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In Filmati c'è già una cartella \"%@\" che non è stata creata da RollZipper: spostala o rinominala, poi riprova."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Massima"
           }
         }
       }
     },
-    "In attesa di spazio su disco": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for disk space"
+    "Maximum savings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum savings"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In attesa di spazio su disco"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Massimo risparmio"
           }
         }
       }
     },
-    "In avvio": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starting"
+    "Mean PSNR %.1f dB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mean PSNR %.1f dB"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In avvio"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PSNR medio %.1f dB"
           }
         }
       }
     },
-    "In corso": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In Progress"
+    "Next frame (→)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next frame (→)"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In corso"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotogramma successivo (→)"
           }
         }
       }
     },
-    "In modalità automatica macOS chiede un'unica conferma a fine lavoro. Gli originali restano recuperabili per 30 giorni in \"Eliminati di recente\", ma **se lo spazio iCloud è pieno Foto può eliminare subito**, anche quando elimini tu dall'album: libera spazio iCloud prima di eliminare.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In automatic mode macOS asks for a single confirmation when the job ends. Originals stay recoverable for 30 days in \"Recently Deleted\", but **if iCloud storage is full, Photos may delete them right away**, even when you delete them from the album yourself: free up iCloud space before deleting."
+    "No videos compressed in Photos yet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No videos compressed in Photos yet."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In modalità automatica macOS chiede un'unica conferma a fine lavoro. Gli originali restano recuperabili per 30 giorni in \"Eliminati di recente\", ma **se lo spazio iCloud è pieno Foto può eliminare subito**, anche quando elimini tu dall'album: libera spazio iCloud prima di eliminare."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora nessun video compresso in Foto."
           }
         }
       }
     },
-    "In pausa": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paused"
+    "No videos suitable for the test." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No videos suitable for the test."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In pausa"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun video adatto alla prova."
           }
         }
       }
     },
-    "L'ultimo controllo dell'album non è riuscito: non eliminarne i video finché un'altra analisi (\"Rianalizza\") non riesce.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The last check of the album failed: don't delete its videos until another scan (\"Rescan\") succeeds."
+    "No videos to compress: they are all compressed already." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No videos to compress: they are all compressed already."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'ultimo controllo dell'album non è riuscito: non eliminarne i video finché un'altra analisi (\"Rianalizza\") non riesce."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun video da comprimere: sono già tutti compressi."
           }
         }
       }
     },
-    "La prova comprime pochi video rappresentativi e li mette nell'album \"%@\", senza eliminare nulla.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The test compresses a few representative videos and puts them in the album \"%@\", without deleting anything."
+    "Non-standard metadata" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non-standard metadata"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La prova comprime pochi video rappresentativi e li mette nell'album \"%@\", senza eliminare nulla."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadati non standard"
           }
         }
       }
     },
-    "La prova comprime pochi video rappresentativi e li salva nella cartella \"%@\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova. Premi \"Prova\" nella barra in alto.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The test compresses a few representative videos and saves them in the \"%@\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test. Click \"Test\" in the toolbar."
+    "Not compressed · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not compressed · %lld"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La prova comprime pochi video rappresentativi e li salva nella cartella \"%@\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova. Premi \"Prova\" nella barra in alto."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non compressi · %lld"
           }
         }
       }
     },
-    "Lavori": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jobs"
+    "Not enough savings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough savings"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lavori"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmio insufficiente"
           }
         }
       }
     },
-    "Lavoro del %@ · %lld video compressi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Job on %1$@ · videos compressed: %2$lld"
+    "Open Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Photos"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lavoro del %@ · %lld video compressi"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Foto"
           }
         }
       }
     },
-    "Lavoro in pausa: gli originali si potranno eliminare quando tutti i video del lavoro saranno elaborati.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Job paused: the originals can be deleted once every video in the job has been processed."
+    "Open Settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lavoro in pausa: gli originali si potranno eliminare quando tutti i video del lavoro saranno elaborati."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Impostazioni"
           }
         }
       }
     },
-    "Le impostazioni dei lavori (%@) non sono leggibili: l'app non scriverà nulla finché non vengono sistemate.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The job settings (%@) can't be read: the app won't write anything until they're fixed."
+    "Open System Settings → Privacy & Security → Photos, set RollZipper to \"Full Access\", then reopen the app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings → Privacy & Security → Photos, set RollZipper to \"Full Access\", then reopen the app."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le impostazioni dei lavori (%@) non sono leggibili: l'app non scriverà nulla finché non vengono sistemate."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Impostazioni di Sistema → Privacy e sicurezza → Foto e imposta RollZipper su \"Accesso completo\", poi riapri l'app."
           }
         }
       }
     },
-    "Libera spazio su iCloud comprimendo i tuoi video": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Free up iCloud space by compressing your videos"
+    "Open on GitHub" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open on GitHub"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libera spazio su iCloud comprimendo i tuoi video"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri su GitHub"
           }
         }
       }
     },
-    "Libreria": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Library"
+    "Original" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libreria"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale"
           }
         }
       }
     },
-    "Libreria condivisa di iCloud · titoli scritti in Foto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud Shared Library · titles typed in Photos"
+    "Original deleted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original deleted"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libreria condivisa di iCloud · titoli scritti in Foto"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale eliminato"
           }
         }
       }
     },
-    "Massima": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maximum"
+    "Originals" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originals"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Massima"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originali"
           }
         }
       }
     },
-    "Massimo risparmio": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maximum savings"
+    "Originals collected in the album \"%@\": %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originals collected in the album \"%@\": %lld."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Massimo risparmio"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originali raccolti nell'album \"%@\": %lld."
           }
         }
       }
     },
-    "Metadati non standard": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non-standard metadata"
+    "Originals go to \"Recently Deleted\" only after verification." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originals go to \"Recently Deleted\" only after verification."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Metadati non standard"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli originali vanno in \"Eliminati di recente\" solo dopo la verifica."
           }
         }
       }
     },
-    "Modalità Cinema": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cinematic mode"
+    "Originals in \"Recently Deleted\" whose compressed copy is no longer in the library: %lld. **Don't empty \"Recently Deleted\"**: recover them from there if they're still there (when iCloud storage is full, Photos may have deleted them right away). This warning goes away once they're back in the library (or, for those deleted more than 30 days ago, once they can no longer be recovered)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originals in \"Recently Deleted\" whose compressed copy is no longer in the library: %lld. **Don't empty \"Recently Deleted\"**: recover them from there if they're still there (when iCloud storage is full, Photos may have deleted them right away). This warning goes away once they're back in the library (or, for those deleted more than 30 days ago, once they can no longer be recovered)."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modalità Cinema"
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld originale è in \"Eliminati di recente\" ma la sua copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperalo da lì, se c'è ancora (con lo spazio iCloud pieno Foto può averlo eliminato subito). L'avviso sparisce quando è di nuovo nella libreria (o, se è stato eliminato da oltre 30 giorni, quando non è più possibile recuperarlo)."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld originali sono in \"Eliminati di recente\" ma la loro copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperali da lì, se ci sono ancora (con lo spazio iCloud pieno Foto può averli eliminati subito). L'avviso sparisce quando sono di nuovo nella libreria (o, per quelli eliminati da oltre 30 giorni, non è più possibile recuperarli)."
+                }
+              }
+            }
           }
         }
       }
     },
-    "Modificato in Foto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edited in Photos"
+    "Originals in the album \"%@\": %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originals in the album \"%@\": %lld"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modificato in Foto"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originali nell'album \"%@\": %lld"
           }
         }
       }
     },
-    "Mostra nel Finder": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show in Finder"
+    "Originals moved to \"Recently Deleted\": %lld. Photos deletes them permanently after 30 days, and until then they can usually be recovered (not if iCloud storage is full). Before emptying \"Recently Deleted\" yourself, check in Photos that the compressed copies are there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originals moved to \"Recently Deleted\": %lld. Photos deletes them permanently after 30 days, and until then they can usually be recovered (not if iCloud storage is full). Before emptying \"Recently Deleted\" yourself, check in Photos that the compressed copies are there."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra nel Finder"
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld originale spostato in \"Eliminati di recente\": Foto lo elimina definitivamente dopo 30 giorni e fino ad allora di norma si può recuperare (non se lo spazio iCloud è pieno). Prima di svuotare \"Eliminati di recente\" a mano, controlla in Foto che la copia compressa ci sia."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld originali spostati in \"Eliminati di recente\": Foto li elimina definitivamente dopo 30 giorni e fino ad allora di norma si possono recuperare (non se lo spazio iCloud è pieno). Prima di svuotare \"Eliminati di recente\" a mano, controlla in Foto che le copie compresse ci siano."
+                }
+              }
+            }
           }
         }
       }
     },
-    "Nessun video adatto alla prova.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No videos suitable for the test."
+    "Originals to Review" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originals to Review"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun video adatto alla prova."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originali da rivedere"
           }
         }
       }
     },
-    "Nessun video da comprimere: sono già tutti compressi.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No videos to compress: they are all compressed already."
+    "Overview" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun video da comprimere: sono già tutti compressi."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panoramica"
           }
         }
       }
     },
-    "Non compressi · %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not compressed · %lld"
+    "Pause" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non compressi · %lld"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa"
           }
         }
       }
     },
-    "Non è stato possibile ricontrollare l'album \"%@\": non eliminarne i video finché un'altra analisi non riesce.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't check the album \"%@\" again: don't delete its videos until another scan succeeds."
+    "Paused" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non è stato possibile ricontrollare l'album \"%@\": non eliminarne i video finché un'altra analisi non riesce."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In pausa"
           }
         }
       }
     },
-    "Ordina": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sort"
+    "Pausing: the videos in progress are finished, then the job stops. You can resume whenever you like, even after quitting the app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausing: the videos in progress are finished, then the job stops. You can resume whenever you like, even after quitting the app."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordina"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa: i video in corso vengono completati, poi il lavoro si ferma. Puoi riprendere quando vuoi, anche dopo aver chiuso l'app."
           }
         }
       }
     },
-    "Originale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original"
+    "Play / pause (space)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play / pause (space)"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originale"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riproduci / pausa (spazio)"
           }
         }
       }
     },
-    "Originale eliminato": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original deleted"
+    "Potential savings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potential savings"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originale eliminato"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmio potenziale"
           }
         }
       }
     },
-    "Originali": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originals"
+    "Previous frame (←)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous frame (←)"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originali"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotogramma precedente (←)"
           }
         }
       }
     },
-    "Originali da rivedere": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originals to Review"
+    "Quality" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quality"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originali da rivedere"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualità"
           }
         }
       }
     },
-    "PSNR medio %.1f dB": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mean PSNR %.1f dB"
+    "Quality %.2f" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quality %.2f"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PSNR medio %.1f dB"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualità %.2f"
           }
         }
       }
     },
-    "Panoramica": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overview"
+    "Quality of the compressed copies. Balanced is recommended." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quality of the compressed copies. Balanced is recommended."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panoramica"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualità delle copie compresse. Bilanciata è quella consigliata."
           }
         }
       }
     },
-    "Pausa": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pause"
+    "Recoverable space (estimate)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recoverable space (estimate)"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausa"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spazio recuperabile (stima)"
           }
         }
       }
     },
-    "Pausa: i video in corso vengono completati, poi il lavoro si ferma. Puoi riprendere quando vuoi, anche dopo aver chiuso l'app.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausing: the videos in progress are finished, then the job stops. You can resume whenever you like, even after quitting the app."
+    "Report a Problem…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report a Problem…"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausa: i video in corso vengono completati, poi il lavoro si ferma. Puoi riprendere quando vuoi, anche dopo aver chiuso l'app."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segnala un problema…"
           }
         }
       }
     },
-    "Per data": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "By Date"
+    "Rescan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rescan"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per data"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rianalizza"
           }
         }
       }
     },
-    "Per peso": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "By Size"
+    "Resume" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per peso"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprendi"
           }
         }
       }
     },
-    "Prova": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test"
+    "RollZipper" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RollZipper"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prova"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RollZipper"
           }
         }
       }
     },
-    "Qualità": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quality"
+    "Saving to the test folder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving to the test folder"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualità"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvataggio nella cartella della prova"
           }
         }
       }
     },
-    "Qualità %.2f": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quality %.2f"
+    "Savings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualità %.2f"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmio"
           }
         }
       }
     },
-    "Qualità delle copie compresse. Bilanciata è quella consigliata.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quality of the compressed copies. Balanced is recommended."
+    "Scan the library again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the library again"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualità delle copie compresse. Bilanciata è quella consigliata."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizza di nuovo la libreria"
           }
         }
       }
     },
-    "Questo video non è più nella prova: la cartella della prova si svuota a ogni nuova prova.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This video is no longer in the test: the test folder is emptied at every new test."
+    "Scanning %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning %lld%%"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questo video non è più nella prova: la cartella della prova si svuota a ogni nuova prova."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi %lld %%"
           }
         }
       }
     },
-    "Raccogli in un album, li elimino io": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collect them in an album, I'll delete them myself"
+    "Scanning the library… %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning the library… %lld%%"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Raccogli in un album, li elimino io"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi della libreria… %lld %%"
           }
         }
       }
     },
-    "Rapporto diagnostico copiato: non contiene nomi di file, date, luoghi né identificativi. Incollalo nella segnalazione su GitHub.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diagnostic report copied: it contains no file names, dates, places or identifiers. Paste it into your GitHub issue."
+    "Settings of the interrupted job not found." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings of the interrupted job not found."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rapporto diagnostico copiato: non contiene nomi di file, date, luoghi né identificativi. Incollalo nella segnalazione su GitHub."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostazioni del lavoro interrotto non trovate."
           }
         }
       }
     },
-    "Registro non scrivibile: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can't write the job log: %@"
+    "Shared" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registro non scrivibile: %@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condiviso"
           }
         }
       }
     },
-    "Rianalizza": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rescan"
+    "Show in Finder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rianalizza"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra nel Finder"
           }
         }
       }
     },
-    "Ricerca della qualità": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choosing the quality"
+    "Side by Side" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Side by Side"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ricerca della qualità"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiancati"
           }
         }
       }
     },
-    "Riprendi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resume"
+    "Skipped %lld · errors %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped %lld · errors %lld"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riprendi"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltati %lld · errori %lld"
           }
         }
       }
     },
-    "Riproduci / pausa (spazio)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Play / pause (space)"
+    "Slow motion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slow motion"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riproduci / pausa (spazio)"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slow motion"
           }
         }
       }
     },
-    "Risparmio": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Savings"
+    "Sort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risparmio"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordina"
           }
         }
       }
     },
-    "Risparmio insufficiente": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not enough savings"
+    "Space freed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space freed"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risparmio insufficiente"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spazio liberato"
           }
         }
       }
     },
-    "Risparmio potenziale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Potential savings"
+    "Starting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risparmio potenziale"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In avvio"
           }
         }
       }
     },
-    "RollZipper": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RollZipper"
+    "Test" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RollZipper"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prova"
           }
         }
       }
     },
-    "Saltati %lld · errori %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skipped %1$lld · errors %2$lld"
+    "The file \"%@\" is gone: the test folder is emptied at every new test." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file \"%@\" is gone: the test folder is emptied at every new test."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saltati %lld · errori %lld"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file \"%@\" non c'è più: la cartella della prova si svuota a ogni nuova prova."
           }
         }
       }
     },
-    "Salvataggio nella cartella della prova": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saving to the test folder"
+    "The job log (%@) can't be read and couldn't be set aside: the app won't write anything until it's fixed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The job log (%@) can't be read and couldn't be set aside: the app won't write anything until it's fixed."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salvataggio nella cartella della prova"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il registro dei lavori (%@) non è leggibile e non è stato possibile metterlo da parte: l'app non scriverà nulla finché non viene sistemato."
           }
         }
       }
     },
-    "Scegli \"Accesso completo\": serve per leggere gli originali e sostituirli.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose \"Full Access\": it's needed to read the originals and replace them."
+    "The job log couldn't be read and was kept as %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The job log couldn't be read and was kept as %@."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli \"Accesso completo\": serve per leggere gli originali e sostituirli."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il registro dei lavori non era leggibile ed è stato conservato in %@."
           }
         }
       }
     },
-    "Segnala un problema…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Report a Problem…"
+    "The job settings (%@) can't be read: the app won't write anything until they're fixed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The job settings (%@) can't be read: the app won't write anything until they're fixed."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segnala un problema…"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le impostazioni dei lavori (%@) non sono leggibili: l'app non scriverà nulla finché non vengono sistemate."
           }
         }
       }
     },
-    "Serve l'accesso completo a Foto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Full access to Photos is required"
+    "The last check of the album failed: don't delete its videos until another scan (\"Rescan\") succeeds." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last check of the album failed: don't delete its videos until another scan (\"Rescan\") succeeds."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Serve l'accesso completo a Foto"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'ultimo controllo dell'album non è riuscito: non eliminarne i video finché un'altra analisi (\"Rianalizza\") non riesce."
           }
         }
       }
     },
-    "Slow motion": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slow motion"
+    "The test compresses a few representative videos and puts them in the album \"%@\", without deleting anything." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test compresses a few representative videos and puts them in the album \"%@\", without deleting anything."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slow motion"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La prova comprime pochi video rappresentativi e li mette nell'album \"%@\", senza eliminare nulla."
           }
         }
       }
     },
-    "Spazio liberato": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Space freed"
+    "The test compresses a few representative videos and saves them in the \"%@\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test. Click \"Test\" in the toolbar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test compresses a few representative videos and saves them in the \"%@\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test. Click \"Test\" in the toolbar."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spazio liberato"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La prova comprime pochi video rappresentativi e li salva nella cartella \"%@\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova. Premi \"Prova\" nella barra in alto."
           }
         }
       }
     },
-    "Spazio recuperabile (stima)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recoverable space (estimate)"
+    "This video is no longer in the test: the test folder is emptied at every new test." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This video is no longer in the test: the test folder is emptied at every new test."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spazio recuperabile (stima)"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo video non è più nella prova: la cartella della prova si svuota a ogni nuova prova."
           }
         }
       }
     },
-    "Tendina": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wipe"
+    "Time-lapse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time-lapse"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tendina"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time-lapse"
           }
         }
       }
     },
-    "Time-lapse": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time-lapse"
+    "To Compress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To Compress"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time-lapse"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da comprimere"
           }
         }
       }
     },
-    "Tutti i video scelti per la prova sono già stati compressi.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All the videos chosen for the test are already compressed."
+    "Unknown size" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown size"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tutti i video scelti per la prova sono già stati compressi."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dimensione sconosciuta"
           }
         }
       }
     },
-    "Tutto avviene sul tuo Mac: nessun video lascia il computer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everything happens on your Mac: no video leaves your computer."
+    "Verifying" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tutto avviene sul tuo Mac: nessun video lascia il computer."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica"
           }
         }
       }
     },
-    "Un lavoro di compressione è rimasto a metà.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A compression job was left unfinished."
+    "Verifying the existing copy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying the existing copy"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un lavoro di compressione è rimasto a metà."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica della copia già creata"
           }
         }
       }
     },
-    "Una prova è rimasta a metà.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A test was left unfinished."
+    "Version %@ is available." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ is available."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una prova è rimasta a metà."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È disponibile la versione %@."
           }
         }
       }
     },
-    "Verifica della copia già creata": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verifying the existing copy"
+    "Version %@ · beta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ · beta"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verifica della copia già creata"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione %@ · beta"
           }
         }
       }
     },
-    "Versione %@ · beta": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %@ · beta"
+    "Videos compressed: %lld · saved %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos compressed: %lld · saved %@"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versione %@ · beta"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video compressi: %lld · risparmio %@"
           }
         }
       }
     },
-    "Video che l'app non comprime, con il motivo.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Videos the app doesn't compress, and why."
+    "Videos in the library" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos in the library"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video che l'app non comprime, con il motivo."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video nella libreria"
           }
         }
       }
     },
-    "Video nella libreria": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Videos in the library"
+    "Videos the app doesn't compress, and why." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos the app doesn't compress, and why."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video nella libreria"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video che l'app non comprime, con il motivo."
           }
         }
       }
     },
-    "Vista": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View"
+    "Videos: %lld · %@ → about %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos: %lld · %@ → about %@"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vista"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld video · %@ → circa %@"
           }
         }
       }
     },
-    "Zoom": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zoom"
+    "View" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zoom"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista"
           }
         }
       }
     },
-    "errore": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "error"
+    "Waiting for disk space" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for disk space"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "errore"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In attesa di spazio su disco"
           }
         }
       }
     },
-    "risparmio ~%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "saves ~%@"
+    "Warnings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnings"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "risparmio ~%@"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvertenze"
           }
         }
       }
     },
-    "saltato": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "skipped"
+    "When the job finishes, the verified originals will be deleted, with a single macOS confirmation." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the job finishes, the verified originals will be deleted, with a single macOS confirmation."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "saltato"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla fine del lavoro gli originali verificati verranno eliminati, con un'unica conferma di macOS."
           }
         }
       }
     },
-    "si ottiene eliminando gli originali": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "freed by deleting the originals"
+    "Wipe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wipe"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "si ottiene eliminando gli originali"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendina"
           }
         }
       }
     },
-    "È disponibile la versione %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %@ is available."
+    "With \"Collect them in an album, I'll delete them myself\", the originals of the compressed and verified videos go into this album. Check the compressed copies in Photos, then delete the originals from the album whenever you like." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With \"Collect them in an album, I'll delete them myself\", the originals of the compressed and verified videos go into this album. Check the compressed copies in Photos, then delete the originals from the album whenever you like."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "È disponibile la versione %@."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la scelta \"Raccogli in un album, li elimino io\" gli originali dei video compressi e verificati finiscono in questo album. Controlla in Foto le copie compresse, poi elimina gli originali dall'album quando vuoi."
           }
         }
       }
     },
-    "−%lld %% sui video compressi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "−%lld%% on the compressed videos"
+    "Your Mac won't sleep during the job. You can quit the app: it will pick up where it left off." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Mac won't sleep during the job. You can quit the app: it will pick up where it left off."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "−%lld %% sui video compressi"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non andrà in stop durante il lavoro. Puoi chiudere l'app: riprenderà da dove si è fermata."
+          }
+        }
+      }
+    },
+    "Your Movies folder already has a \"%@\" folder that RollZipper didn't create: move or rename it, then try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Movies folder already has a \"%@\" folder that RollZipper didn't create: move or rename it, then try again."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Filmati c'è già una cartella \"%@\" che non è stata creata da RollZipper: spostala o rinominala, poi riprova."
+          }
+        }
+      }
+    },
+    "Zoom" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom"
+          }
+        }
+      }
+    },
+    "error" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "error"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "errore"
+          }
+        }
+      }
+    },
+    "freed by deleting the originals" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "freed by deleting the originals"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "si ottiene eliminando gli originali"
+          }
+        }
+      }
+    },
+    "iCloud Shared Library · titles typed in Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Shared Library · titles typed in Photos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libreria condivisa di iCloud · titoli scritti in Foto"
+          }
+        }
+      }
+    },
+    "saves ~%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saves ~%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "risparmio ~%@"
+          }
+        }
+      }
+    },
+    "skipped" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "skipped"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saltato"
+          }
+        }
+      }
+    },
+    "−%lld%% on the compressed videos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%lld%% on the compressed videos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%lld %% sui video compressi"
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

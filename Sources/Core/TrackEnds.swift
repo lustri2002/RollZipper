@@ -1,22 +1,22 @@
 import Foundation
 
-/// Fine di ogni traccia come nell'originale. AVAssetWriter chiude tutte le tracce nello stesso istante
-/// (`endSession`) e arrotonda per difetto la durata delle edit list: una traccia che nell'originale finisce
-/// un tick prima del filmato (l'ultimo fotogramma più breve) o una a 10000 tick al secondo in un filmato a 600
-/// finisce nella copia 1–2 ms dopo o prima. Qui la durata dell'unico segmento di edit list (e quella della
-/// traccia in `tkhd`) di ogni traccia della copia prende il valore dell'originale, se la differenza è piccola
-/// e il media della copia arriva fin lì. Il file si modifica sul posto, senza cambiare dimensione.
+/// Every track ends as in the original. AVAssetWriter closes all tracks at the same instant
+/// (`endSession`) and rounds edit list durations down: a track that in the original ends
+/// one tick before the movie (the last frame shorter) or one at 10000 ticks per second in a movie at 600
+/// ends 1–2 ms later or earlier in the copy. Here the duration of the single edit list segment (and the
+/// track's in `tkhd`) of every track of the copy takes the original's value, if the difference is small
+/// and the copy's media reaches that far. The file is changed in place, without changing size.
 public enum TrackEnds {
     struct Track {
         var handler: String
         var tkhdBody: UInt64, tkhdVersion: UInt8, duration: UInt64
         var mediaScale: UInt64, mediaDuration: UInt64
-        var edit: Edit?   // solo se la edit list ha esattamente un segmento non vuoto
+        var edit: Edit?   // only if the edit list has exactly one non-empty segment
     }
     struct Edit { var body: UInt64; var version: UInt8; var duration: UInt64; var mediaTime: Int64 }
     struct Movie { var mvhdBody: UInt64; var version: UInt8; var scale: UInt64; var duration: UInt64; var tracks: [Track] }
 
-    /// Massima differenza corretta: 50 ms (oltre, è un'altra cosa e la verifica lo segnala).
+    /// Maximum difference corrected: 50 ms (beyond that it is something else and verification reports it).
     static let tolerance = 0.05
 
     public static func copy(from source: URL, to url: URL) throws {
@@ -36,7 +36,7 @@ public enum TrackEnds {
             let target = se.duration
             let diff = target > oe.duration ? target - oe.duration : oe.duration - target
             guard Double(diff) / Double(o.scale) <= tolerance else { continue }
-            // il segmento non deve andare oltre il media della copia (al massimo un tick del filmato, arrotondamento)
+            // the segment must not go past the copy's media (at most one movie tick, rounding)
             let available = Double(t.mediaDuration) - Double(oe.mediaTime)
             guard Double(target) / Double(o.scale) <= available / Double(t.mediaScale) + 1 / Double(o.scale) else { continue }
             guard oe.version == 1 || target <= UInt64(UInt32.max), t.tkhdVersion == 1 || target <= UInt64(UInt32.max) else { continue }
@@ -44,7 +44,7 @@ public enum TrackEnds {
             try put(target, f, at: t.tkhdBody + (t.tkhdVersion == 1 ? 28 : 20), wide: t.tkhdVersion == 1)
             longest = max(longest, target)
         }
-        // il filmato dura quanto la traccia più lunga
+        // the movie lasts as long as the longest track
         if longest > o.duration, o.version == 1 || longest <= UInt64(UInt32.max) {
             try put(longest, f, at: o.mvhdBody + (o.version == 1 ? 24 : 16), wide: o.version == 1)
         }
@@ -67,6 +67,7 @@ public enum TrackEnds {
         var movie = Movie(mvhdBody: mvhd.body, version: mv[0],
                           scale: mvWide ? be(mv, 20, 4) : be(mv, 12, 4),
                           duration: mvWide ? be(mv, 24, 8) : be(mv, 16, 4), tracks: [])
+        let fragmented = try D.isFragmented(f, moov)
         for trak in try D.find("trak", in: f, from: moov.body, to: moov.end) {
             guard let tkhd = try D.find("tkhd", in: f, from: trak.body, to: trak.end).first,
                   let mdia = try D.find("mdia", in: f, from: trak.body, to: trak.end).first,
@@ -89,6 +90,9 @@ public enum TrackEnds {
                     track.edit = Edit(body: elst.body, version: h[0], duration: wide ? be(e, 0, 8) : be(e, 0, 4), mediaTime: mediaTime)
                 }
             }
+            // a track without samples is never in a copy (AVAssetWriter doesn't write it): leaving it out
+            // keeps the pairing by type of the other tracks right
+            if try D.isEmpty(f, mdia, fragmented: fragmented) { continue }
             movie.tracks.append(track)
         }
         return movie

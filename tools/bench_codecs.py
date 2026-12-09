@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Benchmark codec su spezzoni dei video di prova: dimensione, tempo di encoding, VMAF.
+"""Codec benchmark on clips of the test videos: size, encoding time, VMAF.
 
-uso: python3 -I tools/bench_codecs.py SORGENTE1 [SORGENTE2 ...] --out DIR [--seconds 10]
+usage: python3 -I tools/bench_codecs.py SOURCE1 [SOURCE2 ...] --out DIR [--seconds 10]
 
-Per ogni sorgente:
-  1. estrae i primi N secondi (stream copy, solo video) = riferimento;
-  2. codifica il riferimento con ogni configurazione;
-  3. misura VMAF confrontando fotogramma per fotogramma (stesso ordine, nessun seek),
-     riscalando a 1080p (lato corto) per i 4K, come da prassi VMAF.
-Scrive results.json e stampa una tabella.
+For every source:
+  1. extracts the first N seconds (stream copy, video only) = reference;
+  2. encodes the reference with every configuration;
+  3. measures VMAF comparing frame by frame (same order, no seek),
+     scaling to 1080p (short side) for 4K, as is common VMAF practice.
+Writes results.json and prints a table.
 """
 import argparse, json, os, subprocess, time
 
@@ -61,8 +61,8 @@ def main():
     results = []
     for src in a.sources:
         name = os.path.splitext(os.path.basename(src))[0]
-        # riferimento SENZA perdite (FFV1): decodifica unica, rotazione applicata, fotogrammi in sequenza.
-        # Lo spezzone in copia diretta (stessi bit dell'originale) serve solo per la dimensione/bitrate di partenza.
+        # LOSSLESS reference (FFV1): single decode, rotation applied, frames in sequence.
+        # The stream-copied clip (same bits as the original) is only used for the starting size/bitrate.
         clip = os.path.join(a.out, f"{name}_clip.mov")
         sh(["ffmpeg", "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-c", "copy", "-t", str(a.seconds), clip])
         ref = os.path.join(a.out, f"{name}_ref.mkv")
@@ -73,10 +73,10 @@ def main():
         _, dur = probe(clip)
         ref_size = os.path.getsize(clip)
         short = min(int(v["width"]), int(v["height"]))
-        rot_portrait = True  # i video iPhone sono ruotati: dopo autorotate il lato corto è la larghezza
+        rot_portrait = True  # iPhone videos are rotated: after autorotate the short side is the width
         scale = "1080:-2" if short >= 2000 else None
         label = f"{name} {v['width']}x{v['height']} {v['codec_name']} {v.get('pix_fmt')} {v.get('color_transfer')}"
-        print(f"\n== {label}  rif {ref_size/1e6:.1f} MB / {dur:.1f}s = {ref_size*8/dur/1e6:.1f} Mbps", flush=True)
+        print(f"\n== {label}  ref {ref_size/1e6:.1f} MB / {dur:.1f}s = {ref_size*8/dur/1e6:.1f} Mbps", flush=True)
         for cname, args in configs(v).items():
             outp = os.path.join(a.out, f"{name}__{cname.replace(' ', '_').replace('=', '').replace('(', '').replace(')', '').replace('.', '_')}.mp4")
             t0 = time.time()

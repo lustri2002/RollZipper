@@ -1,8 +1,8 @@
 import CoreGraphics
 import XCTest
 
-/// Logica dell'interfaccia che non dipende da Foto né dalle finestre: conteggi del lotto,
-/// ricostruzione della prova locale, lotti completati, geometria del confronto.
+/// Interface logic that depends neither on Photos nor on windows: batch counts,
+/// rebuilding the local test run, completed batches, comparison geometry.
 final class InterfaceLogicTests: XCTestCase {
     private func job(_ id: String, _ s: JobState, batch: String, bytes: Int64 = 100, new: Int64? = 40,
                      copy: String? = nil, orig: String? = nil, at t: TimeInterval = 0, test: Bool = false) -> Job {
@@ -11,9 +11,9 @@ final class InterfaceLogicTests: XCTestCase {
         j.updatedAt = Date(timeIntervalSince1970: t); return j
     }
 
-    // MARK: - lotto
+    // MARK: - batch
 
-    /// Nella prova locale i video verificati sono `checkedLocally`: la barra d'avanzamento deve contarli.
+    /// In the local test run verified videos are `checkedLocally`: the progress bar must count them.
     func testProgressCountsLocalTestCopies() {
         let p = BatchProgress(jobs: [job("a", .checkedLocally, batch: "b"), job("b", .checkedLocally, batch: "b"),
                                      job("c", .skipped, batch: "b", new: nil), job("d", .failed, batch: "b", new: nil),
@@ -24,7 +24,7 @@ final class InterfaceLogicTests: XCTestCase {
         XCTAssertEqual(BatchProgress(jobs: []).fraction, 0)
     }
 
-    /// La sezione Prova è l'ultimo lotto di prova i cui file sono ancora nella cartella, saltati e falliti compresi.
+    /// The Test section is the last test batch whose files are still in the folder, skipped and failed included.
     func testLastLocalTestIsTheNewestBatchWithFiles() {
         let all = [job("old", .checkedLocally, batch: "B1", copy: "/x/old-c", orig: "/x/old-o", at: 10, test: true),
                    job("n1", .checkedLocally, batch: "B2", copy: "/x/n1-c", orig: "/x/n1-o", at: 20, test: true),
@@ -33,10 +33,10 @@ final class InterfaceLogicTests: XCTestCase {
                    job("def", .verified, batch: "B3", at: 30)]
         let present: Set = ["/x/n1-c", "/x/n1-o"]
         let r = LastLocalTest.jobs(in: all, fileExists: present.contains)
-        XCTAssertEqual(r.map(\.originalId), ["n1", "n2", "n3"])   // ordine per nome file
+        XCTAssertEqual(r.map(\.originalId), ["n1", "n2", "n3"])   // ordered by file name
     }
 
-    /// Un video della prova con un file sparito (cancellato a mano, cartella svuotata) esce dalla Prova.
+    /// A test video with a file gone (deleted by hand, folder emptied) leaves the Test section.
     func testLastLocalTestSkipsJobsWithMissingFiles() {
         let all = [job("a", .checkedLocally, batch: "B", copy: "/x/a-c", orig: "/x/a-o", test: true),
                    job("b", .checkedLocally, batch: "B", copy: "/x/b-c", orig: "/x/b-o", test: true)]
@@ -45,8 +45,8 @@ final class InterfaceLogicTests: XCTestCase {
         XCTAssertTrue(LastLocalTest.jobs(in: all, fileExists: { _ in false }).isEmpty)
     }
 
-    /// Una prova in cui nessun video è stato compresso (tutti saltati) resta visibile con i motivi,
-    /// invece delle istruzioni iniziali; la prova in corso conta solo con video conclusi.
+    /// A test run in which no video was compressed (all skipped) stays visible with the reasons,
+    /// instead of the initial instructions; the running test counts only with finished videos.
     func testLastLocalTestWithoutCopiesShowsTheSkippedOnes() {
         let all = [job("old", .checkedLocally, batch: "B1", copy: "/x/old-c", orig: "/x/old-o", at: 10, test: true),
                    job("s2", .skipped, batch: "B2", new: nil, at: 21, test: true),
@@ -56,7 +56,7 @@ final class InterfaceLogicTests: XCTestCase {
         XCTAssertEqual(r.map(\.originalId), ["s1", "s2"])
     }
 
-    /// Un lotto definitivo senza copie riuscite compare comunque in Completati (vuoto, con i non compressi).
+    /// A real batch without successful copies still shows up in Completed (empty, with the non-compressed ones).
     func testCompletedGroupsIncludeBatchesWithoutCopies() {
         let all = [job("a", .verified, batch: "B1", at: 10), job("s", .skipped, batch: "B2", new: nil, at: 50),
                    job("t", .skipped, batch: "T", new: nil, at: 60, test: true)]
@@ -66,14 +66,14 @@ final class InterfaceLogicTests: XCTestCase {
         XCTAssertEqual(g[0].date, Date(timeIntervalSince1970: 50))
     }
 
-    /// Eliminazione e raccolta solo su un lotto concluso: un lotto in pausa ha ancora video da elaborare.
+    /// Deletion and collection only on a finished batch: a paused batch still has videos to process.
     func testBatchIsCompleteOnlyWhenEveryVideoIsFinished() {
         XCTAssertTrue(BatchProgress(jobs: [job("a", .verified, batch: "B"), job("b", .skipped, batch: "B", new: nil)]).isComplete)
         XCTAssertFalse(BatchProgress(jobs: [job("a", .verified, batch: "B"), job("b", .pending, batch: "B", new: nil)]).isComplete)
         XCTAssertFalse(BatchProgress(jobs: []).isComplete)
     }
 
-    /// Completati: solo i video compressi in Foto, il lotto più recente in cima.
+    /// Completed: only videos compressed into Photos, the most recent batch at the top.
     func testCompletedGroupsNewestBatchFirst() {
         let all = [job("a", .verified, batch: "B1", at: 10), job("b", .originalDeleted, batch: "B2", at: 50),
                    job("c", .verified, batch: "B2", at: 40), job("d", .checkedLocally, batch: "B3", at: 99),
@@ -84,7 +84,7 @@ final class InterfaceLogicTests: XCTestCase {
         XCTAssertEqual(g[1].jobs.map(\.originalId), ["a"])
     }
 
-    /// Dopo l'eliminazione l'originale è in "Eliminati di recente" e Foto non lo restituisce: la miniatura è della copia.
+    /// After deletion the original is in "Recently Deleted" and Photos does not return it: the thumbnail is the copy's.
     func testDisplayAssetUsesTheCopyOnceCompressedInPhotos() {
         var deleted = job("o1", .originalDeleted, batch: "B"); deleted.newId = "c1"
         var verified = job("o2", .verified, batch: "B"); verified.newId = "c2"
@@ -96,14 +96,14 @@ final class InterfaceLogicTests: XCTestCase {
         XCTAssertEqual(failed.displayAssetId, "o4")
     }
 
-    /// Completati mostra anche i video del lotto non compressi (saltati o falliti), con il motivo.
+    /// Completed also shows the batch's videos not compressed (skipped or failed), with the reason.
     func testLeftOutListsSkippedAndFailedOfTheBatch() {
         let all = [job("a", .verified, batch: "B"), job("c", .failed, batch: "B", new: nil),
                    job("b", .skipped, batch: "B", new: nil), job("d", .skipped, batch: "X", new: nil)]
         XCTAssertEqual(CompletedBatches.leftOut(all, batch: "B").map(\.originalId), ["b", "c"])
     }
 
-    // MARK: - geometria del confronto
+    // MARK: - comparison geometry
 
     func testRenderSize() {
         XCTAssertEqual(CompareLayout.renderSize(source: .init(width: 1920, height: 1080), mode: .sideBySide), .init(width: 3840, height: 1080))
@@ -120,7 +120,7 @@ final class InterfaceLogicTests: XCTestCase {
         XCTAssertEqual(CompareLayout.viewport(source: s, zoom: 2, center: .init(x: 1, y: 1)), CGRect(x: 960, y: 540, width: 960, height: 540))
     }
 
-    /// Tendina trascinata fuori dal video e zoom spostato oltre il bordo: valori bloccati, mai un riquadro vuoto.
+    /// Wipe dragged outside the video and zoom moved past the edge: values clamped, never an empty pane.
     func testPanAndWipeAreClamped() {
         let pane = CGSize(width: 1000, height: 500)
         XCTAssertEqual(CompareLayout.pannedCenter(from: .init(x: 0.5, y: 0.5), drag: .init(width: 300, height: 0), paneSize: pane, zoom: 1), .init(x: 0.5, y: 0.5))

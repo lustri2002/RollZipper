@@ -1,13 +1,13 @@
 import AppKit
 import Photos
 
-/// Miniature dei video prese da Foto. **Mai** un download da iCloud (`isNetworkAccessAllowed = false`):
-/// se la miniatura non è sul Mac, la cella mostra un segnaposto.
+/// Video thumbnails taken from Photos. **Never** a download from iCloud (`isNetworkAccessAllowed = false`):
+/// if the thumbnail is not on the Mac, the cell shows a placeholder.
 @MainActor
 final class ThumbnailLoader {
     static let shared = ThumbnailLoader()
 
-    /// Lato in pixel delle miniature richieste: basta per celle fino a 180 pt su schermi Retina.
+    /// Side in pixels of the requested thumbnails: enough for cells up to 180 pt on Retina displays.
     static let pixelSize = CGSize(width: 360, height: 360)
 
     private let manager = PHCachingImageManager()
@@ -48,15 +48,15 @@ final class ThumbnailLoader {
 
     private func asset(for id: String) -> PHAsset? {
         if let a = assets[id] { return a }
-        // come l'analisi: anche i video nascosti (le opzioni predefinite li escludono)
+        // like the analysis: hidden videos too (the default options exclude them)
         let a = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: LibraryWriter.includingHidden).firstObject
         assets[id] = a
         return a
     }
 }
 
-/// Stato di una richiesta condiviso tra il gestore di Foto e l'annullamento del `Task`:
-/// la continuazione riprende una sola volta, con l'immagine o con nil se la cella è sparita.
+/// State of a request shared between the Photos handler and the `Task` cancellation:
+/// the continuation resumes only once, with the image or with nil if the cell is gone.
 private final class RequestBox: @unchecked Sendable {
     private let lock = NSLock()
     private let manager: PHImageManager

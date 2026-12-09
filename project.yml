@@ -4,8 +4,8 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
-  # i testi nel codice sono in italiano (lingua di sviluppo); l'inglese è nei cataloghi .xcstrings
-  developmentLanguage: it
+  # source strings are in English (development language); the Italian translation is in the .xcstrings catalogs
+  developmentLanguage: en
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -15,7 +15,7 @@ settings:
     DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: NO
     MARKETING_VERSION: "0.2.0"
-    # versione completa con eventuale pre-release (es. 0.2.0-beta.1): la CI la imposta dal tag
+    # full version with an optional pre-release suffix (e.g. 0.2.0-beta.1): CI sets it from the tag
     ROLLZIPPER_RELEASE: "0.2.0-beta.2"
     CURRENT_PROJECT_VERSION: "1"
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
@@ -34,17 +34,17 @@ targets:
       path: Sources/App/Info.plist
       properties:
         CFBundleDisplayName: RollZipper
-        # lingua di ripiego per chi non usa né l'italiano né l'inglese
+        # fallback language for people who use neither English nor Italian
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [it, en]
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         RollZipperRelease: "$(ROLLZIPPER_RELEASE)"
         LSApplicationCategoryType: public.app-category.photography
-        NSPhotoLibraryUsageDescription: "RollZipper analizza e comprime i video della tua libreria Foto. Tutto avviene sul tuo Mac."
-        NSPhotoLibraryAddUsageDescription: "RollZipper aggiunge alla libreria le versioni compresse dei tuoi video."
+        NSPhotoLibraryUsageDescription: "RollZipper analyzes and compresses the videos in your Photos library. Everything happens on your Mac."
+        NSPhotoLibraryAddUsageDescription: "RollZipper adds the compressed versions of your videos to your library."
 
-  # Fase 0 (SPEC §11/§12): app di verifica tecnica per R1/R2/R3 ed encoder nativo.
+  # Phase 0 (SPEC §11/§12): technical spike app for R1/R2/R3 and the native encoder.
   PhotoKitSpike:
     type: application
     platform: macOS
@@ -55,8 +55,8 @@ targets:
       path: Sources/Spike/Info.plist
       properties:
         CFBundleDisplayName: PhotoKitSpike
-        NSPhotoLibraryUsageDescription: "Spike: legge e scarica i video di test dalla libreria Foto."
-        NSPhotoLibraryAddUsageDescription: "Spike: importa i video compressi di test."
+        NSPhotoLibraryUsageDescription: "Spike: reads and downloads the test videos from the Photos library."
+        NSPhotoLibraryAddUsageDescription: "Spike: imports the compressed test videos."
 
   RollZipperTests:
     type: bundle.unit-test

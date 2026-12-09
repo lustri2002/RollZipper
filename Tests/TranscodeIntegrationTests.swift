@@ -1,25 +1,28 @@
 import AVFoundation
 import XCTest
 
-/// Test d'integrazione su video reali. Si eseguono solo se esiste la cartella indicata da
-/// ROLLZIPPER_SAMPLES (default: spike-output/samples nella radice del repo), con i file chiamati per ruolo:
+/// Integration tests on real videos. They run only if the folder given by
+/// ROLLZIPPER_SAMPLES exists (default: spike-output/samples at the repo root), with files named by role:
 /// - `sdr-1440p30-fullrange.mov`: 1440p30 H.264 full range
 /// - `hdr-4k60-hlg.mov`: 4K60 HEVC HLG 10 bit
 /// - `sdr-1080p30-hevc.mov`: 1080p30 HEVC
-/// - `preroll-dolbyvision.mov`: iPhone con pre-roll nella edit list (es. iPhone 13, Dolby Vision)
-/// - `metadata-edit-offset.mov`: iPhone con una traccia di metadati (volti) la cui edit list parte da 1/30 s nel media
-/// - `last-frame-trimmed.mov`: iPhone a 600 tick/s con l'ultimo fotogramma tagliato dalla edit list e tracce di metadati temporizzati
-/// - `video-ends-early.mov`: iPhone in cui la traccia video finisce un tick prima del filmato (una traccia di metadati è più lunga)
-/// - `metadata-10000.mov`: iPhone con una traccia di metadati a 10000 tick/s in un filmato a 600
-/// - `untagged-color.mov`: video salvato dal web, H.264 senza etichette di colore
-/// - `non-square-pixels.mov`: H.264 640×1136 con pixel non quadrati (639:640)
-/// - `clean-aperture.mov`: 1920×1440 con apertura pulita 1744×1308
-/// - `clean-aperture-too-wide.mov`: 606×1080 che dichiara un'apertura di 607×1080 (più larga dell'immagine)
-/// - `iso-software.mov`: video di Instagram con il software in formato ISO (`udta/swre`)
-/// - `last-frame-long-h264.mov`: H.264 con B-frame e frame rate variabile, ultimo fotogramma più lungo degli altri
-/// - `last-frame-long-60fps.mov`: iPhone H.264 a 60 fps, ultimo fotogramma di circa 1/30 s
-/// - `last-frame-long-hevc.mov`: HEVC (anche un .mp4 rinominato) con l'ultimo fotogramma più lungo dell'intervallo
-/// Senza file il test viene saltato. Nessun video è incluso nel repository.
+/// - `preroll-dolbyvision.mov`: iPhone with pre-roll in the edit list (e.g. iPhone 13, Dolby Vision)
+/// - `metadata-edit-offset.mov`: iPhone with a metadata track (faces) whose edit list starts at 1/30 s into the media
+/// - `last-frame-trimmed.mov`: iPhone at 600 ticks/s with the last frame cut by the edit list and timed metadata tracks
+/// - `video-ends-early.mov`: iPhone where the video track ends one tick before the movie (a metadata track is longer)
+/// - `metadata-10000.mov`: iPhone with a metadata track at 10000 ticks/s in a movie at 600
+/// - `untagged-color.mov`: video saved from the web, H.264 without colour tags
+/// - `non-square-pixels.mov`: H.264 640×1136 with non-square pixels (639:640)
+/// - `clean-aperture.mov`: 1920×1440 with a 1744×1308 clean aperture
+/// - `clean-aperture-too-wide.mov`: 606×1080 declaring a 607×1080 aperture (wider than the picture)
+/// - `iso-software.mov`: Instagram video with the software in ISO format (`udta/swre`)
+/// - `last-frame-long-h264.mov`: H.264 with B-frames and variable frame rate, last frame longer than the others
+/// - `last-frame-long-60fps.mov`: iPhone H.264 at 60 fps, last frame of about 1/30 s
+/// - `last-frame-long-hevc.mov`: HEVC (also a renamed .mp4) with the last frame longer than the interval
+/// - `sample-start-sliver.mov`: 30 fps at 1/1,000,000 s (Dreamina, ffmpeg): the middle sample range starts 0.33 µs before a frame
+/// - `sample-start-gap.mov`: renamed .mp4 with B-frames whose first frame is at 0.0667 s (gap at the start)
+/// - `empty-metadata-track.mov`: iPhone 11 (iOS 15.4) with a video-orientation metadata track that has no samples
+/// Without the files the test is skipped. No video is included in the repository.
 final class TranscodeIntegrationTests: XCTestCase {
 
     private var samplesDir: URL {
@@ -31,14 +34,56 @@ final class TranscodeIntegrationTests: XCTestCase {
     private func sample(_ role: String) throws -> URL {
         let f = samplesDir.appendingPathComponent(role + ".mov")
         guard FileManager.default.fileExists(atPath: f.path) else {
-            throw XCTSkip("video di prova \(role).mov non disponibile in \(samplesDir.path)")
+            throw XCTSkip("sample video \(role).mov not available in \(samplesDir.path)")
         }
         return f
     }
 
     private var tmp: URL { FileManager.default.temporaryDirectory.appendingPathComponent("rollzipper-it-\(UUID().uuidString)") }
 
-    /// Qualità costante su SDR 8 bit: il writer accetta la chiave, la qualità misurata cresce con q.
+    /// A timed metadata track with no samples and no metadata of its own carries nothing: AVAssetWriter can't
+    /// write it, so the copy goes without it and the verification doesn't count it.
+    func testEmptyTimedMetadataTrackIsLeftOut() async throws {
+        let src = try sample("empty-metadata-track")
+        let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+        let out = dir.appendingPathComponent("copy.mov")
+        try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
+        let source = try await AVURLAsset(url: src).loadTracks(withMediaType: .metadata).count
+        let copy = try await AVURLAsset(url: out).loadTracks(withMediaType: .metadata).count
+        XCTAssertEqual(source, 3)
+        XCTAssertEqual(copy, 2, "the two tracks with samples (faces, Live Photo) are copied")
+        let missing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
+        XCTAssertEqual(missing, [], "each copied track ends where its own original ends")
+        XCTAssertNil(try CompressionPipeline.containerDatesDifference(source: src, output: out))
+        // declared ends: each copied metadata track ends where its own original ends (19795 and 19805 ticks)
+        let ends = { (m: TrackEnds.Movie) in m.tracks.filter { $0.handler == "meta" }.map { $0.edit?.duration } }
+        XCTAssertEqual(ends(try TrackEnds.read(out)), ends(try TrackEnds.read(src)))
+        XCTAssertEqual(try TrackEnds.read(src).tracks.filter { $0.handler == "meta" }.count, 2, "the empty track isn't paired")
+        let a = try await CompressionPipeline.displayedFrames(src), b = try await CompressionPipeline.displayedFrames(out)
+        XCTAssertNil(CompressionPipeline.frameTimingDifference(a, b))
+    }
+
+    /// Quality search on sample ranges: boundaries aligned to frames, no "frames not aligned".
+    func testQualityProbeOnASampleStartingInsideAFrame() async throws { try await qualityProbeOnSampleBoundaries("sample-start-sliver") }
+    func testQualityProbeOnASampleStartingBeforeTheFirstFrame() async throws { try await qualityProbeOnSampleBoundaries("sample-start-gap") }
+
+    private func qualityProbeOnSampleBoundaries(_ role: String) async throws {
+        let src = try sample(role)
+        let info = try await VideoTranscoder.probe(url: src)
+        let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+        let found = try await QualityProbe.search(source: src, info: info, preset: .balanced, workDirectory: dir)
+        print("\(role): quality \(found.quality), PSNR \(found.measurement.meanPSNR)")
+        XCTAssertGreaterThan(found.measurement.meanPSNR, 30, "\(role): frames paired correctly")
+        // final check on the whole copy, as the pipeline does it
+        let out = dir.appendingPathComponent("full.mov")
+        try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(found.quality))
+        for r in try await CompressionPipeline.verificationRanges(source: src, duration: info.durationSeconds) {
+            let m = try await FrameComparator.measure(reference: src, distorted: out, timeRange: r)
+            XCTAssertGreaterThan(m.meanPSNR, 30, "\(role): whole copy, frames paired correctly")
+        }
+    }
+
+    /// Constant quality on 8-bit SDR: the writer accepts the key, the measured quality grows with q.
     func testConstantQualitySDRSampleAndPSNR() async throws {
         let src = try sample("sdr-1440p30-fullrange")
         let info = try await VideoTranscoder.probe(url: src)
@@ -52,17 +97,17 @@ final class TranscodeIntegrationTests: XCTestCase {
             let m = try await FrameComparator.measure(reference: src, distorted: out, timeRange: range, distortedIsSample: true)
             let size = try FileManager.default.attributesOfItem(atPath: out.path)[.size] as! Int64
             results.append((q, m, size))
-            print("SDR q=\(q): \(m.frames) fotogrammi, PSNR \(m.meanPSNR) (p5 \(m.lowPSNR)), \(size) byte")
+            print("SDR q=\(q): \(m.frames) frames, PSNR \(m.meanPSNR) (p5 \(m.lowPSNR)), \(size) bytes")
         }
         XCTAssertGreaterThan(results[0].1.frames, 60)
         XCTAssertEqual(results[0].1.frames, results[1].1.frames)
-        XCTAssertGreaterThan(results[1].1.meanPSNR, results[0].1.meanPSNR + 1, "più qualità → più PSNR")
-        XCTAssertGreaterThan(results[1].2, results[0].2, "più qualità → file più grande")
-        XCTAssertGreaterThan(results[0].1.meanPSNR, 30, "PSNR plausibile: fotogrammi allineati")
+        XCTAssertGreaterThan(results[1].1.meanPSNR, results[0].1.meanPSNR + 1, "more quality → more PSNR")
+        XCTAssertGreaterThan(results[1].2, results[0].2, "more quality → bigger file")
+        XCTAssertGreaterThan(results[0].1.meanPSNR, 30, "plausible PSNR: frames aligned")
     }
 
-    /// Caso reale della prova end-to-end: iPhone 13 Dolby Vision con 8 fotogrammi di pre-roll
-    /// (timestamp negativi). La copia deve avere gli stessi fotogrammi **visibili**, agli stessi istanti.
+    /// Real case from the end-to-end test: iPhone 13 Dolby Vision with 8 pre-roll frames
+    /// (negative timestamps). The copy must have the same **visible** frames, at the same instants.
     func testPreRollFramesAreNotCounted() async throws {
         let src = try sample("preroll-dolbyvision")
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
@@ -70,14 +115,14 @@ final class TranscodeIntegrationTests: XCTestCase {
         try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40))
         let a = try await CompressionPipeline.displayedFrames(src)
         let b = try await CompressionPipeline.displayedFrames(out)
-        print("fotogrammi visibili: originale \(a.count), copia \(b.count)")
+        print("visible frames: original \(a.count), copy \(b.count)")
         XCTAssertEqual(a.count, b.count)
         XCTAssertEqual(zip(a, b).map { abs($0.time - $1.time) }.max() ?? 1, 0, accuracy: 0.001)
-        XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001, "durate di presentazione")
+        XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001, "presentation durations")
     }
 
-    /// File intero (verifica finale): range colore e metadati del contenitore conservati,
-    /// confronto con timestamp identici sullo stesso intervallo.
+    /// Whole file (final verification): colour range and container metadata kept,
+    /// comparison with identical timestamps over the same range.
     func testFullTranscodeKeepsRangeAndFileMetadata() async throws {
         let src = try sample("sdr-1440p30-fullrange")
         let info = try await VideoTranscoder.probe(url: src)
@@ -86,17 +131,17 @@ final class TranscodeIntegrationTests: XCTestCase {
         try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.58),
                                             extraMetadata: [VideoTranscoder.metadataItem(key: CompressionPipeline.sourceKey, value: "x")])
         let o = try await VideoTranscoder.probe(url: out)
-        XCTAssertEqual(o.fullRange, info.fullRange, "range colore")
+        XCTAssertEqual(o.fullRange, info.fullRange, "colour range")
         XCTAssertEqual(o.colorPrimaries, info.colorPrimaries)
         XCTAssertEqual(o.transferFunction, info.transferFunction)
         XCTAssertEqual(o.yCbCrMatrix, info.yCbCrMatrix)
         let missing = try await CompressionPipeline.missingFileMetadata(source: src, output: out)
-        XCTAssertEqual(missing, [], "metadati del file persi")
+        XCTAssertEqual(missing, [], "file metadata lost")
         let timed = try await AVURLAsset(url: src).loadTracks(withMediaType: .metadata)
-        XCTAssertFalse(timed.isEmpty, "il campione ha metadati temporizzati")
+        XCTAssertFalse(timed.isEmpty, "the sample has timed metadata")
         let trackMissing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
-        XCTAssertEqual(trackMissing, [], "metadati delle tracce persi")
-        // date di filmato, tracce e media dell'originale; una data alterata non passa la verifica
+        XCTAssertEqual(trackMissing, [], "track metadata lost")
+        // movie, track and media dates of the original; an altered date does not pass the verification
         XCTAssertNil(try CompressionPipeline.containerDatesDifference(source: src, output: out))
         var altered = try ContainerDates.read(src)
         altered.movie.created += 86_400
@@ -108,8 +153,8 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertGreaterThan(m.meanPSNR, 35)
     }
 
-    /// Prova reale: l'originale taglia l'ultimo fotogramma (edit list più corta dei campioni). La copia deve
-    /// finire allo stesso istante e conservare metadati di traccia e tracce temporizzate con i loro legami.
+    /// Real test: the original cuts the last frame (edit list shorter than the samples). The copy must
+    /// end at the same instant and keep track metadata and timed tracks with their links.
     func testTrimmedLastFrameAndTimedMetadata() async throws {
         let src = try sample("last-frame-trimmed")
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
@@ -118,15 +163,15 @@ final class TranscodeIntegrationTests: XCTestCase {
         let a = try await CompressionPipeline.displayedFrames(src)
         let b = try await CompressionPipeline.displayedFrames(out)
         XCTAssertEqual(a.count, b.count)
-        XCTAssertEqual(a.last?.duration ?? 0, b.last?.duration ?? 1, accuracy: 0.001, "durata dell'ultimo fotogramma")
+        XCTAssertEqual(a.last?.duration ?? 0, b.last?.duration ?? 1, accuracy: 0.001, "duration of the last frame")
         XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001)
         let trackMissing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
         XCTAssertEqual(trackMissing, [])
     }
 
-    /// Prova reale: l'ultimo fotogramma dura più (o meno) dell'intervallo tra i fotogrammi. Il decodificatore
-    /// consegna fotogrammi senza durata, quindi senza correzione il codificatore inventa quella dell'ultimo.
-    /// Senza riordino dei fotogrammi (il secondo tentativo della pipeline) la durata vera arriva sempre nella copia.
+    /// Real test: the last frame lasts longer (or shorter) than the interval between frames. The decoder
+    /// delivers frames without duration, so without correction the encoder invents the last one's.
+    /// Without frame reordering (the pipeline's second attempt) the real duration always reaches the copy.
     func testLastFrameKeepsItsOwnDurationWithoutReordering() async throws {
         for role in ["last-frame-long-h264", "last-frame-long-60fps", "last-frame-long-hevc"] {
             let src = try sample(role)
@@ -136,13 +181,13 @@ final class TranscodeIntegrationTests: XCTestCase {
             let a = try await CompressionPipeline.displayedFrames(src)
             let b = try await CompressionPipeline.displayedFrames(out)
             XCTAssertEqual(a.count, b.count, role)
-            XCTAssertEqual(a.last?.duration ?? 0, b.last?.duration ?? 1, accuracy: 0.001, "\(role): durata dell'ultimo fotogramma")
+            XCTAssertEqual(a.last?.duration ?? 0, b.last?.duration ?? 1, accuracy: 0.001, "\(role): duration of the last frame")
             XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001, role)
         }
     }
 
-    /// Prova reale: ogni traccia della copia finisce esattamente dove finisce nell'originale, anche quando la
-    /// traccia video è più corta del filmato o una traccia ha una scala dei tempi diversa da quella del filmato.
+    /// Real test: every track of the copy ends exactly where it ends in the original, even when the
+    /// video track is shorter than the movie or a track has a timescale different from the movie's.
     func testEveryTrackEndsWhereTheOriginalEnds() async throws {
         for role in ["video-ends-early", "metadata-10000"] {
             let src = try sample(role)
@@ -153,7 +198,7 @@ final class TranscodeIntegrationTests: XCTestCase {
             XCTAssertEqual(o.scale, s.scale, role)
             for h in Set(s.tracks.map(\.handler)) {
                 XCTAssertEqual(o.tracks.filter { $0.handler == h }.map(\.duration),
-                               s.tracks.filter { $0.handler == h }.map(\.duration), "\(role): fine delle tracce \(h)")
+                               s.tracks.filter { $0.handler == h }.map(\.duration), "\(role): end of the \(h) tracks")
             }
             let a = try await CompressionPipeline.displayedFrames(src), b = try await CompressionPipeline.displayedFrames(out)
             XCTAssertEqual(a.count, b.count, role)
@@ -163,8 +208,8 @@ final class TranscodeIntegrationTests: XCTestCase {
         }
     }
 
-    /// Prova reale: un originale senza etichette di colore riceve quelle che i player gli attribuiscono già,
-    /// e la verifica lo accetta; range e profondità restano confrontati.
+    /// Real test: an original without colour tags gets the ones players already assign to it,
+    /// and the verification accepts it; range and bit depth are still compared.
     func testUntaggedColorIsAccepted() async throws {
         let src = try sample("untagged-color")
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
@@ -175,8 +220,8 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertFalse(CompressionPipeline.colorDiffers(si, oi))
     }
 
-    /// Prova reale: pixel non quadrati. La copia deve avere gli stessi pixel codificati (640, non i 639 di
-    /// `naturalSize` arrotondati a 638) e lo stesso rapporto dei pixel, così i fotogrammi si confrontano.
+    /// Real test: non-square pixels. The copy must have the same encoded pixels (640, not the 639 of
+    /// `naturalSize` rounded to 638) and the same pixel aspect ratio, so the frames can be compared.
     func testNonSquarePixelsKeepTheirGeometry() async throws {
         let src = try sample("non-square-pixels")
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
@@ -193,8 +238,8 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertGreaterThan(m.meanPSNR, 35)
     }
 
-    /// La copia mostra la stessa zona dell'originale: l'apertura pulita passa alla copia; una più larga
-    /// dell'immagine (prima faceva lanciare un'eccezione ad AVAssetWriterInput e chiudere l'app) vale come assente.
+    /// The copy shows the same area as the original: the clean aperture passes to the copy; one wider
+    /// than the picture (it used to make AVAssetWriterInput throw an exception and crash the app) counts as absent.
     func testCleanApertureIsKept() async throws {
         for role in ["clean-aperture", "clean-aperture-too-wide"] {
             let src = try sample(role)
@@ -210,8 +255,8 @@ final class TranscodeIntegrationTests: XCTestCase {
         }
     }
 
-    /// Prova reale: il software che ha creato il file (Instagram, in formato ISO) passa alla copia come ©swr,
-    /// con lo stesso testo e la stessa lingua, e la verifica lo controlla.
+    /// Real test: the software that created the file (Instagram, in ISO format) passes to the copy as ©swr,
+    /// with the same text and the same language, and the verification checks it.
     func testISOSoftwareIsKept() async throws {
         let src = try sample("iso-software")
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
@@ -227,8 +272,8 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertEqual(sw?.extendedLanguageTag, "und")
     }
 
-    /// Prova reale: la traccia dei volti dell'originale ha una edit list che salta i primi 20/600 s del media;
-    /// la copia la scrive senza salto ma la presentazione è identica, e la verifica deve accettarla.
+    /// Real test: the original's faces track has an edit list that skips the first 20/600 s of the media;
+    /// the copy writes it without the skip but the presentation is identical, and the verification must accept it.
     func testTimedMetadataWithEditOffsetIsComparedAsShown() async throws {
         let src = try sample("metadata-edit-offset")
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
@@ -238,7 +283,7 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertEqual(problems, [])
     }
 
-    /// La verifica se ne accorge se la copia perde le tracce di metadati temporizzati.
+    /// The verification notices if the copy loses its timed metadata tracks.
     func testVerificationDetectsMissingTimedMetadata() async throws {
         let src = try sample("sdr-1080p30-hevc")
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
@@ -249,7 +294,7 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertTrue(problems.contains { $0.hasPrefix("tracce di metadati") }, "\(problems)")
     }
 
-    /// HDR HLG 10 bit: Main10 + qualità costante + HDRMetadataInsertionMode accettati, HLG preservato.
+    /// 10-bit HLG HDR: Main10 + constant quality + HDRMetadataInsertionMode accepted, HLG preserved.
     func testConstantQualityHDRKeepsHLG() async throws {
         let src = try sample("hdr-4k60-hlg")
         let info = try await VideoTranscoder.probe(url: src)
@@ -259,24 +304,24 @@ final class TranscodeIntegrationTests: XCTestCase {
         let out = dir.appendingPathComponent("hdr.mov")
         try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40), timeRange: range, includeAudio: false)
         let o = try await VideoTranscoder.probe(url: out)
-        XCTAssertTrue(o.isHDR, "HLG conservato")
+        XCTAssertTrue(o.isHDR, "HLG preserved")
         XCTAssertTrue(o.tenBit)
         XCTAssertEqual(o.rotationDegrees, info.rotationDegrees)
         let m = try await FrameComparator.measure(reference: src, distorted: out, timeRange: range, distortedIsSample: true)
-        print("HDR q=0.40: \(m.frames) fotogrammi, PSNR \(m.meanPSNR) (p5 \(m.lowPSNR)), \(o.fileSize) byte")
+        print("HDR q=0.40: \(m.frames) frames, PSNR \(m.meanPSNR) (p5 \(m.lowPSNR)), \(o.fileSize) bytes")
         XCTAssertGreaterThan(m.meanPSNR, 30)
     }
 
-    /// Ricerca completa su un video reale.
+    /// Full search on a real video.
     func testQualityProbeOnRealVideo() async throws {
         let src = try sample("sdr-1080p30-hevc")
         let info = try await VideoTranscoder.probe(url: src)
         let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
         let r = try await QualityProbe.search(source: src, info: info, preset: .balanced, workDirectory: dir)
         for t in r.trials {
-            print(String(format: "  prova q=%.2f → PSNR %.2f (p5 %.2f), %.2f Mbit/s", t.quality, t.measurement.meanPSNR, t.measurement.lowPSNR, t.bytesPerSecond * 8 / 1e6))
+            print(String(format: "  trial q=%.2f → PSNR %.2f (p5 %.2f), %.2f Mbit/s", t.quality, t.measurement.meanPSNR, t.measurement.lowPSNR, t.bytesPerSecond * 8 / 1e6))
         }
-        print(String(format: "scelta q=%.2f, stima %.1f MB su %.1f MB", r.quality, Double(r.estimatedBytes) / 1e6, Double(info.fileSize) / 1e6))
+        print(String(format: "chosen q=%.2f, estimate %.1f MB of %.1f MB", r.quality, Double(r.estimatedBytes) / 1e6, Double(info.fileSize) / 1e6))
         XCTAssertLessThanOrEqual(r.trials.count, 4)
     }
 }

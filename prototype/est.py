@@ -13,4 +13,4 @@ for x in d:
         br=sz*8/dur/1e6; t=target(x)
         if br>t*1.25: cur+=sz; new+=t*1e6*dur/8; n+=1
         else: slim+=1
-print(f"video comprimibili: {n}, da {cur/GB:.1f} GB a {new/GB:.1f} GB (risparmio {(cur-new)/GB:.1f} GB); già leggeri: {slim}; senza durata nota: {nodur}")
+print(f"compressible videos: {n}, from {cur/GB:.1f} GB to {new/GB:.1f} GB (saving {(cur-new)/GB:.1f} GB); already light: {slim}; without known duration: {nodur}")

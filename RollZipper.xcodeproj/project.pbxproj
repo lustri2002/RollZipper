@@ -339,7 +339,7 @@
 				};
 			};
 			buildConfigurationList = 5CFD7EAFE139721BBEB7630A /* Build configuration list for PBXProject "RollZipper" */;
-			developmentRegion = it;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,

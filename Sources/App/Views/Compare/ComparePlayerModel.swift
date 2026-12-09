@@ -1,9 +1,9 @@
 import AVFoundation
 import SwiftUI
 
-/// Un solo `AVPlayer` sulla composizione originale + copia: stesso fotogramma per costruzione.
-/// Ogni cambio di vista (modalità, tendina, zoom, centro) aggiorna le impostazioni del compositore e
-/// riassegna la composizione video, così anche il fotogramma in pausa si ridisegna subito.
+/// A single `AVPlayer` on the original + copy composition: the same frame by construction.
+/// Every view change (mode, wipe, zoom, centre) updates the compositor's settings and
+/// reassigns the video composition, so the paused frame is redrawn at once too.
 @MainActor
 final class ComparePlayerModel: ObservableObject {
     let player = AVPlayer()
@@ -24,7 +24,7 @@ final class ComparePlayerModel: ObservableObject {
     private let settings = ComparisonSettings()
     private var composition: ComparisonComposition?
     private var timeObserver: Any?
-    /// Finestra chiusa: un caricamento ancora in corso non installa più nulla.
+    /// Window closed: a load still in progress installs nothing more.
     private var stopped = false
 
     init(original: URL, copy: URL) {
@@ -37,7 +37,7 @@ final class ComparePlayerModel: ObservableObject {
         do {
             let c = try await ComparisonComposition.make(original: original, copy: copy, settings: settings)
             let d = try await c.asset.load(.duration).seconds
-            // tutto ciò che attende è finito: da qui niente sospensioni fino all'osservatore
+            // everything that awaits is done: from here no suspension until the observer
             guard !stopped, !Task.isCancelled else { return }
             composition = c
             isHDR = c.isHDR
@@ -65,7 +65,7 @@ final class ComparePlayerModel: ObservableObject {
         if let o = timeObserver { player.removeTimeObserver(o); timeObserver = nil }
     }
 
-    // MARK: - vista
+    // MARK: - view
 
     func setMode(_ m: CompareMode) { mode = m; redraw() }
     func setWipe(_ w: CGFloat) { wipe = min(max(w, 0), 1); redraw() }
@@ -90,7 +90,7 @@ final class ComparePlayerModel: ObservableObject {
         renderSize = vc.renderSize
     }
 
-    // MARK: - riproduzione
+    // MARK: - playback
 
     func togglePlay() {
         if player.timeControlStatus == .paused {

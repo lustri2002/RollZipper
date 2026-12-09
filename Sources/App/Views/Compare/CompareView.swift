@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-/// Finestra del confronto originale/copia di un video della prova locale.
+/// Window comparing original and copy of a local test video.
 struct CompareView: View {
     @EnvironmentObject var model: AppModel
     let jobId: String
@@ -13,7 +13,7 @@ struct CompareView: View {
                 CompareContent(job: job, original: URL(fileURLWithPath: o), copy: URL(fileURLWithPath: c))
                     .id(c + o)
             } else {
-                unavailable(Text("Questo video non è più nella prova: la cartella della prova si svuota a ogni nuova prova."))
+                unavailable(Text("This video is no longer in the test: the test folder is emptied at every new test."))
             }
         }
         .frame(minWidth: 900, minHeight: 600)
@@ -73,10 +73,10 @@ private struct CompareContent: View {
         .onKeyPress(.rightArrow) { p.step(1); return .handled }
         .task { await p.load(); focused = true }
         .onDisappear { p.stop() }
-        .navigationTitle("Confronto · \(job.filename)")
+        .navigationTitle("Comparison · \(job.filename)")
     }
 
-    // MARK: - parti
+    // MARK: - parts
 
     private var topBar: some View {
         HStack(spacing: 8) {
@@ -99,9 +99,9 @@ private struct CompareContent: View {
 
     private func labels(_ rect: CGRect) -> some View {
         ZStack(alignment: .topLeading) {
-            pill(Text("Originale")).position(x: rect.minX + 50, y: rect.minY + 20)
+            pill(Text("Original")).position(x: rect.minX + 50, y: rect.minY + 20)
             let copyX = p.mode == .sideBySide ? rect.midX + 40 : rect.maxX - 40
-            pill(Text("Copia")).position(x: copyX, y: rect.minY + 20)
+            pill(Text("Copy")).position(x: copyX, y: rect.minY + 20)
         }
         .allowsHitTesting(false)
     }
@@ -136,10 +136,10 @@ private struct CompareContent: View {
 
     private var controls: some View {
         HStack(spacing: 14) {
-            Button { p.step(-1) } label: { Image(systemName: "backward.frame.fill") }.help("Fotogramma precedente (←)")
+            Button { p.step(-1) } label: { Image(systemName: "backward.frame.fill") }.help("Previous frame (←)")
             Button { p.togglePlay() } label: { Image(systemName: p.isPlaying ? "pause.fill" : "play.fill").frame(width: 16) }
-                .help("Riproduci / pausa (spazio)")
-            Button { p.step(1) } label: { Image(systemName: "forward.frame.fill") }.help("Fotogramma successivo (→)")
+                .help("Play / pause (space)")
+            Button { p.step(1) } label: { Image(systemName: "forward.frame.fill") }.help("Next frame (→)")
             Slider(value: Binding(get: { p.currentTime }, set: { p.seek(to: $0) }), in: 0...max(p.duration, 0.01))
                 .tint(Palette.gold)
                 .frame(minWidth: 220)
@@ -148,8 +148,8 @@ private struct CompareContent: View {
                 Text(verbatim: "1×").tag(CGFloat(1)); Text(verbatim: "2×").tag(CGFloat(2)); Text(verbatim: "4×").tag(CGFloat(4))
             }
             .pickerStyle(.segmented).fixedSize().labelsHidden()
-            Picker("Vista", selection: Binding(get: { p.mode }, set: { p.setMode($0) })) {
-                Text("Affiancati").tag(CompareMode.sideBySide); Text("Tendina").tag(CompareMode.wipe)
+            Picker("View", selection: Binding(get: { p.mode }, set: { p.setMode($0) })) {
+                Text("Side by Side").tag(CompareMode.sideBySide); Text("Wipe").tag(CompareMode.wipe)
             }
             .pickerStyle(.segmented).fixedSize().labelsHidden()
         }

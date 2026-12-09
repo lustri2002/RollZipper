@@ -7,18 +7,18 @@ public enum ComparisonError: Error, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .missingFile(let n): return String(localized: "Il file \"\(n)\" non c'è più: la cartella della prova si svuota a ogni nuova prova.")
-        case .noVideoTrack(let n): return String(localized: "\"\(n)\" non contiene una traccia video.")
+        case .missingFile(let n): return String(localized: "The file \"\(n)\" is gone: the test folder is emptied at every new test.")
+        case .noVideoTrack(let n): return String(localized: "\"\(n)\" has no video track.")
         }
     }
 }
 
-/// Originale e copia sulla stessa linea del tempo, per un solo `AVPlayer`: le due tracce video partono
-/// entrambe da zero (la verifica garantisce gli stessi istanti) e l'audio è quello dell'originale.
+/// Original and copy on the same timeline, for a single `AVPlayer`: both video tracks start
+/// at zero (verification guarantees the same instants) and the audio is the original's.
 public final class ComparisonComposition {
     public let asset: AVComposition
     public let isHDR: Bool
-    /// Dimensione del video raddrizzato (pixel non quadrati compresi).
+    /// Size of the straightened video (non-square pixels included).
     public let orientedSize: CGSize
     public let settings: ComparisonSettings
     private let instruction: ComparisonInstruction
@@ -49,7 +49,7 @@ public final class ComparisonComposition {
         }
         try ot.insertTimeRange(CMTimeRange(start: oRange.start, duration: duration), of: ov, at: .zero)
         try ct.insertTimeRange(CMTimeRange(start: cRange.start, duration: duration), of: cv, at: .zero)
-        // audio dell'originale, sulla stessa linea del tempo del video (senza audio il confronto funziona lo stesso)
+        // the original's audio, on the same timeline as the video (without audio the comparison works anyway)
         let shown = CMTimeRange(start: oRange.start, duration: duration)
         for a in try await oa.loadTracks(withMediaType: .audio) {
             guard let r = try? await a.load(.timeRange) else { continue }
@@ -61,7 +61,7 @@ public final class ComparisonComposition {
         let info = try await VideoTranscoder.probe(url: original)
         let box = CGRect(origin: .zero, size: oNatural).applying(oTransform)
         let oriented = CGSize(width: abs(box.width).rounded(), height: abs(box.height).rounded())
-        // spazio colore della composizione: quello del video, BT.709 se non è etichettato (come lo mostra il player)
+        // the composition's colour space: the video's, BT.709 if it is untagged (as the player shows it)
         let tags = [kCVImageBufferColorPrimariesKey as String: info.colorPrimaries ?? (kCVImageBufferColorPrimaries_ITU_R_709_2 as String),
                     kCVImageBufferTransferFunctionKey as String: info.transferFunction ?? (kCVImageBufferTransferFunction_ITU_R_709_2 as String),
                     kCVImageBufferYCbCrMatrixKey as String: info.yCbCrMatrix ?? (kCVImageBufferYCbCrMatrix_ITU_R_709_2 as String)]
@@ -79,13 +79,13 @@ public final class ComparisonComposition {
                                                                    tags[kCVImageBufferYCbCrMatrixKey as String]))
     }
 
-    /// Una composizione video nuova con le impostazioni correnti: riassegnarla all'`AVPlayerItem`
-    /// fa ridisegnare anche il fotogramma in pausa.
+    /// A new video composition with the current settings: reassigning it to the `AVPlayerItem`
+    /// redraws the paused frame too.
     public func videoComposition() -> AVVideoComposition {
         let vc = AVMutableVideoComposition()
         vc.customVideoCompositorClass = isHDR ? ComparisonCompositorHDR.self : ComparisonCompositor.self
         vc.frameDuration = frameDuration
-        // i tempi dei fotogrammi sono quelli dell'originale (anche a cadenza variabile): un passo è un fotogramma vero
+        // frame times are the original's (even at variable rate): a step is a real frame
         vc.sourceTrackIDForFrameTiming = instruction.originalID
         vc.renderSize = CompareLayout.renderSize(source: orientedSize, mode: settings.snapshot.mode)
         vc.instructions = [instruction]

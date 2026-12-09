@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 import Photos
 
-/// Esegue le verifiche della fase 0 e scrive `report.json` nella cartella di output.
+/// Runs the phase 0 checks and writes `report.json` into the output folder.
 @MainActor
 final class SpikeRunner: ObservableObject {
     @Published var log: [String] = []
@@ -23,7 +23,7 @@ final class SpikeRunner: ObservableObject {
     }
 
     struct ImportReport: Codable {
-        var variant: String                 // A = date/GPS espliciti, B = lasciati leggere dal file
+        var variant: String                 // A = explicit date/GPS, B = left for Photos to read from the file
         var newLocalIdentifier: String?
         var snapshot: AssetSnapshot?
         var dateDeltaSeconds: Double?
@@ -51,7 +51,7 @@ final class SpikeRunner: ObservableObject {
     func run(_ args: SpikeArguments) async {
         let auth = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         var report = Report(startedAt: Date(), authorization: "\(auth.rawValue)")
-        append("Autorizzazione Foto: \(auth == .authorized ? "OK" : "NEGATA (\(auth.rawValue))")")
+        append("Photos authorization: \(auth == .authorized ? "OK" : "DENIED (\(auth.rawValue))")")
         defer { write(report, to: args.out) }
         guard auth == .authorized else { return }
 
@@ -67,7 +67,7 @@ final class SpikeRunner: ObservableObject {
             report.items.append(item)
         }
 
-        // encoder nativo (+ import)
+        // native encoder (+ import)
         let toTranscode = args.transcodeOnlyUUIDs.map { ($0, false) } + args.importUUIDs.map { ($0, true) }
         for (uuid, doImport) in toTranscode {
             var item = ItemReport(uuid: uuid, mode: doImport ? "import" : "transcode-only")
@@ -83,14 +83,14 @@ final class SpikeRunner: ObservableObject {
                 let dst = compressed.appendingPathComponent(uuid).appendingPathComponent(((name as NSString).deletingPathExtension) + ".MOV")
 
                 var extra = [VideoTranscoder.metadataItem(key: "com.rollzipper.source", value: uuid)]
-                if doImport {   // R2: titolo/didascalia/keyword scritti nel file
+                if doImport {   // R2: title/caption/keywords written into the file
                     extra += [
                         VideoTranscoder.metadataItem(identifier: .quickTimeMetadataTitle, value: "Spike titolo"),
                         VideoTranscoder.metadataItem(identifier: .quickTimeMetadataDescription, value: "Spike didascalia"),
                         VideoTranscoder.metadataItem(identifier: .quickTimeMetadataKeywords, value: "spike,test"),
                     ]
                 }
-                append("Transcodifica \(name): \(info.width)x\(info.height) \(info.codec) \(String(format: "%.2f", info.nominalFPS))fps \(info.isHDR ? "HDR" : "SDR") \(info.tenBit ? "10bit" : "8bit") rot \(info.rotationDegrees)° — \(String(format: "%.1f", info.currentBitrate / 1e6)) → \(String(format: "%.1f", Double(target) / 1e6)) Mbps")
+                append("Transcoding \(name): \(info.width)x\(info.height) \(info.codec) \(String(format: "%.2f", info.nominalFPS))fps \(info.isHDR ? "HDR" : "SDR") \(info.tenBit ? "10bit" : "8bit") rot \(info.rotationDegrees)° — \(String(format: "%.1f", info.currentBitrate / 1e6)) → \(String(format: "%.1f", Double(target) / 1e6)) Mbps")
                 let t0 = Date()
                 var lastLogged = -1
                 try await VideoTranscoder.transcode(source: src, destination: dst, bitrate: target, extraMetadata: extra) { p in
@@ -100,7 +100,7 @@ final class SpikeRunner: ObservableObject {
                 item.transcodeSeconds = Date().timeIntervalSince(t0)
                 item.output = try await VideoTranscoder.probe(url: dst)
                 item.outputPath = dst.path
-                append("  fatto in \(Int(item.transcodeSeconds!)) s: \(mb(info.fileSize)) → \(mb(item.output!.fileSize))")
+                append("  done in \(Int(item.transcodeSeconds!)) s: \(mb(info.fileSize)) → \(mb(item.output!.fileSize))")
 
                 if doImport {
                     for v in args.variants {
@@ -109,19 +109,19 @@ final class SpikeRunner: ObservableObject {
                 }
             } catch {
                 item.error = "\(error)"
-                append("  ERRORE: \(error)")
+                append("  ERROR: \(error)")
             }
         }
         report.finishedAt = Date()
-        append("Finito.")
+        append("Done.")
     }
 
-    // MARK: - passi
+    // MARK: - steps
 
     private func fetch(_ uuid: String, _ item: inout ItemReport) -> PHAsset? {
         guard let asset = LibraryWriter.fetchAsset(localIdentifier: LibraryWriter.localIdentifier(fromUUID: uuid)) else {
-            item.error = "asset non trovato"
-            append("\(uuid): asset non trovato")
+            item.error = "asset not found"
+            append("\(uuid): asset not found")
             return nil
         }
         item.original = AssetSnapshot.of(asset)
@@ -145,7 +145,7 @@ final class SpikeRunner: ObservableObject {
         } catch {
             item.downloadSeconds = Date().timeIntervalSince(t0)
             item.error = "\(error)"
-            append("  ERRORE download: \(error)")
+            append("  download ERROR: \(error)")
             return nil
         }
     }
@@ -159,7 +159,7 @@ final class SpikeRunner: ObservableObject {
         do {
             let id = try await LibraryWriter.createCompressedCopy(of: original, fileURL: file, originalFilename: name, options: opts)
             r.newLocalIdentifier = id
-            try await Task.sleep(nanoseconds: 3_000_000_000)   // lascia a Foto il tempo di leggere i metadati del file
+            try await Task.sleep(nanoseconds: 3_000_000_000)   // gives Photos time to read the file's metadata
             guard let asset = LibraryWriter.fetchAsset(localIdentifier: id) else { throw LibraryWriterError.notFoundAfterCreation(id) }
             let s = AssetSnapshot.of(asset)
             r.snapshot = s
@@ -172,10 +172,10 @@ final class SpikeRunner: ObservableObject {
             r.filenameMatches = (s.originalFilename == name)
             r.favoriteMatches = (s.isFavorite == snap?.isFavorite)
             r.albumsMatch = Set(s.albums.filter { $0 != opts.extraAlbumTitle }) == Set(snap?.albums ?? [])
-            append("  import \(variant): \(id) Δdata=\(r.dateDeltaSeconds.map { String(format: "%.1f", $0) } ?? "nil")s ΔGPS=\(r.locationDeltaDegrees.map { String(format: "%.5f", $0) } ?? "MANCANTE") nome=\(r.filenameMatches!) pref=\(r.favoriteMatches!) album=\(r.albumsMatch!)")
+            append("  import \(variant): \(id) Δdate=\(r.dateDeltaSeconds.map { String(format: "%.1f", $0) } ?? "nil")s ΔGPS=\(r.locationDeltaDegrees.map { String(format: "%.5f", $0) } ?? "MISSING") name=\(r.filenameMatches!) fav=\(r.favoriteMatches!) albums=\(r.albumsMatch!)")
         } catch {
             r.error = "\(error)"
-            append("  ERRORE import \(variant): \(error)")
+            append("  import ERROR \(variant): \(error)")
         }
         return r
     }
@@ -190,7 +190,7 @@ final class SpikeRunner: ObservableObject {
             try enc.encode(report).write(to: url)
             append("Report: \(url.path)")
         } catch {
-            append("Impossibile scrivere il report: \(error)")
+            append("Could not write the report: \(error)")
         }
     }
 

@@ -15,15 +15,15 @@ public enum DownloadError: Error, CustomStringConvertible {
     }
 }
 
-/// Scarica (anche da iCloud) la risorsa video ORIGINALE di un asset tramite PhotoKit (SPEC RF-4).
+/// Downloads (from iCloud too) an asset's ORIGINAL video resource through PhotoKit (SPEC FR-4).
 public enum OriginalDownloader {
 
-    /// La risorsa originale: `.video` (mai `.fullSizeVideo`, che è la versione modificata).
+    /// The original resource: `.video` (never `.fullSizeVideo`, which is the edited version).
     public static func originalVideoResource(for asset: PHAsset) -> PHAssetResource? {
         PHAssetResource.assetResources(for: asset).first { $0.type == .video }
     }
 
-    /// Scarica l'originale in `directory`. Se il file esiste già con la stessa dimensione, lo riusa.
+    /// Downloads the original into `directory`. If the file already exists with the same size, it is reused.
     public static func download(
         asset: PHAsset,
         to directory: URL,
@@ -47,8 +47,8 @@ public enum OriginalDownloader {
 
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = true
-        // un download che non avanza per `stallTimeout` secondi viene interrotto (I11): senza questo
-        // un video bloccato su iCloud ferma il lavoro per sempre
+        // a download that makes no progress for `stallTimeout` seconds is stopped (I11): without this
+        // a video stuck on iCloud stops the job forever
         let watch = StallWatch()
         options.progressHandler = { p in watch.touch(); progress?(p) }
 
@@ -85,13 +85,13 @@ public enum OriginalDownloader {
 }
 
 extension PHAssetResource {
-    /// Dimensione dell'originale se nota. Usa una chiave KVC non documentata: va sostituita prima del rilascio.
+    /// Size of the original if known. Uses an undocumented KVC key: to be replaced before release.
     public var fileSizeIfKnown: Int64? {
         (value(forKey: "fileSize") as? NSNumber)?.int64Value
     }
 }
 
-/// Stato condiviso tra i callback di PhotoKit e il controllo di stallo.
+/// State shared between PhotoKit's callbacks and the stall check.
 final class StallWatch: @unchecked Sendable {
     private let lock = NSLock()
     private var last = Date()
@@ -106,7 +106,7 @@ final class StallWatch: @unchecked Sendable {
     var requestID: PHAssetResourceDataRequestID? { lock.withLock { id } }
     var stalled: Bool { lock.withLock { didStall } }
     var writeError: Error? { lock.withLock { error } }
-    /// Segna lo stallo una sola volta e restituisce la richiesta da annullare.
+    /// Marks the stall only once and returns the request to cancel.
     func stall() -> PHAssetResourceDataRequestID? {
         lock.withLock {
             guard !didStall, let id else { return nil }
