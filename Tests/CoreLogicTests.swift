@@ -695,3 +695,56 @@ final class RobustnessTests: XCTestCase {
         XCTAssertTrue(VideoTranscoder.hasUnportableMetadata([item("\0\0\0\u{1}", AVMetadataKeySpace(rawValue: "itsk"))]))
     }
 }
+
+final class FrameTimingTests: XCTestCase {
+    private func frames(_ d: [Double]) -> [CompressionPipeline.ShownFrame] {
+        var t = 0.0
+        return d.map { x in defer { t += x }; return CompressionPipeline.ShownFrame(time: t, duration: x) }
+    }
+
+    func testIdenticalFramesHaveNoDifference() {
+        let a = frames([0.033, 0.033, 0.06])
+        XCTAssertNil(CompressionPipeline.frameTimingDifference(a, a))
+    }
+
+    /// Solo l'ultimo fotogramma dura diversamente: è il caso che si ritenta senza riordino dei fotogrammi.
+    func testOnlyLastFrameDurationIsRecognized() {
+        let d = CompressionPipeline.frameTimingDifference(frames([0.033, 0.033, 0.06]), frames([0.033, 0.033, 0.03]))
+        XCTAssertEqual(d, .duration(index: 2, copy: 0.03, original: 0.06, isLast: true))
+    }
+
+    func testMiddleFrameDurationIsNotTheLast() {
+        let a = frames([0.033, 0.033, 0.033])
+        let b = [a[0], CompressionPipeline.ShownFrame(time: a[1].time, duration: 0.02), a[2]]
+        XCTAssertEqual(CompressionPipeline.frameTimingDifference(a, b), .duration(index: 1, copy: 0.02, original: 0.033, isLast: false))
+    }
+
+    func testTimesAndCountComeFirst() {
+        let a = frames([0.033, 0.033])
+        XCTAssertEqual(CompressionPipeline.frameTimingDifference(a, frames([0.033])), .count(original: 2, copy: 1))
+        XCTAssertEqual(CompressionPipeline.frameTimingDifference([], []), .count(original: 0, copy: 0))
+        let shifted = [a[0], CompressionPipeline.ShownFrame(time: 0.05, duration: 0.03)]
+        XCTAssertEqual(CompressionPipeline.frameTimingDifference(a, shifted), .time(index: 1, copy: 0.05, original: 0.033))
+    }
+}
+
+final class HoldLastFrameTests: XCTestCase {
+    /// I fotogrammi escono con un passo di ritardo; alla fine resta l'ultimo, da ritoccare.
+    func testFramesAreDelayedByOneAndTheLastIsKept() {
+        var h = HoldLastFrame<String>()
+        XCTAssertEqual(h.push("A", isFrame: true), [])
+        XCTAssertEqual(h.push("B", isFrame: true), ["A"])
+        XCTAssertEqual(h.finish(), "B")
+        XCTAssertNil(h.finish())
+    }
+
+    /// Un marcatore non scavalca mai il fotogramma tenuto da parte; dopo un marcatore finale non c'è un
+    /// "ultimo fotogramma" da ritoccare (la sua durata la definisce il marcatore).
+    func testMarkerFlushesTheHeldFrameFirst() {
+        var h = HoldLastFrame<String>()
+        _ = h.push("A", isFrame: true)
+        XCTAssertEqual(h.push("B", isFrame: true), ["A"])
+        XCTAssertEqual(h.push("M", isFrame: false), ["B", "M"])
+        XCTAssertNil(h.finish())
+    }
+}

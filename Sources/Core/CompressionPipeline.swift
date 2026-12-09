@@ -45,6 +45,8 @@ public enum PipelineError: Error, CustomStringConvertible {
     case excluded(SkipReason)
     case notWorthIt(Int64, Int64)
     case verification(String)
+    /// Solo l'ultimo fotogramma dura diversamente: si ritenta una volta senza riordino dei fotogrammi.
+    case lastFrameDuration(String)
     case noDiskSpace(Int64)
 
     public var description: String {
@@ -54,7 +56,7 @@ public enum PipelineError: Error, CustomStringConvertible {
         case .assetMissing: return "il video non è più nella libreria"
         case .excluded(let r): return "escluso: \(r.label.lowercased())"
         case .notWorthIt(let a, let b): return "risparmio insufficiente (\(b * 100 / max(1, a)) % dell'originale)"
-        case .verification(let s): return "verifica fallita: \(s)"
+        case .verification(let s), .lastFrameDuration(let s): return "verifica fallita: \(s)"
         }
     }
     var isSkip: Bool {
@@ -202,21 +204,30 @@ public actor CompressionPipeline {
             var quality = found.quality
             var check: QualityMeasurement
             var outInfo: SourceVideoInfo
-            var attempt = 0
+            var qualityRaised = false
+            var reordering = true
             while true {
-                attempt += 1
                 onEvent(.step(id, "Compressione (qualità \(Int((quality * 100).rounded())))"))
                 try await VideoTranscoder.transcode(
                     source: src, destination: out, rate: .quality(quality),
-                    extraMetadata: [VideoTranscoder.metadataItem(key: Self.sourceKey, value: id)]
+                    extraMetadata: [VideoTranscoder.metadataItem(key: Self.sourceKey, value: id)],
+                    allowFrameReordering: reordering
                 ) { p in self.onEvent(.progress(id, p)) }
                 onEvent(.step(id, "Verifica"))
                 outInfo = try await VideoTranscoder.probe(url: out)
-                try await verifyStructure(source: src, output: out, srcInfo: info, outInfo: outInfo)
+                do {
+                    try await verifyStructure(source: src, output: out, srcInfo: info, outInfo: outInfo)
+                } catch PipelineError.lastFrameDuration(_) where reordering {
+                    // con i B-frame il codificatore a volte ricalcola la durata dell'ultimo fotogramma:
+                    // senza riordino l'ultimo mostrato è anche l'ultimo decodificato e la durata resta quella vera
+                    reordering = false
+                    continue
+                }
                 do {
                     check = try await verifyQuality(source: src, output: out, srcInfo: info)
                     break
-                } catch PipelineError.verification(_) where attempt == 1 && quality < 1.0 {
+                } catch PipelineError.verification(_) where !qualityRaised && quality < 1.0 {
+                    qualityRaised = true
                     quality = quality >= 0.9 ? 1.0 : min(1.0, quality + 0.06)   // seconda codifica: oltre il tetto della ricerca
                 }
             }
@@ -356,13 +367,16 @@ public actor CompressionPipeline {
         // fotogrammi visibili: stesso numero e stessi istanti (anche a frame rate variabile).
         // I campioni di pre-roll (timestamp prima dell'inizio della traccia) non si mostrano e non contano.
         let a = try await Self.displayedFrames(source), b = try await Self.displayedFrames(output)
-        if a.isEmpty || a.count != b.count { throw PipelineError.verification("fotogrammi \(a.count) vs \(b.count)") }
-        if let i = a.indices.first(where: { abs(a[$0].time - b[$0].time) > 0.001 }) {
-            throw PipelineError.verification(String(format: "fotogramma %d a %.4f s invece di %.4f s", i, b[i].time, a[i].time))
-        }
-        // durate: un buco (o una sovrapposizione) tra fotogrammi cambierebbe la riproduzione
-        if let i = a.indices.first(where: { abs(a[$0].duration - b[$0].duration) > 0.001 }) {
-            throw PipelineError.verification(String(format: "fotogramma %d dura %.4f s invece di %.4f s", i, b[i].duration, a[i].duration))
+        var lastFrame: String?   // si segnala per ultimo: il nuovo tentativo serve solo se tutto il resto è a posto
+        switch Self.frameTimingDifference(a, b) {
+        case nil: break
+        case .count(let x, let y)?: throw PipelineError.verification("fotogrammi \(x) vs \(y)")
+        case .time(let i, let copy, let orig)?:
+            throw PipelineError.verification(String(format: "fotogramma %d a %.4f s invece di %.4f s", i, copy, orig))
+        case .duration(let i, let copy, let orig, let isLast)?:
+            let text = String(format: "fotogramma %d dura %.4f s invece di %.4f s", i, copy, orig)
+            guard isLast else { throw PipelineError.verification(text) }
+            lastFrame = text
         }
         // metadati del file (data con fuso, GPS ISO 6709, marca/modello, software…): tutti presenti e uguali
         let missing = try await Self.missingFileMetadata(source: source, output: output)
@@ -375,6 +389,7 @@ public actor CompressionPipeline {
         if let d = try Self.containerDatesDifference(source: source, output: output) { throw PipelineError.verification(d) }
         let trackMissing = try await Self.missingTrackMetadata(source: source, output: output)
         if !trackMissing.isEmpty { throw PipelineError.verification("metadati delle tracce mancanti: " + trackMissing.prefix(5).joined(separator: ", ")) }
+        if let lastFrame { throw PipelineError.lastFrameDuration(lastFrame) }
     }
 
     /// Qualità sui tratti campione del file finale: media **e** 5° percentile (RF-9).
@@ -577,6 +592,26 @@ public actor CompressionPipeline {
 
     /// Un fotogramma mostrato: istante e durata di presentazione.
     struct ShownFrame: Equatable { let time: Double; let duration: Double }
+
+    /// Prima differenza tra i fotogrammi mostrati di originale e copia (tolleranza 1 ms).
+    enum FrameTimingDifference: Equatable {
+        case count(original: Int, copy: Int)
+        case time(index: Int, copy: Double, original: Double)
+        /// un buco (o una sovrapposizione) tra fotogrammi cambierebbe la riproduzione
+        case duration(index: Int, copy: Double, original: Double, isLast: Bool)
+    }
+
+    /// Stesso numero e stessi istanti (anche a frame rate variabile), poi stesse durate.
+    static func frameTimingDifference(_ a: [ShownFrame], _ b: [ShownFrame]) -> FrameTimingDifference? {
+        if a.isEmpty || a.count != b.count { return .count(original: a.count, copy: b.count) }
+        if let i = a.indices.first(where: { abs(a[$0].time - b[$0].time) > 0.001 }) {
+            return .time(index: i, copy: b[i].time, original: a[i].time)
+        }
+        if let i = a.indices.first(where: { abs(a[$0].duration - b[$0].duration) > 0.001 }) {
+            return .duration(index: i, copy: b[i].duration, original: a[i].duration, isLast: i == a.count - 1)
+        }
+        return nil
+    }
 
     /// Fotogrammi **mostrati** (istante e durata), così come li presenta un player.
     /// - Traccia con un solo segmento di edit list (il caso dei video iPhone): lettura senza decodifica, applicando

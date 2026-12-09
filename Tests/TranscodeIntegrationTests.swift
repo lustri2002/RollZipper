@@ -16,6 +16,9 @@ import XCTest
 /// - `clean-aperture.mov`: 1920×1440 con apertura pulita 1744×1308
 /// - `clean-aperture-too-wide.mov`: 606×1080 che dichiara un'apertura di 607×1080 (più larga dell'immagine)
 /// - `iso-software.mov`: video di Instagram con il software in formato ISO (`udta/swre`)
+/// - `last-frame-long-h264.mov`: H.264 con B-frame e frame rate variabile, ultimo fotogramma più lungo degli altri
+/// - `last-frame-long-60fps.mov`: iPhone H.264 a 60 fps, ultimo fotogramma di circa 1/30 s
+/// - `last-frame-long-hevc.mov`: HEVC (anche un .mp4 rinominato) con l'ultimo fotogramma più lungo dell'intervallo
 /// Senza file il test viene saltato. Nessun video è incluso nel repository.
 final class TranscodeIntegrationTests: XCTestCase {
 
@@ -119,6 +122,23 @@ final class TranscodeIntegrationTests: XCTestCase {
         XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001)
         let trackMissing = try await CompressionPipeline.missingTrackMetadata(source: src, output: out)
         XCTAssertEqual(trackMissing, [])
+    }
+
+    /// Prova reale: l'ultimo fotogramma dura più (o meno) dell'intervallo tra i fotogrammi. Il decodificatore
+    /// consegna fotogrammi senza durata, quindi senza correzione il codificatore inventa quella dell'ultimo.
+    /// Senza riordino dei fotogrammi (il secondo tentativo della pipeline) la durata vera arriva sempre nella copia.
+    func testLastFrameKeepsItsOwnDurationWithoutReordering() async throws {
+        for role in ["last-frame-long-h264", "last-frame-long-60fps", "last-frame-long-hevc"] {
+            let src = try sample(role)
+            let dir = tmp; defer { try? FileManager.default.removeItem(at: dir) }
+            let out = dir.appendingPathComponent(role + ".mov")
+            try await VideoTranscoder.transcode(source: src, destination: out, rate: .quality(0.40), allowFrameReordering: false)
+            let a = try await CompressionPipeline.displayedFrames(src)
+            let b = try await CompressionPipeline.displayedFrames(out)
+            XCTAssertEqual(a.count, b.count, role)
+            XCTAssertEqual(a.last?.duration ?? 0, b.last?.duration ?? 1, accuracy: 0.001, "\(role): durata dell'ultimo fotogramma")
+            XCTAssertEqual(zip(a, b).map { abs($0.duration - $1.duration) }.max() ?? 1, 0, accuracy: 0.001, role)
+        }
     }
 
     /// Prova reale: ogni traccia della copia finisce esattamente dove finisce nell'originale, anche quando la

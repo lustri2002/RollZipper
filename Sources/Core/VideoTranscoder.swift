@@ -140,6 +140,8 @@ public enum VideoTranscoder {
     ///     I timestamp restano quelli dell'originale.
     ///   - includeAudio: falso per i campioni
     ///   - extraMetadata: metadati QuickTime aggiuntivi (es. marcatura "elaborato da").
+    ///   - allowFrameReordering: B-frame. Senza, l'ultimo fotogramma mostrato è anche l'ultimo decodificato e il
+    ///     codificatore ne rispetta la durata (con il riordino a volte la ricalcola).
     public static func transcode(
         source: URL,
         destination: URL,
@@ -147,6 +149,7 @@ public enum VideoTranscoder {
         timeRange: CMTimeRange? = nil,
         includeAudio: Bool = true,
         extraMetadata: [AVMetadataItem] = [],
+        allowFrameReordering: Bool = true,
         progress: ((Double) -> Void)? = nil
     ) async throws {
         let info = try await probe(url: source)
@@ -182,7 +185,7 @@ public enum VideoTranscoder {
         var compression: [String: Any] = [
             AVVideoExpectedSourceFrameRateKey: max(1, Int(info.nominalFPS.rounded())),
             AVVideoMaxKeyFrameIntervalDurationKey: 2,
-            AVVideoAllowFrameReorderingKey: true,
+            AVVideoAllowFrameReorderingKey: allowFrameReordering,
             AVVideoProfileLevelKey: info.tenBit
                 ? (kVTProfileLevel_HEVC_Main10_AutoLevel as String)
                 : (kVTProfileLevel_HEVC_Main_AutoLevel as String),
@@ -306,11 +309,15 @@ public enum VideoTranscoder {
         guard reader.startReading() else { throw TranscodeError.readerFailed(reader.error) }
         writer.startSession(atSourceTime: timeRange?.start ?? .zero)
 
+        // i fotogrammi decodificati arrivano senza durata: per l'ultimo il codificatore ne inventerebbe una
+        // (l'intervallo precedente o il frame rate nominale). Gli si dà quella vera: fino alla fine della traccia.
+        let lastFrameEnd: CMTime? = timeRange == nil ? try await vTrack.load(.timeRange).end : nil
         let total = (timeRange?.duration ?? duration).seconds
         let origin = timeRange?.start.seconds ?? 0
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
-                await pump(output: vOut, input: vIn, queue: DispatchQueue(label: "transcode.video")) { pts in
+                await pump(output: vOut, input: vIn, queue: DispatchQueue(label: "transcode.video"),
+                           lastSampleEnd: lastFrameEnd) { pts in
                     if total > 0 { progress?(min(1, (pts.seconds - origin) / total)) }
                 }
             }
@@ -344,28 +351,54 @@ public enum VideoTranscoder {
     }
 
     /// Copia i campioni da un output a un input. I timestamp NON vengono toccati (frame rate variabile preservato).
+    /// Con `lastSampleEnd` l'ultimo fotogramma riceve la durata che lo porta fino a quell'istante: si tiene
+    /// sempre da parte un fotogramma per sapere quale sia l'ultimo.
     private static func pump(
         output: AVAssetReaderOutput,
         input: AVAssetWriterInput,
         queue: DispatchQueue,
+        lastSampleEnd: CMTime? = nil,
         onSample: ((CMTime) -> Void)?
     ) async {
-        final class Once: @unchecked Sendable { var done = false }
-        let once = Once()
+        final class State: @unchecked Sendable { var done = false; var hold = HoldLastFrame<CMSampleBuffer>() }
+        let state = State()
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             input.requestMediaDataWhenReady(on: queue) {
-                guard !once.done else { return }
+                guard !state.done else { return }
+                func finish() { input.markAsFinished(); state.done = true; cont.resume() }
                 while input.isReadyForMoreMediaData {
                     guard let sample = output.copyNextSampleBuffer() else {
-                        input.markAsFinished(); once.done = true; cont.resume(); return
+                        if let last = state.hold.finish(), !input.append(lastSampleEnd.map { withEnd(last, $0) } ?? last) {
+                            return finish()
+                        }
+                        return finish()
                     }
                     onSample?(CMSampleBufferGetPresentationTimeStamp(sample))
-                    if !input.append(sample) {
-                        input.markAsFinished(); once.done = true; cont.resume(); return
-                    }
+                    let ready = lastSampleEnd == nil ? [sample]
+                        : state.hold.push(sample, isFrame: CMSampleBufferGetNumSamples(sample) > 0)
+                    for s in ready where !input.append(s) { return finish() }
                 }
             }
         }
+    }
+
+    /// Lo stesso fotogramma con la durata che lo fa finire a `end` (invariato se non è possibile, o se il buffer
+    /// ha tempi di uscita propri o tagli: la copia con nuovi tempi li perderebbe o li applicherebbe alla nuova durata).
+    private static func withEnd(_ sample: CMSampleBuffer, _ end: CMTime) -> CMSampleBuffer {
+        let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+        guard pts.isNumeric, end.isNumeric, CMTimeCompare(end, pts) > 0,
+              CMTimeCompare(CMSampleBufferGetOutputPresentationTimeStamp(sample), pts) == 0,
+              CMGetAttachment(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, attachmentModeOut: nil) == nil,
+              CMGetAttachment(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtEnd, attachmentModeOut: nil) == nil,
+              CMGetAttachment(sample, key: kCMSampleBufferAttachmentKey_SpeedMultiplier, attachmentModeOut: nil) == nil
+        else { return sample }
+        var timing = CMSampleTimingInfo(duration: CMTimeSubtract(end, pts), presentationTimeStamp: pts,
+                                        decodeTimeStamp: .invalid)
+        var copy: CMSampleBuffer?
+        guard CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: sample, sampleTimingEntryCount: 1,
+                                                    sampleTimingArray: &timing, sampleBufferOut: &copy) == noErr,
+              let copy else { return sample }
+        return copy
     }
 
     /// Metadati del file adatti a un .mov. Quelli in formato ISO (`uiso/…`, dei file MP4 scritti da altre app)
@@ -420,5 +453,26 @@ public enum VideoTranscoder {
     private static func fourCC(_ v: FourCharCode) -> String {
         let bytes = [UInt8((v >> 24) & 0xff), UInt8((v >> 16) & 0xff), UInt8((v >> 8) & 0xff), UInt8(v & 0xff)]
         return String(bytes: bytes, encoding: .ascii) ?? "\(v)"
+    }
+}
+
+/// Tiene da parte l'ultimo fotogramma arrivato, per poterne correggere la durata alla fine del flusso.
+/// I fotogrammi escono con un passo di ritardo; un elemento che non è un fotogramma (marcatore) fa uscire prima
+/// il fotogramma tenuto da parte e poi sé stesso, così l'ordine non cambia mai.
+struct HoldLastFrame<T> {
+    private var held: T?
+
+    /// Elementi da scrivere adesso, nell'ordine.
+    mutating func push(_ x: T, isFrame: Bool) -> [T] {
+        let out = held.map { [$0] } ?? []
+        if isFrame { held = x; return out }
+        held = nil
+        return out + [x]
+    }
+
+    /// L'ultimo fotogramma, se è anche l'ultimo elemento del flusso.
+    mutating func finish() -> T? {
+        defer { held = nil }
+        return held
     }
 }
