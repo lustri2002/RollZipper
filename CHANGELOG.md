@@ -2,6 +2,7 @@
 
 ## Non pubblicato
 
+- L'app ora si chiama **RollZipper** (prima OSxPhotoCompressor). Al primo avvio ritrova i dati della versione precedente: registro dei lavori, preferenze e album "Originali sostituiti", che in Foto prende il nuovo nome. Le copie già fatte restano riconosciute. macOS chiede di nuovo l'accesso a Foto. La vecchia cartella della prova in Filmati ("OSxPhotoCompressor — Prova") serve ancora a confrontare l'ultima prova fatta col vecchio nome: dopo una nuova prova si può eliminare.
 - Nuova interfaccia in stile macOS: barra laterale con Panoramica, Da comprimere, Esclusi, Prova, In corso, Completati e Originali da rivedere; colori dell'icona e, su macOS 26, materiale Liquid Glass (su macOS 14 e 15 un materiale traslucido equivalente).
 - Miniature dei video come in Foto, lette solo dalla cache locale (nessun download da iCloud). Dopo l'eliminazione dell'originale si vede la miniatura della copia.
 - In corso: griglia dei video del lotto con l'avanzamento di ciascuno. Completati: lavori raggruppati per lotto, con i video non compressi e il motivo.

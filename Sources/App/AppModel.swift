@@ -94,6 +94,7 @@ final class AppModel: ObservableObject {
         scanning = true
         defer { scanning = false }
         phase = .scanning(0)
+        await LegacyName.renameAlbums()
         await OriginalsCleaner.reconcile(store: store)
         reviewAlbumCheckFailed = await !OriginalsCleaner.sanitizeReviewAlbum(store: store)
         if reviewAlbumCheckFailed {

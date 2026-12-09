@@ -2,12 +2,17 @@ import Photos
 import SwiftUI
 
 @main
-struct OSxPhotoCompressorApp: App {
+struct RollZipperApp: App {
     @StateObject private var model = AppModel()
+
+    init() {
+        // prima di tutto il resto: le preferenze salvate quando l'app si chiamava OSxPhotoCompressor
+        LegacyName.migrateDefaults()
+    }
 
     var body: some Scene {
         // una sola finestra: due finestre potrebbero avviare analisi e lavori in parallelo
-        Window("OSxPhotoCompressor", id: "main") {
+        Window("RollZipper", id: "main") {
             RootView()
                 .environmentObject(model)
                 .frame(minWidth: 900, minHeight: 600)

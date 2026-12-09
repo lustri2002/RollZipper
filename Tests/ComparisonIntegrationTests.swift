@@ -14,7 +14,7 @@ final class ComparisonIntegrationTests: XCTestCase {
     private let marker = CGRect(x: 0.02, y: 0.04, width: 0.08, height: 0.14)
 
     override func setUp() async throws {
-        dir = FileManager.default.temporaryDirectory.appendingPathComponent("osxpc-cmp-\(UUID().uuidString)")
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent("rollzipper-cmp-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: dir) }
@@ -189,7 +189,7 @@ final class ComparisonIntegrationTests: XCTestCase {
 
     /// HDR: la composizione resta HLG (EDR sugli schermi che lo supportano). Video di esempio facoltativo.
     func testHDRCompositionKeepsHLG() async throws {
-        let base = ProcessInfo.processInfo.environment["OSXPC_SAMPLES"].map { URL(fileURLWithPath: $0) }
+        let base = ProcessInfo.processInfo.environment["ROLLZIPPER_SAMPLES"].map { URL(fileURLWithPath: $0) }
             ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("spike-output/samples")
         let src = base.appendingPathComponent("hdr-4k60-hlg.mov")
         guard FileManager.default.fileExists(atPath: src.path) else { throw XCTSkip("hdr-4k60-hlg.mov non disponibile") }

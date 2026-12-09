@@ -38,7 +38,7 @@ ATTESE = [
     # canali dichiarati nell'intestazione del campione: AVAssetWriter scrive quelli reali del flusso (l'audio
     # è copiato senza ricodifica); l'originale a volte dichiara 2 per un audio mono
     r":AudioChannels$",
-    r":(Com)?OsxphotocompressorSource$",   # marcatore dell'app nella copia
+    r":(Com)?(Rollzipper|Osxphotocompressor)Source$",   # marcatore dell'app nella copia (anche col vecchio nome)
     r":TrackID$",   # numerazione: la copia scrive il video per primo (le tracce si confrontano per tipo)
     # volume di una traccia video: senza effetto (non ha suono); alcune app (WhatsApp) scrivono 100 %,
     # AVAssetWriter 0 come prevede QuickTime. Il volume delle tracce audio resta confrontato.
@@ -149,7 +149,9 @@ def main():
 
     coppie = []   # (nome, originale, copia)
     if a.registro:
-        reg = Path.home() / "Library/Application Support/OSxPhotoCompressor/jobs.json"
+        reg = Path.home() / "Library/Application Support/RollZipper/jobs.json"
+        if not reg.exists():   # l'app non è ancora stata aperta dopo il cambio di nome (era OSxPhotoCompressor)
+            reg = Path.home() / "Library/Application Support/OSxPhotoCompressor/jobs.json"
         lib = Path(a.libreria)
         for j in json.loads(reg.read_text()):
             if j.get("state") == "checkedLocally":   # prova locale: i due file sono nella cartella della prova

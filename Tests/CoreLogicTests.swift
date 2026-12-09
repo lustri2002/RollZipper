@@ -748,3 +748,91 @@ final class HoldLastFrameTests: XCTestCase {
         XCTAssertNil(h.finish())
     }
 }
+
+/// Dati creati quando l'app si chiamava OSxPhotoCompressor: registro e preferenze non vanno persi.
+final class LegacyNameTests: XCTestCase {
+    private var base: URL!
+    override func setUpWithError() throws {
+        base = FileManager.default.temporaryDirectory.appendingPathComponent("rollzipper-legacy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+    }
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: base) }
+
+    private func write(_ text: String, _ path: String) throws {
+        let url = base.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+    }
+    private func read(_ path: String) -> String? { try? String(contentsOf: base.appendingPathComponent(path), encoding: .utf8) }
+
+    func testOldSupportFolderMovesToNewName() throws {
+        try write("registro", "OSxPhotoCompressor/jobs.json")
+        try write("diario", "OSxPhotoCompressor/importazioni-in-corso/x.json")
+        let dir = LegacyName.supportDirectory(in: base, newName: "RollZipper")
+        XCTAssertEqual(dir.lastPathComponent, "RollZipper")
+        XCTAssertEqual(read("RollZipper/jobs.json"), "registro")
+        XCTAssertEqual(read("RollZipper/importazioni-in-corso/x.json"), "diario")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: base.appendingPathComponent("OSxPhotoCompressor").path))
+    }
+
+    func testNewSupportFolderWinsAndOldIsUntouched() throws {
+        try write("vecchio", "OSxPhotoCompressor/jobs.json")
+        try write("nuovo", "RollZipper/jobs.json")
+        XCTAssertEqual(LegacyName.supportDirectory(in: base, newName: "RollZipper").lastPathComponent, "RollZipper")
+        XCTAssertEqual(read("RollZipper/jobs.json"), "nuovo")
+        XCTAssertEqual(read("OSxPhotoCompressor/jobs.json"), "vecchio")
+    }
+
+    func testEmptyNewFolderReceivesOldRegistry() throws {
+        try write("registro", "OSxPhotoCompressor/jobs.json")
+        try write("lotti", "OSxPhotoCompressor/batches.json")
+        try write("altro", "RollZipper/batches.json")
+        XCTAssertEqual(LegacyName.supportDirectory(in: base, newName: "RollZipper").lastPathComponent, "RollZipper")
+        XCTAssertEqual(read("RollZipper/jobs.json"), "registro")
+        XCTAssertEqual(read("RollZipper/batches.json"), "altro", "un file già presente nella nuova non si sovrascrive")
+        XCTAssertEqual(read("OSxPhotoCompressor/batches.json"), "lotti", "e quello della vecchia resta dov'è")
+    }
+
+    func testLegacyTestAlbumTitleIsRenamedInSavedBatch() throws {
+        let json = #"{"testAlbumTitle":"OSxPhotoCompressor — Prova"}"#.data(using: .utf8)!
+        XCTAssertEqual(try JSONDecoder().decode(PipelineSettings.self, from: json).testAlbumTitle, OriginalsCleaner.testAlbumTitle)
+    }
+
+    func testNoFoldersGivesNewName() {
+        XCTAssertEqual(LegacyName.supportDirectory(in: base, newName: "RollZipper").lastPathComponent, "RollZipper")
+    }
+
+    func testDefaultsMigrateOnceWithAlbumIdsUnderNewTitles() throws {
+        let suite = "rollzipper-legacy-\(UUID().uuidString)"
+        let d = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { d.removePersistentDomain(forName: suite) }
+        d.set(false, forKey: "giaImpostato")
+        d.set([OriginalsCleaner.testAlbumTitle: "ALBUM-NUOVO"], forKey: "technicalAlbumIds")
+        let legacy: [String: Any] = [
+            "technicalAlbumIds": ["OSxPhotoCompressor — Originali sostituiti": "ALBUM-1", "OSxPhotoCompressor — Prova": "ALBUM-2"],
+            "giaImpostato": true,
+            "controllaAggiornamenti": false,
+        ]
+        LegacyName.migrateDefaults(to: d, from: legacy)
+        XCTAssertEqual(d.dictionary(forKey: "technicalAlbumIds") as? [String: String],
+                       [OriginalsCleaner.reviewAlbumTitle: "ALBUM-1", OriginalsCleaner.testAlbumTitle: "ALBUM-NUOVO"],
+                       "gli album mancanti si aggiungono, quelli già creati col nome nuovo restano")
+        XCTAssertEqual(d.object(forKey: "controllaAggiornamenti") as? Bool, false)
+        XCTAssertEqual(d.object(forKey: "giaImpostato") as? Bool, false, "un valore già presente non si sovrascrive")
+        // seconda volta: niente da ricopiare, anche se nel frattempo il valore è cambiato
+        d.set(true, forKey: "controllaAggiornamenti")
+        LegacyName.migrateDefaults(to: d, from: legacy)
+        XCTAssertEqual(d.object(forKey: "controllaAggiornamenti") as? Bool, true)
+    }
+
+    func testOldSourceMarkerIsIgnoredInMetadataComparison() async throws {
+        func item(_ key: String) -> AVMetadataItem {
+            let m = AVMutableMetadataItem()
+            m.identifier = AVMetadataItem.identifier(forKey: key, keySpace: .quickTimeMetadata)
+            m.value = "x" as NSString
+            return m
+        }
+        let entries = try await CompressionPipeline.metadataEntries([item(LegacyName.sourceKey), item(CompressionPipeline.sourceKey)])
+        XCTAssertEqual(entries, [:])
+    }
+}

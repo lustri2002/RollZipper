@@ -95,7 +95,7 @@ public enum DiagnosticReport {
         let detailed = Array(allJobs.enumerated().sorted { (rank($0.element.state), $0.offset) < (rank($1.element.state), $1.offset) }
             .map(\.element).prefix(maxRows))
         var lines: [String] = []
-        lines.append("### Rapporto diagnostico OSxPhotoCompressor")
+        lines.append("### Rapporto diagnostico RollZipper")
         lines.append("- App: \(appVersion)")
         lines.append("- macOS: \(osVersion)")
         var counts: [JobState: Int] = [:]

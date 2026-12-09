@@ -20,7 +20,8 @@ public struct PipelineSettings: Codable, Equatable {
         preset = try c.decodeIfPresent(QualityPreset.self, forKey: .preset) ?? .balanced
         deleteMode = try c.decodeIfPresent(DeleteMode.self, forKey: .deleteMode) ?? .automatic
         concurrency = try c.decodeIfPresent(Int.self, forKey: .concurrency) ?? 2
-        testAlbumTitle = try c.decodeIfPresent(String.self, forKey: .testAlbumTitle)
+        // un lotto salvato col vecchio nome dell'app riprende nell'album della prova rinominato
+        testAlbumTitle = try c.decodeIfPresent(String.self, forKey: .testAlbumTitle).map { LegacyName.albumTitles[$0] ?? $0 }
         localTestFolder = try c.decodeIfPresent(String.self, forKey: .localTestFolder)
         batch = try c.decodeIfPresent(String.self, forKey: .batch) ?? ""
         cleanupDone = try c.decodeIfPresent(Bool.self, forKey: .cleanupDone) ?? false
@@ -80,7 +81,8 @@ public actor CompressionPipeline {
                 onEvent: @escaping @Sendable (PipelineEvent) -> Void) {
         self.store = store
         self.settings = settings
-        self.workRoot = workRoot ?? FileManager.default.temporaryDirectory.appendingPathComponent("OSxPhotoCompressor", isDirectory: true)
+        // i download completi lasciati dalla versione col vecchio nome restano riutilizzabili alla ripresa
+        self.workRoot = workRoot ?? LegacyName.supportDirectory(in: FileManager.default.temporaryDirectory, newName: "RollZipper")
         self.onEvent = onEvent
         self.budget = DiskBudget(volume: self.workRoot)
         self.journal = ImportJournal(storeURL: store.url)
@@ -295,7 +297,7 @@ public actor CompressionPipeline {
 
     /// Cartella della prova locale: una sola, svuotata all'inizio di ogni prova (resta solo l'ultima).
     public static let localTestFolder = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Movies/OSxPhotoCompressor — Prova", isDirectory: true)
+        .appendingPathComponent("Movies/RollZipper — Prova", isDirectory: true)
 
     /// Svuota la cartella della prova locale: contiene solo file creati dall'app (copie e originali scaricati).
     public static func emptyLocalTestFolder(_ folder: URL = localTestFolder) throws {
@@ -323,7 +325,7 @@ public actor CompressionPipeline {
         return (c, o)
     }
 
-    static let sourceKey = "com.osxphotocompressor.source"
+    static let sourceKey = "com.rollzipper.source"
 
     private func withRetry<T>(attempts: Int, _ op: () async throws -> T) async throws -> T {
         var last: Error?
@@ -482,7 +484,7 @@ public actor CompressionPipeline {
     static func metadataEntries(_ items: [AVMetadataItem]) async throws -> [String: Int] {
         var d: [String: Int] = [:]
         for item in items {
-            guard let key = item.identifier?.rawValue, !key.contains(sourceKey) else { continue }
+            guard let key = item.identifier?.rawValue, !key.contains(sourceKey), !key.contains(LegacyName.sourceKey) else { continue }
             let value = try await item.load(.value)
             let lang = (item.extendedLanguageTag ?? item.locale?.identifier ?? "")
                 .replacingOccurrences(of: "_", with: "-").lowercased()
@@ -695,10 +697,10 @@ public actor CompressionPipeline {
 
 /// Eliminazione degli originali verificati (RF-15) o raccolta in album (RF-14), sempre limitata a un lotto.
 public enum OriginalsCleaner {
-    public static let reviewAlbumTitle = "OSxPhotoCompressor — Originali sostituiti"
-    public static let testAlbumTitle = "OSxPhotoCompressor — Prova"
+    public static let reviewAlbumTitle = "RollZipper — Originali sostituiti"
+    public static let testAlbumTitle = "RollZipper — Prova"
 
-    private static let technicalKey = "technicalAlbumIds"   // titolo → id dell'album creato dall'app
+    static let technicalKey = "technicalAlbumIds"   // titolo → id dell'album creato dall'app
 
     /// Album **creati dall'app** (identificati per id, non per titolo: un album personale omonimo conta
     /// come album dell'utente). Non entrano nel confronto tra originale e copia.

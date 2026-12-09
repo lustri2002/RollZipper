@@ -45,7 +45,7 @@ struct DeniedCard: View {
     var body: some View {
         WelcomeCard {
             Text("Serve l'accesso completo a Foto").font(.title2.bold())
-            Text("Apri Impostazioni di Sistema → Privacy e sicurezza → Foto e imposta OSxPhotoCompressor su \"Accesso completo\", poi riapri l'app.")
+            Text("Apri Impostazioni di Sistema → Privacy e sicurezza → Foto e imposta RollZipper su \"Accesso completo\", poi riapri l'app.")
                 .multilineTextAlignment(.center)
             Button("Apri Impostazioni") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)

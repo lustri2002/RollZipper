@@ -101,9 +101,9 @@ public actor JobStore {
     }
 
     public static func defaultURL() -> URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("OSxPhotoCompressor", isDirectory: true)
-        return base.appendingPathComponent("jobs.json")
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        // i dati creati quando l'app si chiamava OSxPhotoCompressor passano nella cartella nuova
+        return LegacyName.supportDirectory(in: support, newName: "RollZipper").appendingPathComponent("jobs.json")
     }
 
     public func all() -> [Job] { Self.sorted(jobs) }
