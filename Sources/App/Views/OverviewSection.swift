@@ -88,7 +88,7 @@ struct OverviewSection: View {
     private var photosCard: some View {
         mediaCard("Photos", icon: "photo.on.rectangle") {
             if let photos {
-                Text("\(photos.count) JPEG and PNG photos to compress")
+                PhotoAnalysisCounts(summary: photos)
                 if let estimate = photos.estimatedSavings {
                     Text("Estimated savings: \(estimate.bytes)")
                         .foregroundStyle(Palette.crimson)

@@ -69,6 +69,26 @@ final class PhotoSavingsTests: XCTestCase {
         XCTAssertEqual(summary.estimatedSavings, 1_200_000)
     }
 
+    func testOverviewTotalsReconcileWithScanExclusionsAndVerifiedOriginals() {
+        let eligible = photo("eligible", bytes: 4_000_000)
+        let verified = photo("verified", .png, bytes: 8_000_000)
+        let missing = photo("missing")
+        let scan = PhotoLibraryIndex([eligible, verified], exclusions: [.heif: 12, .livePhoto: 2, .otherFormat: 4])
+        let jobs = [
+            PhotoJob(candidate: verified, status: .verified),
+            PhotoJob(candidate: missing, status: .verified),
+            PhotoJob(candidate: eligible, status: .skipped),
+        ]
+
+        let summary = PhotoOverviewSummary(library: scan, jobs: jobs)
+
+        XCTAssertEqual(summary.count, 1)
+        XCTAssertEqual(summary.excludedCount, 19)
+        XCTAssertEqual(summary.analyzedCount, 20)
+        XCTAssertEqual(summary.exclusions, [.heif: 12, .livePhoto: 2, .otherFormat: 4, .verifiedCopy: 1])
+        XCTAssertEqual(summary.estimatedSavings, 1_200_000)
+    }
+
     func testOverviewDistinguishesUnavailableEstimateFromZeroSavings() {
         let unknown = photo("unknown", width: 0, height: 0)
         let compact = photo("compact", bytes: 1_000_000)
@@ -81,6 +101,8 @@ final class PhotoSavingsTests: XCTestCase {
         XCTAssertEqual(measured.estimatedSavings, 0)
         XCTAssertEqual(measured.estimate.unmeasuredCount, 1)
         XCTAssertEqual(empty.estimatedSavings, 0)
+        XCTAssertEqual(empty.analyzedCount, 0)
+        XCTAssertTrue(empty.exclusions.isEmpty)
     }
 
     func testOldRegistryCandidateDecodesWithoutTheNewMetadata() throws {

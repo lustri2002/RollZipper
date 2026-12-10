@@ -5,10 +5,8 @@ struct PhotoCompressionSection: View {
     @State private var byDate = false
     @State private var search = ""
 
-    private var readyToReview: [PhotoJob] { model.photoJobs.filter { $0.status == .verified } }
-
     private var available: [PhotoCandidate] {
-        let finished = Set(readyToReview.map(\.id))
+        let finished = model.photoOverview.verifiedIDs
         let sorted = byDate ? model.photoLibrary.byDate : model.photoLibrary.bySize
         return sorted.filter { !finished.contains($0.id) }
     }
@@ -30,6 +28,13 @@ struct PhotoCompressionSection: View {
             } else if model.isPhotoBusy, model.photoProgress == nil, model.photoScanProgress == nil {
                 ProgressView().controlSize(.small)
                     .accessibilityLabel("Working with Photos")
+            }
+
+            if model.photoScanComplete {
+                PhotoAnalysisCounts(summary: model.photoOverview)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassSurface()
             }
 
             candidates
@@ -156,6 +161,56 @@ struct PhotoCompressionSection: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+}
+
+struct PhotoAnalysisCounts: View {
+    let summary: PhotoOverviewSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(summary.analyzedCount) photos analyzed")
+                .help("Includes the images accessible to RollZipper in Photos, including hidden items.")
+            Text("\(summary.count) JPEG and PNG photos to compress")
+            if summary.excludedCount > 0 {
+                DisclosureGroup("\(summary.excludedCount) excluded · Reasons") {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(PhotoExclusionReason.allCases, id: \.self) { reason in
+                            if let count = summary.exclusions[reason], count > 0 {
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text(title(for: reason))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                    Text(count, format: .number)
+                                        .fontWeight(.medium)
+                                        .fixedSize()
+                                }
+                                .accessibilityElement(children: .combine)
+                            }
+                        }
+                    }
+                    .font(.caption)
+                    .frame(maxWidth: 390, alignment: .leading)
+                    .padding(.top, 5)
+                }
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+    }
+
+    private func title(for reason: PhotoExclusionReason) -> LocalizedStringKey {
+        switch reason {
+        case .heif: "HEIC or HEIF"
+        case .raw: "RAW"
+        case .otherFormat: "Other formats"
+        case .livePhoto: "Live Photos"
+        case .burst: "Burst photos"
+        case .unsupportedResources: "Multiple resources or missing original"
+        case .externalSource: "Shared albums or Mac-synced photos"
+        case .verifiedCopy: "Originals with a verified copy"
+        }
+    }
 }
 
 private struct PhotoSavingsSummary: View {

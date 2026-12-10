@@ -145,6 +145,7 @@ final class PhotoCompressionTests: XCTestCase {
 
         await fulfillment(of: [partial, finished], timeout: 1, enforceOrder: true)
         XCTAssertTrue(index.bySize.isEmpty)
+        XCTAssertEqual(index.exclusions, [.heif: 2, .livePhoto: 1])
     }
 
     private func pipeline(_ library: FakeLibrary) -> PhotoCompression {
@@ -166,10 +167,10 @@ final class PhotoCompressionTests: XCTestCase {
         private(set) var imports = 0
         private(set) var reviewed: Set<String> = []
 
-        func scan(progress: @escaping @Sendable (Int, Int) -> Void) -> [PhotoCandidate] {
+        func scan(progress: @escaping @Sendable (Int, Int) -> Void) -> PhotoLibraryScan {
             progress(2, 3)
             progress(3, 3)
-            return []
+            return PhotoLibraryScan(exclusions: [.heif: 2, .livePhoto: 1])
         }
         func mismatch(_ enabled: Bool) { wrongCopy = enabled }
         func interruptBeforePlaceholder() { interruption = .before }

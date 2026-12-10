@@ -5,27 +5,32 @@ import UniformTypeIdentifiers
 struct PhotoKitPhotoLibrary: PhotoLibraryAccess {
     static var reviewAlbumTitle: String { String(localized: "RollZipper — Photo Originals to Review") }
 
-    func scan(progress: @escaping @Sendable (Int, Int) -> Void) async throws -> [PhotoCandidate] {
+    func scan(progress: @escaping @Sendable (Int, Int) -> Void) async throws -> PhotoLibraryScan {
         try Self.requireAccess()
         let options = LibraryWriter.includingHidden
-        options.includeAssetSourceTypes = [.typeUserLibrary]
+        options.includeAssetSourceTypes = [.typeUserLibrary, .typeCloudShared, .typeiTunesSynced]
         let collection = PHAsset.fetchAssets(with: .image, options: options)
         let total = collection.count
-        var pictures: [PhotoCandidate] = []
+        var scan = PhotoLibraryScan()
         collection.enumerateObjects { asset, index, stop in
             if Task.isCancelled { stop.pointee = true; return }
             let examined = index + 1
             defer {
                 if examined < total, examined.isMultiple(of: 200) { progress(examined, total) }
             }
-            guard let resource = Self.resource(asset), let format = Self.format(resource) else { return }
-            pictures.append(PhotoCandidate(id: asset.localIdentifier, filename: resource.originalFilename, format: format,
-                                           width: asset.pixelWidth, height: asset.pixelHeight,
-                                           originalBytes: Self.originalBytes(resource), creationDate: asset.creationDate))
+            guard let resource = Self.resource(asset, excluding: { scan.exclusions[$0, default: 0] += 1 }) else { return }
+            let identifier = resource.uniformTypeIdentifier
+            guard let format = Self.format(identifier) else {
+                scan.exclusions[Self.formatExclusion(identifier), default: 0] += 1
+                return
+            }
+            scan.candidates.append(PhotoCandidate(id: asset.localIdentifier, filename: resource.originalFilename, format: format,
+                                                  width: asset.pixelWidth, height: asset.pixelHeight,
+                                                  originalBytes: Self.originalBytes(resource), creationDate: asset.creationDate))
         }
         try Task.checkCancellation()
         progress(total, total)
-        return pictures
+        return scan
     }
 
     func snapshot(_ id: String, reviewAlbum: String?) async throws -> PhotoAssetSnapshot? {
@@ -131,19 +136,39 @@ struct PhotoKitPhotoLibrary: PhotoLibraryAccess {
         return nil
     }
 
-    private static func format(_ resource: PHAssetResource) -> PhotoCandidate.Format? {
-        switch resource.uniformTypeIdentifier {
+    private static func format(_ identifier: String) -> PhotoCandidate.Format? {
+        switch identifier {
         case UTType.jpeg.identifier: return .jpeg
         case UTType.png.identifier: return .png
         default: return nil
         }
     }
 
-    private static func resource(_ asset: PHAsset) -> PHAssetResource? {
-        guard asset.mediaType == .image, asset.sourceType == .typeUserLibrary,
-              !asset.mediaSubtypes.contains(.photoLive), asset.burstIdentifier == nil else { return nil }
+    private static func formatExclusion(_ identifier: String) -> PhotoExclusionReason {
+        guard let type = UTType(identifier) else { return .otherFormat }
+        if type.conforms(to: .heic) || type.conforms(to: .heif) { return .heif }
+        if type.conforms(to: .rawImage) { return .raw }
+        return .otherFormat
+    }
+
+    private static func resource(_ asset: PHAsset, excluding: (PhotoExclusionReason) -> Void = { _ in }) -> PHAssetResource? {
+        guard asset.mediaType == .image, asset.sourceType == .typeUserLibrary else {
+            excluding(.externalSource)
+            return nil
+        }
+        guard !asset.mediaSubtypes.contains(.photoLive) else {
+            excluding(.livePhoto)
+            return nil
+        }
+        guard asset.burstIdentifier == nil else {
+            excluding(.burst)
+            return nil
+        }
         let resources = PHAssetResource.assetResources(for: asset)
-        guard resources.count == 1, let resource = resources.first, resource.type == .photo else { return nil }
+        guard resources.count == 1, let resource = resources.first, resource.type == .photo else {
+            excluding(.unsupportedResources)
+            return nil
+        }
         return resource
     }
 

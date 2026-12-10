@@ -9,16 +9,36 @@ struct PhotoSavingsEstimate: Equatable, Sendable {
     var savedBytes: Int64 { originalBytes - outputBytes }
 }
 
+enum PhotoExclusionReason: CaseIterable, Hashable, Sendable {
+    case heif, raw, otherFormat, livePhoto, burst, unsupportedResources, externalSource, verifiedCopy
+}
+
+struct PhotoLibraryScan: Sendable {
+    var candidates: [PhotoCandidate] = []
+    var exclusions: [PhotoExclusionReason: Int] = [:]
+}
+
 /// The same JPEG and PNG originals that are available in the Photos area.
 struct PhotoOverviewSummary {
     let count: Int
     let estimate: PhotoSavingsEstimate
+    let exclusions: [PhotoExclusionReason: Int]
+    let verifiedIDs: Set<String>
+
+    var excludedCount: Int { exclusions.values.reduce(0, +) }
+    var analyzedCount: Int { count + excludedCount }
 
     init(library: PhotoLibraryIndex, jobs: [PhotoJob]) {
         let verified = Set(jobs.lazy.filter { $0.status == .verified }.map(\.id))
         let available = library.bySize.filter { !verified.contains($0.id) }
         count = available.count
         estimate = library.estimate(for: available)
+        verifiedIDs = verified
+
+        var reasons = library.exclusions
+        let withVerifiedCopy = library.bySize.count - available.count
+        if withVerifiedCopy > 0 { reasons[.verifiedCopy, default: 0] += withVerifiedCopy }
+        exclusions = reasons
     }
 
     var estimatedSavings: Int64? {
@@ -31,9 +51,11 @@ struct PhotoOverviewSummary {
 struct PhotoLibraryIndex: Sendable {
     let bySize: [PhotoCandidate]
     let byDate: [PhotoCandidate]
+    let exclusions: [PhotoExclusionReason: Int]
     private let bytesPerPixel: [PhotoCandidate.Format: Double]
 
-    init(_ photos: [PhotoCandidate]) {
+    init(_ photos: [PhotoCandidate], exclusions: [PhotoExclusionReason: Int] = [:]) {
+        self.exclusions = exclusions
         var samples: [PhotoCandidate.Format: [Double]] = [:]
         for photo in photos {
             let pixels = Self.pixels(photo)

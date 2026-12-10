@@ -62,7 +62,7 @@ struct PhotoReview: Sendable {
 }
 
 protocol PhotoLibraryAccess: Sendable {
-    func scan(progress: @escaping @Sendable (Int, Int) -> Void) async throws -> [PhotoCandidate]
+    func scan(progress: @escaping @Sendable (Int, Int) -> Void) async throws -> PhotoLibraryScan
     func snapshot(_ id: String, reviewAlbum: String?) async throws -> PhotoAssetSnapshot?
     func download(_ id: String, into folder: URL, maxBytes: Int64) async throws -> URL
     func importCopy(_ file: URL, named filename: String, from original: PhotoAssetSnapshot, reviewAlbum: String?,
@@ -199,7 +199,8 @@ actor PhotoCompression {
     }
 
     func libraryIndex(progress: @escaping @Sendable (Int, Int) -> Void) async throws -> PhotoLibraryIndex {
-        PhotoLibraryIndex(try await library.scan(progress: progress))
+        let scan = try await library.scan(progress: progress)
+        return PhotoLibraryIndex(scan.candidates, exclusions: scan.exclusions)
     }
     func jobs() throws -> [PhotoJob] { try store.jobs() }
 
