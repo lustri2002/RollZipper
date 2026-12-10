@@ -247,3 +247,43 @@ struct ReviewSection: View {
         }
     }
 }
+
+// MARK: - Originals to Recover
+
+struct RecoverySection: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let jobs = model.originalsToRecover
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader("Originals to Recover")
+                if jobs.isEmpty {
+                    Text("No originals to recover.").foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label {
+                            Text("Don’t empty “Recently Deleted”.").font(.headline)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        }
+                        Text("These videos and their compressed copies are missing from your library. In Photos, open “Recently Deleted”, find the originals listed below and click “Recover”.")
+                        Text("Photos usually keeps deleted videos for 30 days. If your iCloud storage is full, Photos may remove them immediately.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Button("Open Photos") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app")) }
+                            .glassButton()
+                    }
+                    .padding(16)
+                    .frame(maxWidth: 620, alignment: .leading)
+                    .glassSurface(tint: .orange)
+                    Text(verbatim: jobs.map(\.filename).joined(separator: "\n"))
+                        .font(.callout.monospaced())
+                        .textSelection(.enabled)
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}

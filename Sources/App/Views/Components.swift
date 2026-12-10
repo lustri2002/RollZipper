@@ -92,10 +92,12 @@ struct BannerBar: View {
     let systemImage: String
     let text: String
     var actions: [(LocalizedStringKey, () -> Void)] = []
+    var tint: Color?
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage)
+                .foregroundStyle(tint ?? .primary)
             // no vertical fixedSize: outside a scroll view, to measure the window's minimum size
             // SwiftUI tries zero width, the text would wrap at every character and the content
             // would become taller than the screen (cut at top and bottom). It wraps by itself.
@@ -106,29 +108,7 @@ struct BannerBar: View {
             }
         }
         .padding(10)
-        .glassSurface(cornerRadius: 14)
-    }
-}
-
-/// Red warning about originals to recover: on every screen, as long as there is one.
-struct RecoverOriginalsBanner: View {
-    let jobs: [Job]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label("Originals in \"Recently Deleted\" whose compressed copy is no longer in the library: \(jobs.count). **Don't empty \"Recently Deleted\"**: recover them from there if they're still there (when iCloud storage is full, Photos may have deleted them right away). This warning goes away once they're back in the library (or, for those deleted more than 30 days ago, once they can no longer be recovered).",
-                  systemImage: "exclamationmark.triangle.fill")
-            ScrollView {
-                Text(verbatim: jobs.map(\.filename).joined(separator: "\n"))
-                    .font(.callout.monospaced()).textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(maxHeight: 90)
-        }
-        .foregroundStyle(.white)
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.red)
+        .glassSurface(cornerRadius: 14, tint: tint)
     }
 }
 

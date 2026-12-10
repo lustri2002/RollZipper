@@ -1319,34 +1319,6 @@
         }
       }
     },
-    "Originals in \"Recently Deleted\" whose compressed copy is no longer in the library: %lld. **Don't empty \"Recently Deleted\"**: recover them from there if they're still there (when iCloud storage is full, Photos may have deleted them right away). This warning goes away once they're back in the library (or, for those deleted more than 30 days ago, once they can no longer be recovered)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Originals in \"Recently Deleted\" whose compressed copy is no longer in the library: %lld. **Don't empty \"Recently Deleted\"**: recover them from there if they're still there (when iCloud storage is full, Photos may have deleted them right away). This warning goes away once they're back in the library (or, for those deleted more than 30 days ago, once they can no longer be recovered)."
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld originale è in \"Eliminati di recente\" ma la sua copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperalo da lì, se c'è ancora (con lo spazio iCloud pieno Foto può averlo eliminato subito). L'avviso sparisce quando è di nuovo nella libreria (o, se è stato eliminato da oltre 30 giorni, quando non è più possibile recuperarlo)."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld originali sono in \"Eliminati di recente\" ma la loro copia compressa non è più nella libreria: **non svuotare \"Eliminati di recente\"** e recuperali da lì, se ci sono ancora (con lo spazio iCloud pieno Foto può averli eliminati subito). L'avviso sparisce quando sono di nuovo nella libreria (o, per quelli eliminati da oltre 30 giorni, non è più possibile recuperarli)."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Originals in the album \"%@\": %lld" : {
       "localizations" : {
         "en" : {
@@ -3291,6 +3263,142 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non più idonea alla revisione"
+          }
+        }
+      }
+    },
+    "%lld originals to recover. Don’t empty “Recently Deleted”." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld original to recover. Don’t empty “Recently Deleted”."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld originals to recover. Don’t empty “Recently Deleted”."
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld originale da recuperare. Non svuotare «Eliminati di recente»."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld originali da recuperare. Non svuotare «Eliminati di recente»."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Details" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dettagli"
+          }
+        }
+      }
+    },
+    "Don’t empty “Recently Deleted”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t empty “Recently Deleted”."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non svuotare «Eliminati di recente»."
+          }
+        }
+      }
+    },
+    "No originals to recover." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No originals to recover."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun originale da recuperare."
+          }
+        }
+      }
+    },
+    "Originals to Recover" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originals to Recover"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originali da recuperare"
+          }
+        }
+      }
+    },
+    "Photos usually keeps deleted videos for 30 days. If your iCloud storage is full, Photos may remove them immediately." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos usually keeps deleted videos for 30 days. If your iCloud storage is full, Photos may remove them immediately."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di solito Foto conserva i video eliminati per 30 giorni. Se lo spazio su iCloud è esaurito, Foto può eliminarli subito."
+          }
+        }
+      }
+    },
+    "These videos and their compressed copies are missing from your library. In Photos, open “Recently Deleted”, find the originals listed below and click “Recover”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These videos and their compressed copies are missing from your library. In Photos, open “Recently Deleted”, find the originals listed below and click “Recover”."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi video e le loro copie compresse non sono più nella libreria. In Foto, apri «Eliminati di recente», cerca gli originali elencati qui sotto e fai clic su «Recupera»."
           }
         }
       }

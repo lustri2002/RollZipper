@@ -22,6 +22,9 @@ struct Sidebar: View {
                 row("Completed", "checkmark.circle", .completed,
                     count: model.jobs.filter { $0.state == .verified || $0.state == .originalDeleted }.count)
                 row("Originals to Review", "rectangle.stack.badge.person.crop", .review, count: model.reviewAlbumCount)
+                if !model.originalsToRecover.isEmpty || model.section == .recovery {
+                    row("Originals to Recover", "exclamationmark.triangle", .recovery, count: model.originalsToRecover.count)
+                }
             }
         }
         .listStyle(.sidebar)

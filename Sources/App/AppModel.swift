@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Item selected in the sidebar: it only decides what is being looked at, not what is possible (`phase` decides that).
 enum SidebarSection: Hashable, CaseIterable {
-    case overview, toCompress, excluded, photos, test, running, completed, review
+    case overview, toCompress, excluded, photos, test, running, completed, review, recovery
 }
 
 /// App state and orchestration of the flow's steps (SPEC §5).

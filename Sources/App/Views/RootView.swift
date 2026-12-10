@@ -4,17 +4,11 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            // visible on every screen as long as there is an original to recover
-            if !model.originalsToRecover.isEmpty {
-                RecoverOriginalsBanner(jobs: model.originalsToRecover)
-            }
-            switch model.phase {
-            case .needsPermission: PermissionCard()
-            case .denied: DeniedCard()
-            case .scanning(let p) where model.isFirstScan: FirstScanCard(progress: p)
-            default: MainSplitView()
-            }
+        switch model.phase {
+        case .needsPermission: PermissionCard()
+        case .denied: DeniedCard()
+        case .scanning(let p) where model.isFirstScan: FirstScanCard(progress: p)
+        default: MainSplitView()
         }
     }
 }
@@ -24,8 +18,10 @@ struct RootView: View {
 struct MainSplitView: View {
     @EnvironmentObject var model: AppModel
     @State private var showCompress = false
+    @State private var dismissedRecoveryIDs: Set<String> = []
 
     var body: some View {
+        let recoveryIDs = Set(model.originalsToRecover.map(\.originalId))
         NavigationSplitView {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
@@ -33,12 +29,16 @@ struct MainSplitView: View {
             VStack(spacing: 0) {
                 SectionDetail(section: model.section)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                bottomBanners
+                bottomBanners(recoveryIDs: recoveryIDs)
             }
             .background(Palette.background.ignoresSafeArea())
         }
         .toolbar { toolbar }
         .sheet(isPresented: $showCompress) { CompressSheet() }
+        .onChange(of: recoveryIDs) { _, ids in
+            // A resolved original should trigger the banner again if it later needs recovery.
+            dismissedRecoveryIDs.formIntersection(ids)
+        }
     }
 
     @ToolbarContentBuilder
@@ -85,7 +85,8 @@ struct MainSplitView: View {
     }
 
     @ViewBuilder
-    private var bottomBanners: some View {
+    private func bottomBanners(recoveryIDs: Set<String>) -> some View {
+        let showRecovery = model.section != .recovery && !recoveryIDs.isSubset(of: dismissedRecoveryIDs)
         VStack(spacing: 8) {
             if let u = model.update {
                 BannerBar(systemImage: "arrow.down.circle", text: String(localized: "Version \(u.version) is available."),
@@ -94,9 +95,16 @@ struct MainSplitView: View {
             if let m = model.message {
                 BannerBar(systemImage: "info.circle", text: m, actions: [("Close", { model.message = nil })])
             }
+            if showRecovery {
+                BannerBar(systemImage: "exclamationmark.triangle.fill",
+                          text: String(localized: "\(recoveryIDs.count) originals to recover. Don’t empty “Recently Deleted”."),
+                          actions: [("Details", { model.section = .recovery }),
+                                    ("Close", { dismissedRecoveryIDs = recoveryIDs })],
+                          tint: .orange)
+            }
         }
         .padding(.horizontal, 16)
-        .padding(.bottom, model.update == nil && model.message == nil ? 0 : 12)
+        .padding(.bottom, showRecovery || model.update != nil || model.message != nil ? 12 : 0)
     }
 }
 
@@ -114,6 +122,7 @@ struct SectionDetail: View {
         case .running: RunningSection()
         case .completed: CompletedSection()
         case .review: ReviewSection()
+        case .recovery: RecoverySection()
         }
     }
 }
