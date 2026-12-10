@@ -16,7 +16,7 @@ settings:
     ENABLE_HARDENED_RUNTIME: NO
     MARKETING_VERSION: "0.2.0"
     # full version with an optional pre-release suffix (e.g. 0.2.0-beta.1): CI sets it from the tag
-    ROLLZIPPER_RELEASE: "0.2.0-beta.2"
+    ROLLZIPPER_RELEASE: "0.2.0-beta.3"
     CURRENT_PROJECT_VERSION: "1"
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES

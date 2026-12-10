@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.2.0-beta.3
+
+### Photo compression
+
+- Convert selected JPEG and PNG originals in Apple Photos to HEIC. RollZipper verifies each imported copy and keeps the original for manual review in Photos.
+- Compare the current size of selected photos with their estimated size after compression. Inspect verified copies in **Activity → Photo Results** and use **Review Originals in Photos** to prepare the review album.
+
+### Library analysis and navigation
+
+- RollZipper analyzes photos and videos automatically at launch, with a progress bar for each stage. The analysis reads library metadata without downloading originals.
+- **Overview** shows the estimated space recoverable across photos and videos. Both media sections show the number analyzed, the number available to compress, and counts by exclusion reason.
+- **Photos**, **Videos**, and **Activity** have consistent navigation. The media controls sit in their respective sections, while Activity brings together progress, results, tests, and original review and recovery.
+
+### Video and localization fixes
+
 - Videos with metadata in a non-standard format (rewritten by ffmpeg or similar tools, such as many videos downloaded from the web) no longer come back to the to-compress list on every run: they stay in Excluded with this reason, with any preset. Before, they were downloaded from iCloud and rejected again on every job.
 - The sample ranges used to choose and check the quality start and end exactly on a frame. A range starting a fraction of a microsecond before a frame (videos with a 1/1,000,000 s timescale, e.g. from ffmpeg) or in the gap before the first frame (some .mp4 files) paired the frames wrongly, and the video failed with "frames not aligned".
 - An iPhone timed metadata track with no samples and no metadata of its own (for example the video-orientation track when the orientation never changes) is left out of the copy: it carries nothing and AVAssetWriter can't write it. Before, the verification rejected these videos ("metadata tracks 3 vs 2"). Track ends and dates are now paired without empty tracks, so each copied track keeps its own end.
