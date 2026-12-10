@@ -32,7 +32,7 @@ struct PhotoFileCheck: Codable, Equatable, Sendable {
 enum PhotoHEIC {
     private static let minimumPSNR = 40.0
     private static let minimumTilePSNR = 32.0
-    private static let maximumPixels = 64_000_000
+    static let maximumPixels = 64_000_000
 
     static func encode(_ input: URL, to output: URL) throws -> PhotoFileCheck {
         let photo = try read(input, expected: [.jpeg, .png])
@@ -92,7 +92,7 @@ enum PhotoHEIC {
         return Int64(size)
     }
 
-    private static func savesEnough(_ before: Int64, _ after: Int64) -> Bool {
+    static func savesEnough(_ before: Int64, _ after: Int64) -> Bool {
         Double(after) <= Double(before) * 0.85
     }
 

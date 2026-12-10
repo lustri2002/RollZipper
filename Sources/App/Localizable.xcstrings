@@ -3402,6 +3402,134 @@
           }
         }
       }
+    },
+    "Clear Selection" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Selection"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azzera selezione"
+          }
+        }
+      }
+    },
+    "Estimated savings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated savings"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmio stimato"
+          }
+        }
+      }
+    },
+    "Before" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima"
+          }
+        }
+      }
+    },
+    "After (estimate)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After (estimate)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo (stima)"
+          }
+        }
+      }
+    },
+    "Estimated space after verification and manual removal of originals." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated space after verification and manual removal of originals."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il risparmio si ottiene dopo la verifica e la rimozione manuale degli originali."
+          }
+        }
+      }
+    },
+    "Original file sizes estimated for %lld photos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original file sizes estimated for %lld photos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dimensione originale stimata per %lld foto."
+          }
+        }
+      }
+    },
+    "%lld photos excluded from the estimate because their size is unavailable." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld photos excluded from the estimate because their size is unavailable."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stima parziale. Dimensione non disponibile per %lld foto."
+          }
+        }
+      }
+    },
+    "Savings estimate unavailable for this selection." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings estimate unavailable for this selection."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stima del risparmio non disponibile per questa selezione."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

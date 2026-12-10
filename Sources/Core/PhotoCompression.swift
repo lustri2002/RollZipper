@@ -9,6 +9,8 @@ struct PhotoCandidate: Codable, Equatable, Identifiable, Sendable {
     let format: Format
     let width: Int
     let height: Int
+    var originalBytes: Int64? = nil
+    var creationDate: Date? = nil
 }
 
 struct PhotoLocation: Codable, Equatable, Sendable {
@@ -180,7 +182,7 @@ struct PhotoCompressionStore: Sendable {
 
 actor PhotoCompression {
     typealias Encoder = @Sendable (URL, URL) throws -> PhotoFileCheck
-    private static let maximumFileBytes: Int64 = 256_000_000
+    static let maximumFileBytes: Int64 = 256_000_000
     private let library: any PhotoLibraryAccess
     private let store: PhotoCompressionStore
     private let workRoot: URL
@@ -196,7 +198,7 @@ actor PhotoCompression {
         self.encode = encode
     }
 
-    func candidates() async throws -> [PhotoCandidate] { try await library.scan() }
+    func libraryIndex() async throws -> PhotoLibraryIndex { PhotoLibraryIndex(try await library.scan()) }
     func jobs() throws -> [PhotoJob] { try store.jobs() }
 
     func run(_ selected: [PhotoCandidate], progress: @Sendable (Int, Int) -> Void) async throws {

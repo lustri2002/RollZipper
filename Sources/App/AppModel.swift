@@ -61,7 +61,8 @@ final class AppModel: ObservableObject {
     private var pauseRequested = false
     private var scanning = false
 
-    @Published private(set) var photoCandidates: [PhotoCandidate] = []
+    @Published private(set) var photoLibrary = PhotoLibraryIndex([])
+    @Published var selectedPhotoIDs = Set<String>()
     @Published private(set) var photoJobs: [PhotoJob] = []
     @Published private(set) var photoScanComplete = false
     @Published private(set) var photoReview: PhotoReview?
@@ -470,7 +471,8 @@ final class AppModel: ObservableObject {
         defer { isPhotoBusy = false }
         do {
             photoJobs = try await photoCompression.jobs()
-            photoCandidates = try await photoCompression.candidates()
+            photoLibrary = try await photoCompression.libraryIndex()
+            selectedPhotoIDs.formIntersection(photoLibrary.bySize.map(\.id))
             photoScanComplete = true
             photoReview = nil
         } catch is CancellationError {

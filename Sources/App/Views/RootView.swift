@@ -33,7 +33,9 @@ struct MainSplitView: View {
             }
             .background(Palette.background.ignoresSafeArea())
         }
-        .toolbar { toolbar }
+        .toolbar {
+            if model.section != .photos { toolbar }
+        }
         .sheet(isPresented: $showCompress) { CompressSheet() }
         .onChange(of: recoveryIDs) { _, ids in
             // A resolved original should trigger the banner again if it later needs recovery.

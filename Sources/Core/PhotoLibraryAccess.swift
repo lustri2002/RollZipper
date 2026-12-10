@@ -15,10 +15,11 @@ struct PhotoKitPhotoLibrary: PhotoLibraryAccess {
             if Task.isCancelled { stop.pointee = true; return }
             guard let resource = Self.resource(asset), let format = Self.format(resource) else { return }
             pictures.append(PhotoCandidate(id: asset.localIdentifier, filename: resource.originalFilename, format: format,
-                                           width: asset.pixelWidth, height: asset.pixelHeight))
+                                           width: asset.pixelWidth, height: asset.pixelHeight,
+                                           originalBytes: Self.originalBytes(resource), creationDate: asset.creationDate))
         }
         try Task.checkCancellation()
-        return pictures.sorted { ($0.filename, $0.id) < ($1.filename, $1.id) }
+        return pictures
     }
 
     func snapshot(_ id: String, reviewAlbum: String?) async throws -> PhotoAssetSnapshot? {
@@ -115,6 +116,13 @@ struct PhotoKitPhotoLibrary: PhotoLibraryAccess {
         guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else {
             throw PhotoCompressionError.permission
         }
+    }
+
+    private static func originalBytes(_ resource: PHAssetResource) -> Int64? {
+        #if compiler(>=6.4)
+        if #available(macOS 27, *), let bytes = resource.dataSize, bytes > 0 { return Int64(bytes) }
+        #endif
+        return nil
     }
 
     private static func format(_ resource: PHAssetResource) -> PhotoCandidate.Format? {
