@@ -171,27 +171,9 @@ struct PhotoAnalysisCounts: View {
             Text("\(summary.analyzedCount) photos analyzed")
                 .help("Includes the images accessible to RollZipper in Photos, including hidden items.")
             Text("\(summary.count) JPEG and PNG photos to compress")
-            if summary.excludedCount > 0 {
-                DisclosureGroup("\(summary.excludedCount) excluded · Reasons") {
-                    VStack(alignment: .leading, spacing: 5) {
-                        ForEach(PhotoExclusionReason.allCases, id: \.self) { reason in
-                            if let count = summary.exclusions[reason], count > 0 {
-                                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                    Text(title(for: reason))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Spacer(minLength: 0)
-                                    Text(count, format: .number)
-                                        .fontWeight(.medium)
-                                        .fixedSize()
-                                }
-                                .accessibilityElement(children: .combine)
-                            }
-                        }
-                    }
-                    .font(.caption)
-                    .frame(maxWidth: 390, alignment: .leading)
-                    .padding(.top, 5)
-                }
+            ExclusionBreakdown(title: "\(summary.excludedCount) excluded · Reasons",
+                               reasons: PhotoExclusionReason.allCases, counts: summary.exclusions) { reason in
+                Text(title(for: reason))
             }
         }
         .font(.callout)

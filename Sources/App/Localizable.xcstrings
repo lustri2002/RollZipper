@@ -1955,22 +1955,6 @@
         }
       }
     },
-    "Videos: %lld · %@ → about %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos: %lld · %@ → about %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld video · %@ → circa %@"
-          }
-        }
-      }
-    },
     "View" : {
       "localizations" : {
         "en" : {
@@ -4103,6 +4087,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Originali con una copia verificata"
+          }
+        }
+      }
+    },
+    "%lld excluded videos · Reasons" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld excluded videos · Reasons"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld esclusi · Motivi"
           }
         }
       }

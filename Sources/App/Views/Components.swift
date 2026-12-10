@@ -87,6 +87,38 @@ struct StatTile: View {
     }
 }
 
+struct ExclusionBreakdown<Reason: Hashable>: View {
+    let title: LocalizedStringKey
+    let reasons: [Reason]
+    let counts: [Reason: Int]
+    let label: (Reason) -> Text
+
+    var body: some View {
+        if !counts.isEmpty {
+            DisclosureGroup(title) {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(reasons, id: \.self) { reason in
+                        if let count = counts[reason], count > 0 {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                label(reason)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                                Text(count, format: .number)
+                                    .fontWeight(.medium)
+                                    .fixedSize()
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                .font(.caption)
+                .frame(maxWidth: 390, alignment: .leading)
+                .padding(.top, 5)
+            }
+        }
+    }
+}
+
 /// Glass bar for the warnings at the bottom of the content (new version, messages).
 struct BannerBar: View {
     let systemImage: String

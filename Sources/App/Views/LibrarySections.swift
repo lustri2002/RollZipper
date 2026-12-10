@@ -18,6 +18,14 @@ struct VideoSection: View {
             .padding(.horizontal, 24)
             .padding(.top, 24)
 
+            if let summary = model.summary {
+                VideoAnalysisCounts(summary: summary)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassSurface()
+                    .padding(.horizontal, 24)
+            }
+
             switch model.navigation.videoPage {
             case .toCompress: compressibleVideos
             case .excluded: ExcludedSection()
@@ -32,7 +40,7 @@ struct VideoSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     if let s = model.summary {
-                        Text("Videos: \(s.eligibleCount) · \(s.eligibleBytes.bytes) → about \((s.eligibleBytes - s.estimatedSavings).bytes)")
+                        Text("\(s.eligibleBytes.bytes) → about \((s.eligibleBytes - s.estimatedSavings).bytes)")
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -59,6 +67,26 @@ struct VideoSection: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 24)
         }
+    }
+}
+
+struct VideoAnalysisCounts: View {
+    let summary: LibrarySummary
+
+    var body: some View {
+        let excluded = summary.skipped.values.reduce(0, +)
+        let reasons = SkipReason.allCases.sorted { summary.skipped[$0, default: 0] > summary.skipped[$1, default: 0] }
+
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(summary.videoCount) videos in the library · \(summary.videoBytes.bytes)")
+            Text("\(summary.eligibleCount) videos to compress")
+            ExclusionBreakdown(title: "\(excluded) excluded videos · Reasons", reasons: reasons, counts: summary.skipped) { reason in
+                Text(verbatim: reason.displayLabel)
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
     }
 }
 

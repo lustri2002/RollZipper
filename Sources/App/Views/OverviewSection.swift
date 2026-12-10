@@ -67,8 +67,7 @@ struct OverviewSection: View {
     private var videosCard: some View {
         mediaCard("Videos", icon: "film") {
             if let summary = model.summary {
-                Text("\(summary.videoCount) videos in the library · \(summary.videoBytes.bytes)")
-                Text("\(summary.eligibleCount) videos to compress")
+                VideoAnalysisCounts(summary: summary)
                 Text("Estimated savings: \(summary.estimatedSavings.bytes)")
                     .foregroundStyle(Palette.crimson)
             } else {
