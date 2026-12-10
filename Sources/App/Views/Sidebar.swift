@@ -8,6 +8,7 @@ struct Sidebar: View {
             Section("Library") {
                 row("Overview", "square.grid.2x2", .overview)
                 row("To Compress", "arrow.down.right.and.arrow.up.left", .toCompress, count: model.summary?.eligibleCount)
+                row("Photo Compression", "photo.on.rectangle.angled", .photos)
                 row("Excluded", "nosign", .excluded, count: model.summary.map { $0.skipped.values.reduce(0, +) })
             }
             Section("Jobs") {

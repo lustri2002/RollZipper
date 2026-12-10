@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Item selected in the sidebar: it only decides what is being looked at, not what is possible (`phase` decides that).
 enum SidebarSection: Hashable, CaseIterable {
-    case overview, toCompress, excluded, test, running, completed, review
+    case overview, toCompress, excluded, photos, test, running, completed, review
 }
 
 /// App state and orchestration of the flow's steps (SPEC §5).
@@ -61,6 +61,19 @@ final class AppModel: ObservableObject {
     private var pauseRequested = false
     private var scanning = false
 
+    @Published private(set) var photoCandidates: [PhotoCandidate] = []
+    @Published private(set) var photoJobs: [PhotoJob] = []
+    @Published private(set) var photoScanComplete = false
+    @Published private(set) var photoReview: PhotoReview?
+    @Published private(set) var isPhotoBusy = false
+    @Published private(set) var photoProgress: (done: Int, total: Int)?
+    @Published private(set) var photoStopRequested = false
+    private var photoTask: Task<Void, Error>?
+    private var photoRunID: UUID?
+    private lazy var photoCompression = PhotoCompression(
+        library: PhotoKitPhotoLibrary(), store: PhotoCompressionStore(directory: PhotoCompressionStore.defaultDirectory)
+    )
+
     let store = JobStore(url: JobStore.defaultURL())
     private var pipeline: CompressionPipeline?
     static let testAlbum = OriginalsCleaner.testAlbumTitle
@@ -99,7 +112,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var cleaning = false
 
     func scan() async {
-        guard !scanning, !cleaning else { return }
+        guard !scanning, !cleaning, !isPhotoBusy else { return }
         if case .running = phase { return }
         scanning = true
         defer { scanning = false }
@@ -167,10 +180,10 @@ final class AppModel: ObservableObject {
         switch phase { case .running, .paused: return true; default: return false }
     }
     var isRunning: Bool { if case .running = phase { return true } else { return false } }
-    var canStart: Bool { phase == .ready && !cleaning }
+    var canStart: Bool { phase == .ready && !cleaning && !isPhotoBusy }
     /// "Re-analyze": outside a running job and an analysis.
     var canRescan: Bool {
-        guard !cleaning else { return false }
+        guard !cleaning, !isPhotoBusy else { return false }
         switch phase { case .ready, .paused, .finished: return true; default: return false }
     }
     /// Current batch sorted by name and its progress: recomputed when the registry changes,
@@ -225,21 +238,21 @@ final class AppModel: ObservableObject {
     // MARK: - compression
 
     func startTest() async {
-        guard phase == .ready, !cleaning else { return }
+        guard canStart else { return }
         let set = testSet
         guard !set.isEmpty else { message = String(localized: "No videos suitable for the test."); return }
         await start(set, isTest: true)
     }
 
     func startAll() async {
-        guard phase == .ready, !cleaning else { return }
+        guard canStart else { return }
         await start(eligible, isTest: false)
     }
 
     /// Resumes the interrupted job **with its batch's saved settings**
     /// (preset, deletion mode, test or real job), not with those on screen.
     func resume() async {
-        guard phase == .ready || isPaused, !cleaning else { return }
+        guard phase == .ready || isPaused, !cleaning, !isPhotoBusy else { return }
         let previous = phase
         phase = .running(isTest: false)   // reserved before the first await: a second click does nothing
         section = .running
@@ -417,7 +430,7 @@ final class AppModel: ObservableObject {
     func deleteOriginals(batch explicit: String? = nil) async {
         // never during an analysis: `reconcile` would overwrite the states deletion is setting;
         // never on a paused batch (after "Pause" and "Re-analyze" the app is ready again with the batch half done)
-        guard let batch = explicit ?? currentBatch, !cleaning, !scanning, isComplete(batch) else { return }
+        guard let batch = explicit ?? currentBatch, !cleaning, !scanning, !isPhotoBusy, isComplete(batch) else { return }
         cleaning = true
         defer { cleaning = false }
         do {
@@ -429,7 +442,7 @@ final class AppModel: ObservableObject {
     }
 
     func collectOriginals(batch explicit: String? = nil) async {
-        guard let batch = explicit ?? currentBatch, !cleaning, !scanning, isComplete(batch) else { return }
+        guard let batch = explicit ?? currentBatch, !cleaning, !scanning, !isPhotoBusy, isComplete(batch) else { return }
         cleaning = true
         defer { cleaning = false }
         do {
@@ -440,6 +453,96 @@ final class AppModel: ObservableObject {
             message = String(localized: "Album not created: \(error.localizedDescription)")
         }
     }
+
+    // MARK: - Photo compression
+
+    var canUsePhotos: Bool {
+        guard !isPhotoBusy, !cleaning, !scanning else { return false }
+        switch phase {
+        case .ready, .finished: return true
+        default: return false
+        }
+    }
+
+    func scanPhotos() async {
+        guard canUsePhotos else { return }
+        isPhotoBusy = true
+        defer { isPhotoBusy = false }
+        do {
+            photoJobs = try await photoCompression.jobs()
+            photoCandidates = try await photoCompression.candidates()
+            photoScanComplete = true
+            photoReview = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    func compressPhotos(_ selected: [PhotoCandidate]) async {
+        guard canUsePhotos, !selected.isEmpty else { return }
+        isPhotoBusy = true
+        photoStopRequested = false
+        photoReview = nil
+        photoProgress = (0, selected.count)
+        let run = UUID()
+        photoRunID = run
+        defer {
+            photoRunID = nil
+            photoTask = nil
+            photoProgress = nil
+            photoStopRequested = false
+            isPhotoBusy = false
+        }
+        let engine = photoCompression
+        let task = Task {
+            try await engine.run(selected) { [self] done, total in
+                Task { @MainActor in
+                    guard self.photoRunID == run, done >= (self.photoProgress?.done ?? 0) else { return }
+                    self.photoProgress = (done, total)
+                }
+            }
+        }
+        photoTask = task
+        do {
+            try await task.value
+        } catch is CancellationError {
+            // Queued photos and copies that still need verification remain in the photo registry.
+        } catch {
+            message = error.localizedDescription
+        }
+        do { photoJobs = try await engine.jobs() }
+        catch { message = error.localizedDescription }
+    }
+
+    func stopPhotoCompression() {
+        guard let photoTask else { return }
+        photoStopRequested = true
+        photoTask.cancel()
+    }
+
+    func reviewPhotoOriginals() async {
+        guard canUsePhotos else { return }
+        isPhotoBusy = true
+        defer { isPhotoBusy = false }
+        do {
+            let review = try await photoCompression.prepareReview()
+            photoReview = review
+            guard review.count > 0 else {
+                message = String(localized: "No photo originals are ready for review.")
+                return
+            }
+            let title = review.title ?? PhotoKitPhotoLibrary.reviewAlbumTitle
+            message = String(localized: "Open the album “\(title)” in Photos to review \(review.count) originals.")
+            if let photos = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Photos") {
+                NSWorkspace.shared.open(photos)
+            }
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
 }
 
 extension Int64 {

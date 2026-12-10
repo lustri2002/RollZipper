@@ -8,11 +8,12 @@ func durationLabel(_ seconds: Double) -> String {
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
 }
 
-/// Square thumbnail of a Photos video, loaded only when the cell is visible.
+/// Square thumbnail of a Photos asset, loaded only when the cell is visible.
 struct VideoThumbnail: View {
     let id: String
     var duration: Double?
     var dimmed = false
+    var placeholder = "video"
     @State private var image: NSImage?
 
     var body: some View {
@@ -26,7 +27,7 @@ struct VideoThumbnail: View {
                 } else {
                     ZStack {
                         Rectangle().fill(.quaternary)
-                        Image(systemName: "video").font(.title2).foregroundStyle(.secondary)
+                        Image(systemName: placeholder).font(.title2).foregroundStyle(.secondary)
                     }
                 }
             }

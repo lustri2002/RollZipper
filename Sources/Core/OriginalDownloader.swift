@@ -5,9 +5,11 @@ public enum DownloadError: Error, CustomStringConvertible {
     case noVideoResource(String)
     case failed(String, Error)
     case stalled(TimeInterval)
+    case tooLarge
 
     public var description: String {
         switch self {
+        case .tooLarge: return String(localized: "The original photo is too large to process safely.")
         case .stalled(let t): return String(format: "download da iCloud fermo da %.0f s: interrotto", t)
         case .noVideoResource(let id): return "nessuna risorsa video originale per \(id)"
         case .failed(let id, let e): return "download fallito per \(id): \(e.localizedDescription)"
@@ -43,6 +45,14 @@ public enum OriginalDownloader {
            size == resource.fileSizeIfKnown {
             return dst
         }
+        return try await download(resource: resource, assetID: asset.localIdentifier, to: dst,
+                                  stallTimeout: stallTimeout, progress: progress)
+    }
+
+    /// Streams an explicitly chosen resource. Photo imports use a byte limit instead of private size metadata.
+    static func download(resource: PHAssetResource, assetID: String, to dst: URL, maxBytes: Int64? = nil,
+                         stallTimeout: TimeInterval = 180, progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
+        try Task.checkCancellation()
         try? FileManager.default.removeItem(at: dst)
 
         let options = PHAssetResourceRequestOptions()
@@ -69,17 +79,28 @@ public enum OriginalDownloader {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
                 let id = manager.requestData(for: resource, options: options, dataReceivedHandler: { data in
                     watch.touch()
-                    do { try handle.write(contentsOf: data) } catch { watch.fail(error) }
+                    guard watch.writeError == nil else { return }
+                    do {
+                        if let maxBytes, try handle.offset() + UInt64(data.count) > UInt64(maxBytes) {
+                            throw DownloadError.tooLarge
+                        }
+                        try handle.write(contentsOf: data)
+                    } catch {
+                        watch.fail(error)
+                        if let requestID = watch.requestID { manager.cancelDataRequest(requestID) }
+                    }
                 }, completionHandler: { error in
                     if watch.stalled { cont.resume(throwing: DownloadError.stalled(stallTimeout)) }
-                    else if let e = watch.writeError ?? error { cont.resume(throwing: DownloadError.failed(asset.localIdentifier, e)) }
+                    else if let e = watch.writeError ?? error { cont.resume(throwing: DownloadError.failed(assetID, e)) }
                     else { cont.resume() }
                 })
                 watch.set(id)
+                if Task.isCancelled || watch.writeError != nil { manager.cancelDataRequest(id) }
             }
         } onCancel: {
             if let id = watch.requestID { manager.cancelDataRequest(id) }
         }
+        try Task.checkCancellation()
         return dst
     }
 }

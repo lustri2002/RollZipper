@@ -16,6 +16,12 @@ The app is available in English and Italian and follows your Mac's language.
 
 In our tests the verified copies were **~79 % smaller** (1.97 GB → 0.41 GB on five iPhone videos, SDR and HDR/Dolby Vision).
 
+## Photo compression
+
+Use **Photo Compression** to select JPEG and PNG originals. RollZipper makes HEIC copies and checks visual quality, dimensions, orientation, transparency, supported metadata and at least 15% savings. It rechecks each imported copy in Photos before offering its original for review.
+
+**Review Originals in Photos** refreshes a separate album of photo originals that still have a verified copy. Inspect the copies in Photos before deciding whether to remove any originals. Photo compression keeps the originals in your library.
+
 ## Privacy
 
 - All processing happens on your Mac; the app never sends videos, photos or metadata anywhere. The compressed copies are imported into Photos, so iCloud Photos syncs them like any other video if you use it.

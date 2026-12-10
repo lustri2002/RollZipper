@@ -28,9 +28,9 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.photography</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>RollZipper adds the compressed versions of your videos to your library.</string>
+	<string>RollZipper adds compressed copies of your photos and videos to your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>RollZipper analyzes and compresses the videos in your Photos library. Everything happens on your Mac.</string>
+	<string>RollZipper analyzes and compresses photos and videos in your Photos library. Everything happens on your Mac.</string>
 	<key>RollZipperRelease</key>
 	<string>$(ROLLZIPPER_RELEASE)</string>
 </dict>

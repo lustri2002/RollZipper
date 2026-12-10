@@ -41,8 +41,8 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         RollZipperRelease: "$(ROLLZIPPER_RELEASE)"
         LSApplicationCategoryType: public.app-category.photography
-        NSPhotoLibraryUsageDescription: "RollZipper analyzes and compresses the videos in your Photos library. Everything happens on your Mac."
-        NSPhotoLibraryAddUsageDescription: "RollZipper adds the compressed versions of your videos to your library."
+        NSPhotoLibraryUsageDescription: "RollZipper analyzes and compresses photos and videos in your Photos library. Everything happens on your Mac."
+        NSPhotoLibraryAddUsageDescription: "RollZipper adds compressed copies of your photos and videos to your library."
 
   # Phase 0 (SPEC §11/§12): technical spike app for R1/R2/R3 and the native encoder.
   PhotoKitSpike:

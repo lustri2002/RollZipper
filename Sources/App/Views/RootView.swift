@@ -109,6 +109,7 @@ struct SectionDetail: View {
         case .overview: OverviewSection()
         case .toCompress: ToCompressSection()
         case .excluded: ExcludedSection()
+        case .photos: PhotoCompressionSection()
         case .test: TestSection()
         case .running: RunningSection()
         case .completed: CompletedSection()
