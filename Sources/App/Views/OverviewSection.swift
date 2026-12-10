@@ -106,12 +106,14 @@ struct OverviewSection: View {
                 Text("Scan JPEG and PNG originals to estimate photo savings.")
             }
         } action: {
-            if model.photoScanComplete {
+            if model.photoScanProgress != nil, model.inlineScanStage == nil {
+                LibraryScanStatus(stage: .photos, progressWidth: 140).font(.caption)
+            } else if model.photoScanComplete {
                 Button { model.navigation.area = .photos } label: {
                     Label("Choose Photos", systemImage: "arrow.right")
                 }
                 .glassButton()
-            } else if model.inlineScanStage == .photos || (model.isPhotoBusy && model.photoProgress == nil) {
+            } else if model.isPhotoBusy, model.photoProgress == nil {
                 ProgressView("Working with Photos").controlSize(.small)
             } else {
                 Button { Task { await model.scanPhotos() } } label: {

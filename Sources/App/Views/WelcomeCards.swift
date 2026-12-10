@@ -66,25 +66,35 @@ struct FirstScanCard: View {
 }
 
 struct LibraryScanStatus: View {
+    @EnvironmentObject private var model: AppModel
     let stage: AppModel.ScanStage
     let progressWidth: CGFloat
 
-    var body: some View {
+    private var progress: Double {
         switch stage {
-        case .videos(let progress):
-            HStack(spacing: 8) {
-                ProgressView(value: progress)
-                    .tint(Palette.gold)
-                    .frame(width: progressWidth)
-                Text("Analyzing videos… \(Int(progress * 100))%")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-        case .photos:
-            ProgressView("Analyzing JPEG and PNG photos…")
-                .progressViewStyle(.circular)
-                .controlSize(.small)
+        case .videos(let progress): progress
+        case .photos: model.photoScanProgress ?? 0
+        }
+    }
+
+    private var title: LocalizedStringKey {
+        switch stage {
+        case .videos: "Analyzing videos…"
+        case .photos: "Analyzing JPEG and PNG photos…"
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ProgressView(value: progress)
+                .progressViewStyle(.linear)
+                .tint(Palette.gold)
+                .frame(width: progressWidth)
+                .accessibilityLabel(title)
+            Text(title)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityHidden(true)
         }
     }
 }

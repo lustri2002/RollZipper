@@ -68,6 +68,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var photoJobsLoaded = false
     @Published private(set) var photoScanComplete = false
     @Published private(set) var photoScanError: String?
+    @Published private(set) var photoScanProgress: Double?
+    private var photoScanID: UUID?
     @Published private(set) var photoReview: PhotoReview?
     @Published private(set) var isPhotoBusy = false
     @Published private(set) var photoProgress: (done: Int, total: Int)?
@@ -490,10 +492,24 @@ final class AppModel: ObservableObject {
     }
 
     private func loadPhotoLibrary() async {
+        let scanID = UUID()
+        photoScanID = scanID
+        photoScanProgress = 0
+        defer {
+            photoScanID = nil
+            photoScanProgress = nil
+        }
         do {
             photoJobs = try await photoCompression.jobs()
             photoJobsLoaded = true
-            photoLibrary = try await photoCompression.libraryIndex()
+            photoLibrary = try await photoCompression.libraryIndex { [weak self] examined, total in
+                let progress = total == 0 ? 1 : Double(examined) / Double(total)
+                Task { @MainActor [weak self] in
+                    guard let self, self.photoScanID == scanID,
+                          let current = self.photoScanProgress, progress > current else { return }
+                    self.photoScanProgress = progress
+                }
+            }
             selectedPhotoIDs.formIntersection(photoLibrary.bySize.map(\.id))
             photoScanComplete = true
             photoScanError = nil

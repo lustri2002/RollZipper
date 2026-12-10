@@ -3851,18 +3851,18 @@
         }
       }
     },
-    "Analyzing videos… %lld%%" : {
+    "Analyzing videos…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Analyzing videos… %lld%%"
+            "value" : "Analyzing videos…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Analisi video… %lld%%"
+            "value" : "Analisi video…"
           }
         }
       }

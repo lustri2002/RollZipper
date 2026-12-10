@@ -24,7 +24,10 @@ struct PhotoCompressionSection: View {
                 .disabled(!model.canUsePhotos)
             }
 
-            if model.isPhotoBusy, model.photoProgress == nil {
+            if model.photoScanProgress != nil, model.inlineScanStage == nil {
+                LibraryScanStatus(stage: .photos, progressWidth: 200)
+                    .frame(maxWidth: .infinity)
+            } else if model.isPhotoBusy, model.photoProgress == nil, model.photoScanProgress == nil {
                 ProgressView().controlSize(.small)
                     .accessibilityLabel("Working with Photos")
             }

@@ -5,20 +5,26 @@ import UniformTypeIdentifiers
 struct PhotoKitPhotoLibrary: PhotoLibraryAccess {
     static var reviewAlbumTitle: String { String(localized: "RollZipper — Photo Originals to Review") }
 
-    func scan() async throws -> [PhotoCandidate] {
+    func scan(progress: @escaping @Sendable (Int, Int) -> Void) async throws -> [PhotoCandidate] {
         try Self.requireAccess()
         let options = LibraryWriter.includingHidden
         options.includeAssetSourceTypes = [.typeUserLibrary]
         let collection = PHAsset.fetchAssets(with: .image, options: options)
+        let total = collection.count
         var pictures: [PhotoCandidate] = []
-        collection.enumerateObjects { asset, _, stop in
+        collection.enumerateObjects { asset, index, stop in
             if Task.isCancelled { stop.pointee = true; return }
+            let examined = index + 1
+            defer {
+                if examined < total, examined.isMultiple(of: 200) { progress(examined, total) }
+            }
             guard let resource = Self.resource(asset), let format = Self.format(resource) else { return }
             pictures.append(PhotoCandidate(id: asset.localIdentifier, filename: resource.originalFilename, format: format,
                                            width: asset.pixelWidth, height: asset.pixelHeight,
                                            originalBytes: Self.originalBytes(resource), creationDate: asset.creationDate))
         }
         try Task.checkCancellation()
+        progress(total, total)
         return pictures
     }
 

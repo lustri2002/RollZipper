@@ -133,6 +133,20 @@ final class PhotoCompressionTests: XCTestCase {
         XCTAssertEqual(imports, 1)
     }
 
+    func testLibraryIndexReportsExaminedFilesEvenWhenNoneAreCompressible() async throws {
+        let partial = expectation(description: "Some photos examined")
+        let finished = expectation(description: "All photos examined")
+
+        let index = try await pipeline(FakeLibrary()).libraryIndex { examined, total in
+            XCTAssertEqual(total, 3)
+            if examined == 2 { partial.fulfill() }
+            if examined == 3 { finished.fulfill() }
+        }
+
+        await fulfillment(of: [partial, finished], timeout: 1, enforceOrder: true)
+        XCTAssertTrue(index.bySize.isEmpty)
+    }
+
     private func pipeline(_ library: FakeLibrary) -> PhotoCompression {
         PhotoCompression(library: library, store: PhotoCompressionStore(directory: folder.appendingPathComponent("jobs")),
                          workRoot: folder.appendingPathComponent("work"), encode: { _, output in
@@ -152,7 +166,11 @@ final class PhotoCompressionTests: XCTestCase {
         private(set) var imports = 0
         private(set) var reviewed: Set<String> = []
 
-        func scan() -> [PhotoCandidate] { [] }
+        func scan(progress: @escaping @Sendable (Int, Int) -> Void) -> [PhotoCandidate] {
+            progress(2, 3)
+            progress(3, 3)
+            return []
+        }
         func mismatch(_ enabled: Bool) { wrongCopy = enabled }
         func interruptBeforePlaceholder() { interruption = .before }
         func interruptAfterPlaceholder() { interruption = .after }
