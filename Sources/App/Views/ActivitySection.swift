@@ -7,19 +7,19 @@ struct ActivitySection: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader("Activity")
-                Picker("Activity view", selection: $model.navigation.activityPage) {
-                    Text("In Progress").tag(AppNavigation.ActivityPage.running)
-                    Text("Video Results").tag(AppNavigation.ActivityPage.videoResults)
-                    Text("Photo Results").tag(AppNavigation.ActivityPage.photoResults)
-                    Text("Test").tag(AppNavigation.ActivityPage.test)
-                    Text("Review").tag(AppNavigation.ActivityPage.review)
-                    if !model.originalsToRecover.isEmpty || model.navigation.isShowingRecovery {
-                        Text("Recovery").tag(AppNavigation.ActivityPage.recovery)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    pagePicker
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .fixedSize()
+                    pagePicker
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .controlSize(.small)
+                        .fixedSize()
+                    pagePicker
+                        .pickerStyle(.menu)
                 }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
@@ -35,6 +35,19 @@ struct ActivitySection: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private var pagePicker: some View {
+        Picker("Activity view", selection: $model.navigation.activityPage) {
+            Text("In Progress").tag(AppNavigation.ActivityPage.running)
+            Text("Video Results").tag(AppNavigation.ActivityPage.videoResults)
+            Text("Photo Results").tag(AppNavigation.ActivityPage.photoResults)
+            Text("Test").tag(AppNavigation.ActivityPage.test)
+            Text("Review").tag(AppNavigation.ActivityPage.review)
+            if !model.originalsToRecover.isEmpty || model.navigation.isShowingRecovery {
+                Text("Recovery").tag(AppNavigation.ActivityPage.recovery)
+            }
         }
     }
 

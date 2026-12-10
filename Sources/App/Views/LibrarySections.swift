@@ -1,71 +1,133 @@
 import SwiftUI
 
+struct MediaLibrarySection<Actions: View, Content: View>: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey?
+    @ViewBuilder let actions: () -> Actions
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SectionHeader(title, subtitle: subtitle) {
+                HStack(spacing: 8, content: actions)
+                    .fixedSize()
+            }
+            content()
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+struct MediaAnalysisCard<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassSurface()
+    }
+}
+
+struct MediaSortPicker: View {
+    @Binding var byDate: Bool
+
+    var body: some View {
+        Picker("Sort", selection: $byDate) {
+            Text("By Size").tag(false)
+            Text("By Date").tag(true)
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .fixedSize()
+    }
+}
+
 struct VideoSection: View {
     @EnvironmentObject var model: AppModel
     @State private var byDate = false
+    @State private var showCompress = false
 
     var body: some View {
-        VStack(spacing: 16) {
-            SectionHeader("Videos") {
-                Picker("Video view", selection: $model.navigation.videoPage) {
-                    Text("To Compress").tag(AppNavigation.VideoPage.toCompress)
-                    Text("Excluded").tag(AppNavigation.VideoPage.excluded)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
+        let items = byDate ? model.eligibleByDate : model.eligibleBySize
+        let subtitle = model.summary.map { summary -> LocalizedStringKey in
+            "\(summary.eligibleBytes.bytes) → about \((summary.eligibleBytes - summary.estimatedSavings).bytes)"
+        }
+        MediaLibrarySection(title: "Videos", subtitle: subtitle) {
+            Button { Task { await model.scan() } } label: {
+                Label("Rescan", systemImage: "arrow.clockwise")
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
+            .glassButton()
+            .disabled(!model.canRescan)
+            .help("Analyze photos and videos again")
 
+            Button { showCompress = true } label: {
+                Label("Compress…", systemImage: "arrow.down.right.and.arrow.up.left")
+            }
+            .glassButton(prominent: true)
+            .disabled(!model.canStart || items.isEmpty)
+        } content: {
             if let summary = model.summary {
-                VideoAnalysisCounts(summary: summary)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassSurface()
-                    .padding(.horizontal, 24)
+                MediaAnalysisCard { VideoAnalysisCounts(summary: summary) }
+            }
+
+            HStack(spacing: 10) {
+                videoPagePicker
+                qualityPicker
+                Spacer(minLength: 0)
+                if model.navigation.videoPage == .toCompress {
+                    MediaSortPicker(byDate: $byDate)
+                        .disabled(items.isEmpty)
+                }
             }
 
             switch model.navigation.videoPage {
-            case .toCompress: compressibleVideos
+            case .toCompress: compressibleVideos(items)
             case .excluded: ExcludedSection()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .sheet(isPresented: $showCompress) { CompressSheet() }
     }
 
-    private var compressibleVideos: some View {
-        let items = byDate ? model.eligibleByDate : model.eligibleBySize
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    if let s = model.summary {
-                        Text("\(s.eligibleBytes.bytes) → about \((s.eligibleBytes - s.estimatedSavings).bytes)")
-                            .foregroundStyle(.secondary)
+    private var videoPagePicker: some View {
+        Picker("Video view", selection: $model.navigation.videoPage) {
+            Text("To Compress").tag(AppNavigation.VideoPage.toCompress)
+            Text("Excluded").tag(AppNavigation.VideoPage.excluded)
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 234)
+    }
+
+    private var qualityPicker: some View {
+        Picker("Quality", selection: $model.settings.preset) {
+            Text("Balanced").tag(QualityPreset.balanced)
+            Text("Maximum").tag(QualityPreset.maximum)
+            Text("Savings").tag(QualityPreset.maxSavings)
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+        .disabled(!model.canStart)
+        .help("Quality of the compressed copies. Balanced is recommended.")
+    }
+
+    @ViewBuilder
+    private func compressibleVideos(_ items: [VideoCandidate]) -> some View {
+        if items.isEmpty {
+            ContentUnavailableView("No videos available to compress.", systemImage: "film")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                VideoGrid(items) { c in
+                    VStack(alignment: .leading, spacing: 3) {
+                        VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
+                        Text(verbatim: c.fileSize.bytes).font(.caption.weight(.semibold))
+                        Text("saves ~\(c.estimatedSavings.bytes)").font(.caption2).foregroundStyle(Palette.crimson)
                     }
-                    Spacer()
-                    Picker("Sort", selection: $byDate) {
-                        Text("By Size").tag(false)
-                        Text("By Date").tag(true)
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .fixedSize()
                 }
-                if items.isEmpty {
-                    ContentUnavailableView("No videos available to compress.", systemImage: "film")
-                } else {
-                    VideoGrid(items) { c in
-                        VStack(alignment: .leading, spacing: 3) {
-                            VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
-                            Text(verbatim: c.fileSize.bytes).font(.caption.weight(.semibold))
-                            Text("saves ~\(c.estimatedSavings.bytes)").font(.caption2).foregroundStyle(Palette.crimson)
-                        }
-                    }
-                }
+                .padding(2)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
         }
     }
 }
@@ -109,8 +171,6 @@ struct ExcludedSection: View {
                     }
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
         }
     }
 }

@@ -17,7 +17,6 @@ struct RootView: View {
 /// the sidebar only what is being looked at.
 struct MainSplitView: View {
     @EnvironmentObject var model: AppModel
-    @State private var showCompress = false
     @State private var dismissedRecoveryIDs: Set<String> = []
 
     var body: some View {
@@ -34,48 +33,30 @@ struct MainSplitView: View {
             .background(Palette.background.ignoresSafeArea())
         }
         .toolbar {
-            if model.navigation.area == .video { videoToolbar }
             if model.navigation.area == .overview {
-                ToolbarItem(placement: .primaryAction) { rescanButton }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { Task { await model.scan() } } label: { Label("Rescan", systemImage: "arrow.clockwise") }
+                        .disabled(!model.canRescan)
+                        .help("Analyze photos and videos again")
+                }
             }
-            if let stage = model.inlineScanStage {
+            if let stage = toolbarScanStage {
                 ToolbarItem(placement: .status) {
                     LibraryScanStatus(stage: stage, progressWidth: 100).font(.caption)
                 }
             }
         }
-        .sheet(isPresented: $showCompress) { CompressSheet() }
         .onChange(of: recoveryIDs) { _, ids in
             // A resolved original should trigger the banner again if it later needs recovery.
             dismissedRecoveryIDs.formIntersection(ids)
         }
     }
 
-    @ToolbarContentBuilder
-    private var videoToolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Picker("Quality", selection: $model.settings.preset) {
-                Text("Balanced").tag(QualityPreset.balanced)
-                Text("Maximum").tag(QualityPreset.maximum)
-                Text("Savings").tag(QualityPreset.maxSavings)
-            }
-            .pickerStyle(.segmented)
-            .disabled(!model.canStart)
-            .help("Quality of the compressed copies. Balanced is recommended.")
+    private var toolbarScanStage: AppModel.ScanStage? {
+        if model.navigation.area == .photos, model.photoScanProgress != nil {
+            return .photos
         }
-        ToolbarItemGroup(placement: .primaryAction) {
-            rescanButton
-            Button { showCompress = true } label: { Label("Compress…", systemImage: "arrow.down.right.and.arrow.up.left") }
-                .labelStyle(.titleAndIcon)
-                .glassButton(prominent: true)
-                .disabled(!model.canStart || (model.summary?.eligibleCount ?? 0) == 0)
-        }
-    }
-
-    private var rescanButton: some View {
-        Button { Task { await model.scan() } } label: { Label("Rescan", systemImage: "arrow.clockwise") }
-            .disabled(!model.canRescan)
-            .help("Analyze photos and videos again")
+        return model.inlineScanStage
     }
 
     @ViewBuilder

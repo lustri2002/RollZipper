@@ -12,100 +12,84 @@ struct PhotoCompressionSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader("Photos", subtitle: "JPEG and PNG → HEIC") {
-                Button { Task { await model.scanPhotos() } } label: {
-                    Label(model.photoScanError == nil ? "Scan Photos" : "Retry Photo Analysis",
-                          systemImage: "arrow.clockwise")
-                }
-                .glassButton()
-                .disabled(!model.canUsePhotos)
+        let photos = model.photoScanComplete ? available : []
+        let selected = photos.filter { model.selectedPhotoIDs.contains($0.id) }
+        MediaLibrarySection(title: "Photos", subtitle: "JPEG and PNG → HEIC") {
+            Button { Task { await model.scanPhotos() } } label: {
+                Label(model.photoScanError == nil ? "Scan Photos" : "Retry Photo Analysis",
+                      systemImage: "arrow.clockwise")
             }
+            .glassButton()
+            .disabled(!model.canUsePhotos)
 
-            if model.photoScanProgress != nil, model.inlineScanStage == nil {
-                LibraryScanStatus(stage: .photos, progressWidth: 200)
-                    .frame(maxWidth: .infinity)
-            } else if model.isPhotoBusy, model.photoProgress == nil, model.photoScanProgress == nil {
+            Button { Task { await model.compressPhotos(selected) } } label: {
+                Label("Compress Selected Photos", systemImage: "arrow.down.right.and.arrow.up.left")
+            }
+            .glassButton(prominent: true)
+            .disabled(selected.isEmpty || !model.canUsePhotos)
+        } content: {
+            if model.isPhotoBusy, model.photoProgress == nil, model.photoScanProgress == nil {
                 ProgressView().controlSize(.small)
                     .accessibilityLabel("Working with Photos")
             }
 
             if model.photoScanComplete {
-                PhotoAnalysisCounts(summary: model.photoOverview)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassSurface()
+                MediaAnalysisCard { PhotoAnalysisCounts(summary: model.photoOverview) }
+                candidates(photos, selected: selected)
+            } else if let error = model.photoScanError {
+                Text("Photo analysis failed: \(error)").foregroundStyle(.secondary)
+            } else if model.photoScanProgress == nil {
+                Text("Scan Photos to find JPEG and PNG originals.").foregroundStyle(.secondary)
             }
-
-            candidates
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     @ViewBuilder
-    private var candidates: some View {
-        let photos = available
-        if !model.photoScanComplete {
-            if let error = model.photoScanError {
-                Text("Photo analysis failed: \(error)").foregroundStyle(.secondary)
-            } else {
-                Text("Scan Photos to find JPEG and PNG originals.").foregroundStyle(.secondary)
+    private func candidates(_ photos: [PhotoCandidate], selected: [PhotoCandidate]) -> some View {
+        let visible = search.isEmpty ? photos : photos.filter { $0.filename.localizedStandardContains(search) }
+
+        HStack(spacing: 10) {
+            TextField("Find by filename", text: $search)
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 250)
+
+            Menu {
+                Button("Select Visible Photos") { model.selectedPhotoIDs.formUnion(visible.map(\.id)) }
+                    .disabled(visible.isEmpty)
+                Button("Clear Selection") { model.selectedPhotoIDs.removeAll() }
+                    .disabled(selected.isEmpty)
+            } label: {
+                Label("\(selected.count) selected", systemImage: "checkmark.circle")
             }
-            Spacer()
-        } else if photos.isEmpty {
+            .fixedSize()
+            .disabled(model.isPhotoBusy)
+
+            Spacer(minLength: 0)
+            MediaSortPicker(byDate: $byDate)
+        }
+        .disabled(photos.isEmpty)
+
+        if photos.isEmpty {
             ContentUnavailableView("No photos available to compress.", systemImage: "photo.on.rectangle")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            let selected = photos.filter { model.selectedPhotoIDs.contains($0.id) }
-            let visible = search.isEmpty ? photos : photos.filter { $0.filename.localizedStandardContains(search) }
-
-            if !selected.isEmpty {
-                PhotoSavingsSummary(selectionCount: selected.count, estimate: model.photoLibrary.estimate(for: selected))
-            }
-
-            HStack(spacing: 10) {
-                TextField("Find by filename", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 250)
-
-                Picker("Sort", selection: $byDate) {
-                    Text("By Size").tag(false)
-                    Text("By Date").tag(true)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
-
-                Menu {
-                    Button("Select Visible Photos") { model.selectedPhotoIDs.formUnion(visible.map(\.id)) }
-                        .disabled(visible.isEmpty)
-                    Button("Clear Selection") { model.selectedPhotoIDs.removeAll() }
-                        .disabled(selected.isEmpty)
-                } label: {
-                    Label("\(selected.count) selected", systemImage: "checkmark.circle")
-                }
-                .fixedSize()
-                .disabled(model.isPhotoBusy)
-
-                Spacer(minLength: 4)
-
-                Button { Task { await model.compressPhotos(selected) } } label: {
-                    Label("Compress Selected Photos", systemImage: "arrow.down.right.and.arrow.up.left")
-                }
-                .glassButton(prominent: true)
-                .disabled(selected.isEmpty || !model.canUsePhotos)
-            }
-
-            if visible.isEmpty {
-                ContentUnavailableView.search(text: search)
-            } else {
-                ScrollView {
-                    VideoGrid(visible) { photo in
-                        photoTile(photo)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if !selected.isEmpty {
+                        PhotoSavingsSummary(selectionCount: selected.count, estimate: model.photoLibrary.estimate(for: selected))
                     }
-                    .padding(2)
+
+                    if visible.isEmpty {
+                        ContentUnavailableView.search(text: search)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        VideoGrid(visible) { photo in
+                            photoTile(photo)
+                        }
+                        .padding(2)
+                        .disabled(model.isPhotoBusy)
+                    }
                 }
-                .disabled(model.isPhotoBusy)
             }
         }
     }
@@ -160,7 +144,6 @@ struct PhotoCompressionSection: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
-
 }
 
 struct PhotoAnalysisCounts: View {
