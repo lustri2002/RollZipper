@@ -671,22 +671,6 @@
         }
       }
     },
-    "Date, time, time zone, location and albums stay exactly the same." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Date, time, time zone, location and albums stay exactly the same."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data, ora, fuso orario, posizione e album restano identici."
-          }
-        }
-      }
-    },
     "Delete %lld Verified Originals…" : {
       "localizations" : {
         "en" : {
@@ -807,22 +791,6 @@
         }
       }
     },
-    "Everything happens on your Mac: no video leaves your computer." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything happens on your Mac: no video leaves your computer."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tutto avviene sul tuo Mac: nessun video lascia il computer."
-          }
-        }
-      }
-    },
     "Excluded" : {
       "localizations" : {
         "en" : {
@@ -835,22 +803,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esclusi"
-          }
-        }
-      }
-    },
-    "Free up iCloud space by compressing your videos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free up iCloud space by compressing your videos"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libera spazio su iCloud comprimendo i tuoi video"
           }
         }
       }
@@ -1583,38 +1535,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Risparmio"
-          }
-        }
-      }
-    },
-    "Scanning %lld%%" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanning %lld%%"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Analisi %lld %%"
-          }
-        }
-      }
-    },
-    "Scanning the library… %lld%%" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanning the library… %lld%%"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Analisi della libreria… %lld %%"
           }
         }
       }
@@ -3643,22 +3563,6 @@
         }
       }
     },
-    "Video estimate. Scan Photos to include photo savings." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video estimate. Scan Photos to include photo savings."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stima video. Analizza Foto per includere il risparmio delle immagini."
-          }
-        }
-      }
-    },
     "Analyze media to estimate recoverable space." : {
       "localizations" : {
         "en" : {
@@ -3867,34 +3771,162 @@
         }
       }
     },
-    "Rescan Videos" : {
+    "Free up iCloud space by compressing photos and videos" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rescan Videos"
+            "value" : "Free up iCloud space by compressing photos and videos"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rianalizza video"
+            "value" : "Libera spazio su iCloud comprimendo foto e video"
           }
         }
       }
     },
-    "Scan the video library again" : {
+    "Choose which photos and videos to compress." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan the video library again"
+            "value" : "Choose which photos and videos to compress."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Analizza di nuovo i video della libreria"
+            "value" : "Scegli quali foto e video comprimere."
+          }
+        }
+      }
+    },
+    "The analysis reads file details without downloading originals." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The analysis reads file details without downloading originals."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’analisi legge le informazioni dei file senza scaricare gli originali."
+          }
+        }
+      }
+    },
+    "Analyze photos and videos again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyze photos and videos again"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizza di nuovo foto e video"
+          }
+        }
+      }
+    },
+    "Analyzing the library" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing the library"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi della libreria"
+          }
+        }
+      }
+    },
+    "Analyzing videos… %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing videos… %lld%%"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi video… %lld%%"
+          }
+        }
+      }
+    },
+    "Analyzing JPEG and PNG photos…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing JPEG and PNG photos…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi delle foto JPEG e PNG…"
+          }
+        }
+      }
+    },
+    "Video estimate. Photo analysis is unavailable." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video estimate. Photo analysis is unavailable."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stima video. L’analisi delle foto non è disponibile."
+          }
+        }
+      }
+    },
+    "Photo analysis failed: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo analysis failed: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi delle foto non riuscita: %@"
+          }
+        }
+      }
+    },
+    "Retry Photo Analysis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry Photo Analysis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprova l’analisi delle foto"
           }
         }
       }

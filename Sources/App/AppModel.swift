@@ -6,10 +6,15 @@ import SwiftUI
 /// App state and orchestration of the flow's steps (SPEC §5).
 @MainActor
 final class AppModel: ObservableObject {
+    enum ScanStage: Equatable {
+        case videos(Double)
+        case photos
+    }
+
     enum Phase: Equatable {
         case needsPermission
         case denied
-        case scanning(Double)
+        case scanning(ScanStage)
         case ready
         case running(isTest: Bool)
         case paused(isTest: Bool)
@@ -62,6 +67,7 @@ final class AppModel: ObservableObject {
     private(set) var photoOverview = PhotoOverviewSummary(library: PhotoLibraryIndex([]), jobs: [])
     @Published private(set) var photoJobsLoaded = false
     @Published private(set) var photoScanComplete = false
+    @Published private(set) var photoScanError: String?
     @Published private(set) var photoReview: PhotoReview?
     @Published private(set) var isPhotoBusy = false
     @Published private(set) var photoProgress: (done: Int, total: Int)?
@@ -92,7 +98,7 @@ final class AppModel: ObservableObject {
     init() {
         Task { @MainActor [weak self] in self?.update = await UpdateChecker.latest() }
         switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
-        case .authorized: phase = .scanning(0)
+        case .authorized: phase = .scanning(.videos(0))
         case .notDetermined: phase = .needsPermission
         default: phase = .denied
         }
@@ -102,7 +108,7 @@ final class AppModel: ObservableObject {
 
     func requestAccess() async {
         let s = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        phase = s == .authorized ? .scanning(0) : .denied
+        phase = s == .authorized ? .scanning(.videos(0)) : .denied
         if s == .authorized { await scan() }
     }
 
@@ -110,11 +116,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var cleaning = false
 
     func scan() async {
+        await scanLibrary(includePhotos: true)
+    }
+
+    private func scanLibrary(includePhotos: Bool) async {
         guard !scanning, !cleaning, !isPhotoBusy else { return }
         if case .running = phase { return }
         scanning = true
         defer { scanning = false }
-        phase = .scanning(0)
+        phase = .scanning(.videos(0))
         await LegacyName.renameAlbums()
         await OriginalsCleaner.reconcile(store: store)
         reviewAlbumCheckFailed = await !OriginalsCleaner.sanitizeReviewAlbum(store: store)
@@ -124,16 +134,24 @@ final class AppModel: ObservableObject {
         let produced = await store.producedIdentifiers()
         let result = await Task.detached(priority: .userInitiated) { [weak self] in
             LibraryScanner.scan(processedIdentifiers: produced) { i, n in
-                Task { @MainActor in self?.phase = .scanning(n > 0 ? Double(i) / Double(n) : 0) }
+                let progress = n > 0 ? Double(i) / Double(n) : 0
+                Task { @MainActor in
+                    guard let self, case .scanning(.videos(let current)) = self.phase, progress > current else { return }
+                    self.phase = .scanning(.videos(progress))
+                }
             }
         }.value
-        appliedSkips = Job.rememberedSkips(jobs, preset: settings.preset)
-        candidates = LibraryScanner.applyRememberedSkips(result, skips: appliedSkips)
-        summary = LibrarySummary(candidates)
         await refreshJobs()
         if let e = await store.loadError { message = e }
         resumable = await store.resumableBatch()
         reviewAlbumCount = OriginalsCleaner.reviewAlbumCount()
+        if includePhotos {
+            phase = .scanning(.photos)
+            await loadPhotoLibrary()
+        }
+        appliedSkips = Job.rememberedSkips(jobs, preset: settings.preset)
+        candidates = LibraryScanner.applyRememberedSkips(result, skips: appliedSkips)
+        summary = LibrarySummary(candidates)
         phase = .ready
         // development: `--autotest` starts the test run after the first analysis (no deletion)
         if CommandLine.arguments.contains("--autotest"), !autotestStarted {
@@ -169,8 +187,8 @@ final class AppModel: ObservableObject {
     /// First analysis at launch: shown full-window. Later ones happen inside the window.
     var isFirstScan: Bool { if case .scanning = phase { return summary == nil } else { return false } }
     /// Progress of an analysis inside the window (nil if there is none).
-    var inlineScanProgress: Double? {
-        if case .scanning(let p) = phase, summary != nil { return p } else { return nil }
+    var inlineScanStage: ScanStage? {
+        if case .scanning(let stage) = phase, summary != nil { return stage } else { return nil }
     }
     var isWorking: Bool {
         switch phase { case .running, .paused: return true; default: return false }
@@ -352,8 +370,8 @@ final class AppModel: ObservableObject {
         } else if !isTest, s.deleteMode == .manualReview {
             await collectOriginals(batch: batch)
         }
-        // after deletion (or collection) the library analysis is refreshed
-        await scan()
+        // A video job changes the video results only.
+        await scanLibrary(includePhotos: false)
     }
 
     func pause() async {
@@ -468,17 +486,23 @@ final class AppModel: ObservableObject {
         guard canUsePhotos else { return }
         isPhotoBusy = true
         defer { isPhotoBusy = false }
+        await loadPhotoLibrary()
+    }
+
+    private func loadPhotoLibrary() async {
         do {
             photoJobs = try await photoCompression.jobs()
             photoJobsLoaded = true
             photoLibrary = try await photoCompression.libraryIndex()
             selectedPhotoIDs.formIntersection(photoLibrary.bySize.map(\.id))
             photoScanComplete = true
+            photoScanError = nil
             photoReview = nil
         } catch is CancellationError {
             return
         } catch {
-            message = error.localizedDescription
+            photoScanComplete = false
+            photoScanError = error.localizedDescription
         }
     }
 

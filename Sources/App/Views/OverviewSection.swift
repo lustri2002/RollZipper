@@ -21,9 +21,6 @@ struct OverviewSection: View {
             }
             .padding(24)
         }
-        .task {
-            if !model.photoJobsLoaded { await model.refreshPhotoJobs() }
-        }
     }
 
     private var savings: some View {
@@ -55,7 +52,7 @@ struct OverviewSection: View {
                 } else if model.photoScanComplete {
                     Text("Video estimate. Photo sizes are unavailable.")
                 } else {
-                    Text("Video estimate. Scan Photos to include photo savings.")
+                    Text("Video estimate. Photo analysis is unavailable.")
                 }
             } else {
                 Text("Analyze media to estimate recoverable space.")
@@ -103,6 +100,8 @@ struct OverviewSection: View {
                     Text("Original file sizes estimated for \(photos.estimate.estimatedSourceCount) photos.")
                         .font(.caption)
                 }
+            } else if let error = model.photoScanError {
+                Text("Photo analysis failed: \(error)")
             } else {
                 Text("Scan JPEG and PNG originals to estimate photo savings.")
             }
@@ -112,11 +111,12 @@ struct OverviewSection: View {
                     Label("Choose Photos", systemImage: "arrow.right")
                 }
                 .glassButton()
-            } else if model.isPhotoBusy, model.photoProgress == nil {
+            } else if model.inlineScanStage == .photos || (model.isPhotoBusy && model.photoProgress == nil) {
                 ProgressView("Working with Photos").controlSize(.small)
             } else {
                 Button { Task { await model.scanPhotos() } } label: {
-                    Label("Scan Photos", systemImage: "arrow.clockwise")
+                    Label(model.photoScanError == nil ? "Scan Photos" : "Retry Photo Analysis",
+                          systemImage: "arrow.clockwise")
                 }
                 .glassButton(prominent: true)
                 .disabled(!model.canUsePhotos)

@@ -26,10 +26,10 @@ struct PermissionCard: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         WelcomeCard {
-            Text("Free up iCloud space by compressing your videos").font(.title.bold()).multilineTextAlignment(.center)
+            Text("Free up iCloud space by compressing photos and videos").font(.title.bold()).multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 8) {
-                Label("Date, time, time zone, location and albums stay exactly the same.", systemImage: "checkmark.seal")
-                Label("Everything happens on your Mac: no video leaves your computer.", systemImage: "lock.shield")
+                Label("Choose which photos and videos to compress.", systemImage: "checkmark.seal")
+                Label("The analysis reads file details without downloading originals.", systemImage: "lock.shield")
                 Label("Originals go to \"Recently Deleted\" only after verification.", systemImage: "arrow.uturn.backward.circle")
             }
             .font(.callout)
@@ -56,11 +56,35 @@ struct DeniedCard: View {
 }
 
 struct FirstScanCard: View {
-    let progress: Double
+    let stage: AppModel.ScanStage
     var body: some View {
         WelcomeCard {
-            ProgressView(value: progress).tint(Palette.gold).frame(width: 320)
-            Text("Scanning the library… \(Int(progress * 100))%").foregroundStyle(.secondary)
+            Text("Analyzing the library").font(.title2.bold())
+            LibraryScanStatus(stage: stage, progressWidth: 200)
+        }
+    }
+}
+
+struct LibraryScanStatus: View {
+    let stage: AppModel.ScanStage
+    let progressWidth: CGFloat
+
+    var body: some View {
+        switch stage {
+        case .videos(let progress):
+            HStack(spacing: 8) {
+                ProgressView(value: progress)
+                    .tint(Palette.gold)
+                    .frame(width: progressWidth)
+                Text("Analyzing videos… \(Int(progress * 100))%")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        case .photos:
+            ProgressView("Analyzing JPEG and PNG photos…")
+                .progressViewStyle(.circular)
+                .controlSize(.small)
+                .foregroundStyle(.secondary)
         }
     }
 }

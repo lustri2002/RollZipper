@@ -17,7 +17,8 @@ struct PhotoCompressionSection: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeader("Photos", subtitle: "JPEG and PNG → HEIC") {
                 Button { Task { await model.scanPhotos() } } label: {
-                    Label("Scan Photos", systemImage: "arrow.clockwise")
+                    Label(model.photoScanError == nil ? "Scan Photos" : "Retry Photo Analysis",
+                          systemImage: "arrow.clockwise")
                 }
                 .glassButton()
                 .disabled(!model.canUsePhotos)
@@ -32,16 +33,17 @@ struct PhotoCompressionSection: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task {
-            if !model.photoScanComplete { await model.scanPhotos() }
-        }
     }
 
     @ViewBuilder
     private var candidates: some View {
         let photos = available
         if !model.photoScanComplete {
-            Text("Scan Photos to find JPEG and PNG originals.").foregroundStyle(.secondary)
+            if let error = model.photoScanError {
+                Text("Photo analysis failed: \(error)").foregroundStyle(.secondary)
+            } else {
+                Text("Scan Photos to find JPEG and PNG originals.").foregroundStyle(.secondary)
+            }
             Spacer()
         } else if photos.isEmpty {
             ContentUnavailableView("No photos available to compress.", systemImage: "photo.on.rectangle")

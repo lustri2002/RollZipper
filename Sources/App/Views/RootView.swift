@@ -7,7 +7,7 @@ struct RootView: View {
         switch model.phase {
         case .needsPermission: PermissionCard()
         case .denied: DeniedCard()
-        case .scanning(let p) where model.isFirstScan: FirstScanCard(progress: p)
+        case .scanning(let stage) where model.isFirstScan: FirstScanCard(stage: stage)
         default: MainSplitView()
         }
     }
@@ -36,14 +36,11 @@ struct MainSplitView: View {
         .toolbar {
             if model.navigation.area == .video { videoToolbar }
             if model.navigation.area == .overview {
-                ToolbarItem(placement: .primaryAction) { rescanButton("Rescan Videos") }
+                ToolbarItem(placement: .primaryAction) { rescanButton }
             }
-            if let progress = model.inlineScanProgress {
+            if let stage = model.inlineScanStage {
                 ToolbarItem(placement: .status) {
-                    HStack(spacing: 6) {
-                        ProgressView(value: progress).tint(Palette.gold).frame(width: 110)
-                        Text("Scanning \(Int(progress * 100))%").font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    }
+                    LibraryScanStatus(stage: stage, progressWidth: 100).font(.caption)
                 }
             }
         }
@@ -67,7 +64,7 @@ struct MainSplitView: View {
             .help("Quality of the compressed copies. Balanced is recommended.")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            rescanButton("Rescan")
+            rescanButton
             Button { showCompress = true } label: { Label("Compress…", systemImage: "arrow.down.right.and.arrow.up.left") }
                 .labelStyle(.titleAndIcon)
                 .glassButton(prominent: true)
@@ -75,10 +72,10 @@ struct MainSplitView: View {
         }
     }
 
-    private func rescanButton(_ title: LocalizedStringKey) -> some View {
-        Button { Task { await model.scan() } } label: { Label(title, systemImage: "arrow.clockwise") }
+    private var rescanButton: some View {
+        Button { Task { await model.scan() } } label: { Label("Rescan", systemImage: "arrow.clockwise") }
             .disabled(!model.canRescan)
-            .help("Scan the video library again")
+            .help("Analyze photos and videos again")
     }
 
     @ViewBuilder
