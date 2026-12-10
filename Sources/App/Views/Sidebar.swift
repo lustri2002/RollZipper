@@ -4,38 +4,38 @@ struct Sidebar: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        List(selection: Binding<SidebarSection?>(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
-            Section("Library") {
-                row("Overview", "square.grid.2x2", .overview)
-                row("To Compress", "arrow.down.right.and.arrow.up.left", .toCompress, count: model.summary?.eligibleCount)
-                row("Photo Compression", "photo.on.rectangle.angled", .photos)
-                row("Excluded", "nosign", .excluded, count: model.summary.map { $0.skipped.values.reduce(0, +) })
-            }
-            Section("Jobs") {
-                row("Test", "testtube.2", .test, count: model.lastTestJobs.filter(\.state.isCompressed).count)
-                if model.isWorking {
-                    let p = model.progress
-                    Label("In Progress", systemImage: model.isRunning ? "gearshape.2" : "pause.circle")
-                        .badge(Text(verbatim: "\(p.done)/\(p.total)").monospacedDigit())
-                        .tag(SidebarSection.running)
-                }
-                row("Completed", "checkmark.circle", .completed,
-                    count: model.jobs.filter { $0.state == .verified || $0.state == .originalDeleted }.count)
-                row("Originals to Review", "rectangle.stack.badge.person.crop", .review, count: model.reviewAlbumCount)
-                if !model.originalsToRecover.isEmpty || model.section == .recovery {
-                    row("Originals to Recover", "exclamationmark.triangle", .recovery, count: model.originalsToRecover.count)
-                }
-            }
+        List(selection: Binding<AppNavigation.Area?>(get: { model.navigation.area }, set: select)) {
+            Label("Overview", systemImage: "square.grid.2x2")
+                .tag(AppNavigation.Area.overview)
+            Label("Videos", systemImage: "film")
+                .badge(model.summary?.eligibleCount ?? 0)
+                .tag(AppNavigation.Area.video)
+            Label("Photos", systemImage: "photo.on.rectangle")
+                .badge(model.selectedPhotoIDs.count)
+                .tag(AppNavigation.Area.photos)
+            activityRow
         }
         .listStyle(.sidebar)
     }
 
+    private func select(_ area: AppNavigation.Area?) {
+        guard let area else { return }
+        model.navigation.area = area
+    }
+
     @ViewBuilder
-    private func row(_ title: LocalizedStringKey, _ icon: String, _ section: SidebarSection, count: Int? = nil) -> some View {
-        if let count, count > 0 {
-            Label(title, systemImage: icon).badge(count).tag(section)
+    private var activityRow: some View {
+        let label = Label("Activity", systemImage: "clock")
+        if let progress = model.photoProgress {
+            label.badge(Text(verbatim: "\(progress.done)/\(progress.total)").monospacedDigit())
+                .tag(AppNavigation.Area.activity)
+        } else if model.isWorking {
+            let progress = model.progress
+            label.badge(Text(verbatim: "\(progress.done)/\(progress.total)").monospacedDigit())
+                .tag(AppNavigation.Area.activity)
         } else {
-            Label(title, systemImage: icon).tag(section)
+            label.badge(model.originalsToRecover.count)
+                .tag(AppNavigation.Area.activity)
         }
     }
 }

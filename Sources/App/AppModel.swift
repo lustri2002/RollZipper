@@ -3,11 +3,6 @@ import Foundation
 import Photos
 import SwiftUI
 
-/// Item selected in the sidebar: it only decides what is being looked at, not what is possible (`phase` decides that).
-enum SidebarSection: Hashable, CaseIterable {
-    case overview, toCompress, excluded, photos, test, running, completed, review, recovery
-}
-
 /// App state and orchestration of the flow's steps (SPEC §5).
 @MainActor
 final class AppModel: ObservableObject {
@@ -38,7 +33,7 @@ final class AppModel: ObservableObject {
     @Published var jobs: [Job] = [] {
         didSet { updateOriginalsToRecover(); updateLastTest(); updateBatchCache(); updateCompleted(); applyRememberedSkips() }
     }
-    @Published var section: SidebarSection = .overview
+    @Published var navigation = AppNavigation()
     /// Videos of the last local test run whose files are still in the folder (skipped and failed ones included).
     @Published private(set) var lastTestJobs: [Job] = []
     /// Originals in the review album, counted at the end of every analysis.
@@ -64,6 +59,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var photoLibrary = PhotoLibraryIndex([])
     @Published var selectedPhotoIDs = Set<String>()
     @Published private(set) var photoJobs: [PhotoJob] = []
+    @Published private(set) var photoJobsLoaded = false
     @Published private(set) var photoScanComplete = false
     @Published private(set) var photoReview: PhotoReview?
     @Published private(set) var isPhotoBusy = false
@@ -138,7 +134,6 @@ final class AppModel: ObservableObject {
         resumable = await store.resumableBatch()
         reviewAlbumCount = OriginalsCleaner.reviewAlbumCount()
         phase = .ready
-        if section == .running, !isWorking { section = .overview }
         // development: `--autotest` starts the test run after the first analysis (no deletion)
         if CommandLine.arguments.contains("--autotest"), !autotestStarted {
             autotestStarted = true
@@ -256,13 +251,13 @@ final class AppModel: ObservableObject {
         guard phase == .ready || isPaused, !cleaning, !isPhotoBusy else { return }
         let previous = phase
         phase = .running(isTest: false)   // reserved before the first await: a second click does nothing
-        section = .running
+        navigation.showActivity(.running)
         var s: PipelineSettings?
         if let r = resumable { s = r }
         else if let b = currentBatch { s = await store.settings(batch: b) }
         guard let s else {
             message = String(localized: "Settings of the interrupted job not found."); phase = previous
-            if !isWorking { section = .overview }
+            if !isWorking { navigation.area = .overview }
             return
         }
         resumable = nil
@@ -276,7 +271,7 @@ final class AppModel: ObservableObject {
     private func start(_ items: [VideoCandidate], isTest: Bool) async {
         // the phase changes before the first await: a second click does not start a second job
         phase = .running(isTest: isTest)
-        section = .running
+        navigation.showActivity(.running)
         pauseRequested = false
         // the test folder is checked before the batch is recorded: a user folder with the same name
         // is not emptied, and the test run does not start
@@ -284,7 +279,7 @@ final class AppModel: ObservableObject {
             do { try CompressionPipeline.checkNewLocalTestFolder() } catch {
                 message = error.localizedDescription
                 phase = .ready
-                section = .overview
+                navigation.area = .overview
                 return
             }
         }
@@ -297,7 +292,7 @@ final class AppModel: ObservableObject {
         } catch {
             message = String(localized: "Can't write the job log: \(error.localizedDescription)")
             phase = .ready
-            section = .overview
+            navigation.area = .overview
             return
         }
         resumable = nil
@@ -306,7 +301,7 @@ final class AppModel: ObservableObject {
             message = isTest ? String(localized: "All the videos chosen for the test are already compressed.")
                 : String(localized: "No videos to compress: they are all compressed already.")
             phase = .ready
-            section = .overview
+            navigation.area = .overview
             return
         }
         // new local test run: the folder is emptied, so only the last test run remains
@@ -317,7 +312,7 @@ final class AppModel: ObservableObject {
                 message = String(localized: "Couldn't empty the test folder: \(error.localizedDescription)")
                 resumable = await store.resumableBatch()
                 phase = .ready
-                section = .overview
+                navigation.area = .overview
                 return
             }
         }
@@ -350,7 +345,7 @@ final class AppModel: ObservableObject {
         }
         phase = .finished(isTest: isTest)
         // the result is shown already during the deletion confirmation (not "In Progress" once the job is over)
-        section = isTest ? .test : .completed
+        navigation.showActivity(isTest ? .test : .videoResults)
         // automatic deletion: a single system confirmation for the whole batch (FR-15)
         if !isTest, s.deleteMode == .automatic, !jobs.filter({ $0.batch == batch && $0.state == .verified }).isEmpty {
             await deleteOriginals(batch: batch)
@@ -471,6 +466,7 @@ final class AppModel: ObservableObject {
         defer { isPhotoBusy = false }
         do {
             photoJobs = try await photoCompression.jobs()
+            photoJobsLoaded = true
             photoLibrary = try await photoCompression.libraryIndex()
             selectedPhotoIDs.formIntersection(photoLibrary.bySize.map(\.id))
             photoScanComplete = true
@@ -482,12 +478,20 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func refreshPhotoJobs() async {
+        defer { photoJobsLoaded = true }
+        do { photoJobs = try await photoCompression.jobs() }
+        catch { message = error.localizedDescription }
+    }
+
     func compressPhotos(_ selected: [PhotoCandidate]) async {
         guard canUsePhotos, !selected.isEmpty else { return }
+        selectedPhotoIDs.subtract(selected.map(\.id))
         isPhotoBusy = true
         photoStopRequested = false
         photoReview = nil
         photoProgress = (0, selected.count)
+        navigation.showActivity(.running)
         let run = UUID()
         photoRunID = run
         defer {
@@ -496,6 +500,7 @@ final class AppModel: ObservableObject {
             photoProgress = nil
             photoStopRequested = false
             isPhotoBusy = false
+            navigation.finishPhotoRun()
         }
         let engine = photoCompression
         let task = Task {
@@ -514,8 +519,7 @@ final class AppModel: ObservableObject {
         } catch {
             message = error.localizedDescription
         }
-        do { photoJobs = try await engine.jobs() }
-        catch { message = error.localizedDescription }
+        await refreshPhotoJobs()
     }
 
     func stopPhotoCompression() {

@@ -27,14 +27,25 @@ struct MainSplitView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
         } detail: {
             VStack(spacing: 0) {
-                SectionDetail(section: model.section)
+                SectionDetail(area: model.navigation.area)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 bottomBanners(recoveryIDs: recoveryIDs)
             }
             .background(Palette.background.ignoresSafeArea())
         }
         .toolbar {
-            if model.section != .photos { toolbar }
+            if model.navigation.area == .video { videoToolbar }
+            if model.navigation.area == .overview {
+                ToolbarItem(placement: .primaryAction) { rescanButton }
+            }
+            if let progress = model.inlineScanProgress {
+                ToolbarItem(placement: .status) {
+                    HStack(spacing: 6) {
+                        ProgressView(value: progress).tint(Palette.gold).frame(width: 110)
+                        Text("Scanning \(Int(progress * 100))%").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+            }
         }
         .sheet(isPresented: $showCompress) { CompressSheet() }
         .onChange(of: recoveryIDs) { _, ids in
@@ -44,7 +55,7 @@ struct MainSplitView: View {
     }
 
     @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
+    private var videoToolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             Picker("Quality", selection: $model.settings.preset) {
                 Text("Balanced").tag(QualityPreset.balanced)
@@ -55,30 +66,8 @@ struct MainSplitView: View {
             .disabled(!model.canStart)
             .help("Quality of the compressed copies. Balanced is recommended.")
         }
-        if let p = model.inlineScanProgress {
-            ToolbarItem(placement: .status) {
-                HStack(spacing: 6) {
-                    ProgressView(value: p).tint(Palette.gold).frame(width: 110)
-                    Text("Scanning \(Int(p * 100))%").font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
-            }
-        }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { Task { await model.scan() } } label: { Label("Rescan", systemImage: "arrow.clockwise") }
-                .disabled(!model.canRescan)
-                .help("Scan the library again")
-            if model.isRunning {
-                Button { Task { await model.pause() } } label: { Label("Pause", systemImage: "pause.fill") }
-            } else if model.isWorking {
-                Button { Task { await model.resume() } } label: { Label("Resume", systemImage: "play.fill") }
-                    .disabled(model.cleaning)
-            }
-            Button { Task { await model.startTest() } } label: { Label("Test", systemImage: "testtube.2") }
-                .labelStyle(.titleAndIcon)
-                .disabled(!model.canStart)
-                .help(AppModel.localTests
-                      ? "Compresses a few representative videos into the \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" folder in Movies: nothing goes into Photos or iCloud."
-                      : "Compresses a few representative videos into the album \"\(AppModel.testAlbumDisplayTitle)\", without deleting anything.")
+            rescanButton
             Button { showCompress = true } label: { Label("Compress…", systemImage: "arrow.down.right.and.arrow.up.left") }
                 .labelStyle(.titleAndIcon)
                 .glassButton(prominent: true)
@@ -86,9 +75,15 @@ struct MainSplitView: View {
         }
     }
 
+    private var rescanButton: some View {
+        Button { Task { await model.scan() } } label: { Label("Rescan", systemImage: "arrow.clockwise") }
+            .disabled(!model.canRescan)
+            .help("Scan the library again")
+    }
+
     @ViewBuilder
     private func bottomBanners(recoveryIDs: Set<String>) -> some View {
-        let showRecovery = model.section != .recovery && !recoveryIDs.isSubset(of: dismissedRecoveryIDs)
+        let showRecovery = !model.navigation.isShowingRecovery && !recoveryIDs.isSubset(of: dismissedRecoveryIDs)
         VStack(spacing: 8) {
             if let u = model.update {
                 BannerBar(systemImage: "arrow.down.circle", text: String(localized: "Version \(u.version) is available."),
@@ -100,7 +95,7 @@ struct MainSplitView: View {
             if showRecovery {
                 BannerBar(systemImage: "exclamationmark.triangle.fill",
                           text: String(localized: "\(recoveryIDs.count) originals to recover. Don’t empty “Recently Deleted”."),
-                          actions: [("Details", { model.section = .recovery }),
+                          actions: [("Details", { model.navigation.showActivity(.recovery) }),
                                     ("Close", { dismissedRecoveryIDs = recoveryIDs })],
                           tint: .orange)
             }
@@ -110,21 +105,16 @@ struct MainSplitView: View {
     }
 }
 
-/// Content of the section chosen in the sidebar.
+/// Content of the area chosen in the sidebar.
 struct SectionDetail: View {
-    let section: SidebarSection
+    let area: AppNavigation.Area
 
     var body: some View {
-        switch section {
+        switch area {
         case .overview: OverviewSection()
-        case .toCompress: ToCompressSection()
-        case .excluded: ExcludedSection()
+        case .video: VideoSection()
         case .photos: PhotoCompressionSection()
-        case .test: TestSection()
-        case .running: RunningSection()
-        case .completed: CompletedSection()
-        case .review: ReviewSection()
-        case .recovery: RecoverySection()
+        case .activity: ActivitySection()
         }
     }
 }
@@ -133,16 +123,21 @@ struct SectionDetail: View {
 struct SectionHeader<Trailing: View>: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
+    var font: Font
     @ViewBuilder var trailing: () -> Trailing
 
-    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }) {
-        self.title = title; self.subtitle = subtitle; self.trailing = trailing
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, font: Font = .largeTitle,
+         @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }) {
+        self.title = title
+        self.subtitle = subtitle
+        self.font = font
+        self.trailing = trailing
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.largeTitle.bold())
+                Text(title).font(font.bold())
                 if let subtitle { Text(subtitle).foregroundStyle(.secondary) }
             }
             Spacer()

@@ -8,7 +8,14 @@ struct OverviewSection: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                SectionHeader("Overview")
+                SectionHeader("Overview") {
+                    HStack {
+                        Button { model.navigation.area = .video } label: { Label("Videos", systemImage: "film") }
+                            .glassButton()
+                        Button { model.navigation.area = .photos } label: { Label("Photos", systemImage: "photo.on.rectangle") }
+                            .glassButton()
+                    }
+                }
                 if let r = model.resumable {
                     HStack {
                         Image(systemName: "pause.circle").font(.title2).foregroundStyle(Palette.gold)
@@ -66,31 +73,64 @@ struct OverviewSection: View {
     }
 }
 
-struct ToCompressSection: View {
+struct VideoSection: View {
     @EnvironmentObject var model: AppModel
     @State private var byDate = false
 
     var body: some View {
+        VStack(spacing: 16) {
+            SectionHeader("Videos") {
+                Picker("Video view", selection: $model.navigation.videoPage) {
+                    Text("To Compress").tag(AppNavigation.VideoPage.toCompress)
+                    Text("Excluded").tag(AppNavigation.VideoPage.excluded)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+
+            switch model.navigation.videoPage {
+            case .toCompress: compressibleVideos
+            case .excluded: ExcludedSection()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var compressibleVideos: some View {
         let items = byDate ? model.eligibleByDate : model.eligibleBySize
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("To Compress",
-                              subtitle: model.summary.map { s -> LocalizedStringKey in "Videos: \(s.eligibleCount) · \(s.eligibleBytes.bytes) → about \((s.eligibleBytes - s.estimatedSavings).bytes)" }) {
+                HStack {
+                    if let s = model.summary {
+                        Text("Videos: \(s.eligibleCount) · \(s.eligibleBytes.bytes) → about \((s.eligibleBytes - s.estimatedSavings).bytes)")
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
                     Picker("Sort", selection: $byDate) {
                         Text("By Size").tag(false)
                         Text("By Date").tag(true)
                     }
-                    .pickerStyle(.segmented).fixedSize()
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
                 }
-                VideoGrid(items) { c in
-                    VStack(alignment: .leading, spacing: 3) {
-                        VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
-                        Text(verbatim: c.fileSize.bytes).font(.caption.weight(.semibold))
-                        Text("saves ~\(c.estimatedSavings.bytes)").font(.caption2).foregroundStyle(Palette.crimson)
+                if items.isEmpty {
+                    ContentUnavailableView("No videos available to compress.", systemImage: "film")
+                } else {
+                    VideoGrid(items) { c in
+                        VStack(alignment: .leading, spacing: 3) {
+                            VideoThumbnail(id: c.localIdentifier, duration: c.durationSeconds)
+                            Text(verbatim: c.fileSize.bytes).font(.caption.weight(.semibold))
+                            Text("saves ~\(c.estimatedSavings.bytes)").font(.caption2).foregroundStyle(Palette.crimson)
+                        }
                     }
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
     }
 }
@@ -102,7 +142,7 @@ struct ExcludedSection: View {
         ScrollView {
             // VStack, not LazyVStack: a lazy grid inside a lazy stack is not drawn when scrolling to the bottom
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Excluded", subtitle: "Videos the app doesn't compress, and why.")
+                Text("Videos the app doesn't compress, and why.").foregroundStyle(.secondary)
                 ForEach(model.excludedByReason, id: \.reason) { group in
                     Text(verbatim: "\(group.reason.displayLabel) · \(group.videos.count)").font(.title3.bold()).padding(.top, 6)
                     VideoGrid(group.videos) { c in
@@ -114,7 +154,8 @@ struct ExcludedSection: View {
                     }
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
     }
 }

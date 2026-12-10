@@ -483,22 +483,6 @@
         }
       }
     },
-    "Completed" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completed"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completati"
-          }
-        }
-      }
-    },
     "Compress" : {
       "localizations" : {
         "en" : {
@@ -967,22 +951,6 @@
         }
       }
     },
-    "Jobs" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jobs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lavori"
-          }
-        }
-      }
-    },
     "Largest videos" : {
       "localizations" : {
         "en" : {
@@ -995,22 +963,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "I video più pesanti"
-          }
-        }
-      }
-    },
-    "Library" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Library"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libreria"
           }
         }
       }
@@ -1955,22 +1907,6 @@
         }
       }
     },
-    "The test compresses a few representative videos and saves them in the \"%@\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test. Click \"Test\" in the toolbar." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The test compresses a few representative videos and saves them in the \"%@\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test. Click \"Test\" in the toolbar."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La prova comprime pochi video rappresentativi e li salva nella cartella \"%@\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova. Premi \"Prova\" nella barra in alto."
-          }
-        }
-      }
-    },
     "This video is no longer in the test: the test folder is emptied at every new test." : {
       "localizations" : {
         "en" : {
@@ -2819,22 +2755,6 @@
         }
       }
     },
-    "Photo Compression" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo Compression"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compressione foto"
-          }
-        }
-      }
-    },
     "JPEG and PNG → HEIC" : {
       "localizations" : {
         "en" : {
@@ -2863,54 +2783,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Analizza foto"
-          }
-        }
-      }
-    },
-    "Photo compression view" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo compression view"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vista compressione foto"
-          }
-        }
-      }
-    },
-    "Choose Photos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Photos"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seleziona foto"
-          }
-        }
-      }
-    },
-    "Results" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Results"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risultati"
           }
         }
       }
@@ -3527,6 +3399,246 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stima del risparmio non disponibile per questa selezione."
+          }
+        }
+      }
+    },
+    "Videos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        }
+      }
+    },
+    "Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        }
+      }
+    },
+    "Activity" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attività"
+          }
+        }
+      }
+    },
+    "Video view" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video view"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista video"
+          }
+        }
+      }
+    },
+    "Activity view" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity view"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista attività"
+          }
+        }
+      }
+    },
+    "Video Results" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Results"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risultati video"
+          }
+        }
+      }
+    },
+    "Photo Results" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Results"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risultati foto"
+          }
+        }
+      }
+    },
+    "Review" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da rivedere"
+          }
+        }
+      }
+    },
+    "Recovery" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovery"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recupero"
+          }
+        }
+      }
+    },
+    "Compressing Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressing Photos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressione foto in corso"
+          }
+        }
+      }
+    },
+    "No compression jobs in progress." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No compression jobs in progress."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun lavoro di compressione in corso."
+          }
+        }
+      }
+    },
+    "No videos available to compress." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No videos available to compress."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun video disponibile da comprimere."
+          }
+        }
+      }
+    },
+    "Start Test" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Test"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esegui prova"
+          }
+        }
+      }
+    },
+    "%lld photos verified at import" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld photos verified at import"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld foto verificate all’importazione"
+          }
+        }
+      }
+    },
+    "The test compresses a few representative videos and saves them in the \"%@\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test compresses a few representative videos and saves them in the \"%@\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La prova comprime pochi video rappresentativi e li salva nella cartella \"%@\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova."
           }
         }
       }

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PhotoCompressionSection: View {
     @EnvironmentObject private var model: AppModel
-    @State private var showingResults = false
     @State private var byDate = false
     @State private var search = ""
 
@@ -16,7 +15,7 @@ struct PhotoCompressionSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SectionHeader("Photo Compression", subtitle: "JPEG and PNG → HEIC") {
+            SectionHeader("Photos", subtitle: "JPEG and PNG → HEIC") {
                 Button { Task { await model.scanPhotos() } } label: {
                     Label("Scan Photos", systemImage: "arrow.clockwise")
                 }
@@ -24,34 +23,12 @@ struct PhotoCompressionSection: View {
                 .disabled(!model.canUsePhotos)
             }
 
-            Picker("Photo compression view", selection: $showingResults) {
-                Text("Choose Photos").tag(false)
-                Text("Results").tag(true)
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .fixedSize()
-
-            if let progress = model.photoProgress {
-                HStack(spacing: 12) {
-                    ProgressView(value: Double(progress.done), total: Double(max(1, progress.total)))
-                        .tint(Palette.gold)
-                    Text("Photos processed: \(progress.done) of \(progress.total)")
-                        .monospacedDigit()
-                        .font(.callout)
-                    Button(model.photoStopRequested ? "Stopping…" : "Stop") { model.stopPhotoCompression() }
-                        .glassButton()
-                        .disabled(model.photoStopRequested)
-                }
-                .padding(12)
-                .glassSurface()
-            } else if model.isPhotoBusy {
+            if model.isPhotoBusy, model.photoProgress == nil {
                 ProgressView().controlSize(.small)
                     .accessibilityLabel("Working with Photos")
             }
 
-            if showingResults { results }
-            else { candidates }
+            candidates
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -102,7 +79,7 @@ struct PhotoCompressionSection: View {
 
                 Spacer(minLength: 4)
 
-                Button { compress(selected) } label: {
+                Button { Task { await model.compressPhotos(selected) } } label: {
                     Label("Compress Selected Photos", systemImage: "arrow.down.right.and.arrow.up.left")
                 }
                 .glassButton(prominent: true)
@@ -174,89 +151,6 @@ struct PhotoCompressionSection: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func compress(_ batch: [PhotoCandidate]) {
-        model.selectedPhotoIDs.subtract(batch.map(\.id))
-        showingResults = true
-        Task { await model.compressPhotos(batch) }
-    }
-
-    private var results: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if model.photoJobs.isEmpty {
-                if model.photoProgress == nil {
-                    ContentUnavailableView("No photo compression results yet.", systemImage: "photo.badge.checkmark")
-                } else {
-                    Spacer()
-                }
-            } else {
-                let ready = readyToReview
-                let eligible = model.photoReview.map { review in ready.filter { review.originalIDs.contains($0.id) } }
-                let saved = (eligible ?? ready).compactMap(\.file).reduce(Int64(0)) { $0 + $1.originalBytes - $1.copyBytes }
-                let pendingIDs = Set(model.photoJobs.filter { [.queued, .prepared, .imported].contains($0.status) }.map(\.id))
-                let pending = available.filter { pendingIDs.contains($0.id) }
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        if let eligible {
-                            Text("Potential savings: \(saved.bytes)").monospacedDigit()
-                            Text("\(eligible.count) originals eligible for review").font(.caption).foregroundStyle(.secondary)
-                        } else {
-                            Text("Potential savings at verification: \(saved.bytes)").monospacedDigit()
-                        }
-                    }
-                    Spacer()
-                    if !pending.isEmpty {
-                        Button("Resume Pending Photos") { compress(pending) }.glassButton()
-                            .disabled(!model.canUsePhotos)
-                    }
-                    Button { Task { await model.reviewPhotoOriginals() } } label: {
-                        Label("Review Originals in Photos", systemImage: "rectangle.stack.badge.person.crop")
-                    }
-                    .glassButton(prominent: true)
-                    .disabled(ready.isEmpty || !model.canUsePhotos)
-                }
-
-                Text("Check the original and the HEIC copy before removing anything in Photos. Titles, captions, keywords and People added only in Photos may need to be restored manually.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-
-                ScrollView {
-                    VideoGrid(model.photoJobs) { job in
-                        resultTile(job)
-                    }
-                }
-            }
-        }
-    }
-
-    private func resultTile(_ job: PhotoJob) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                VideoThumbnail(id: job.id, placeholder: "photo")
-                    .accessibilityLabel("Original photo")
-                if job.status == .verified, let copy = job.copyID {
-                    VideoThumbnail(id: copy, placeholder: "photo")
-                        .accessibilityLabel("HEIC copy")
-                }
-            }
-            Text(verbatim: job.candidate.filename)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-                .truncationMode(.middle)
-            if let file = job.file {
-                Text("\(file.originalBytes.bytes) → \(file.copyBytes.bytes)")
-                    .font(.caption.monospacedDigit())
-            }
-            if job.status == .verified, let review = model.photoReview, !review.originalIDs.contains(job.id) {
-                Text("No longer eligible for review").font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text(verbatim: job.status.label).font(.caption).foregroundStyle(.secondary)
-            }
-            if let reason = job.message {
-                Text(verbatim: reason).foregroundStyle(.secondary).font(.caption)
-            }
-        }
-        .padding(.bottom, 8)
-    }
 }
 
 private struct PhotoSavingsSummary: View {

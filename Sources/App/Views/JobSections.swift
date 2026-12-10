@@ -74,7 +74,7 @@ struct RunningSection: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SectionHeader(model.isRunning ? "In Progress" : "Paused",
-                              subtitle: "\(p.done) of \(p.total) · saved so far \(p.savedBytes.bytes)") {
+                              subtitle: "\(p.done) of \(p.total) · saved so far \(p.savedBytes.bytes)", font: .title2) {
                     if model.isRunning {
                         Button { Task { await model.pause() } } label: { Label("Pause", systemImage: "pause.fill") }.glassButton()
                     } else if model.isWorking {
@@ -94,7 +94,8 @@ struct RunningSection: View {
                      : "\(items.filter { $0.state == .pending }.count) videos still to process. No original has been deleted.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
     }
 }
@@ -110,13 +111,25 @@ struct TestSection: View {
         let p = BatchProgress(jobs: items)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Test", subtitle: items.isEmpty ? nil : LocalizedStringKey("Videos compressed: \(p.compressed) · saved \(p.savedBytes.bytes)")) {
-                    Button { NSWorkspace.shared.open(model.lastTestFolder) } label: { Label("Show in Finder", systemImage: "folder") }
-                        .glassButton()
+                SectionHeader("Test", subtitle: items.isEmpty ? nil : LocalizedStringKey("Videos compressed: \(p.compressed) · saved \(p.savedBytes.bytes)"),
+                              font: .title2) {
+                    HStack {
+                        if !items.isEmpty {
+                            Button { NSWorkspace.shared.open(model.lastTestFolder) } label: {
+                                Label("Show in Finder", systemImage: "folder")
+                            }
+                            .glassButton()
+                        }
+                        Button { Task { await model.startTest() } } label: {
+                            Label("Start Test", systemImage: "testtube.2")
+                        }
+                        .glassButton(prominent: true)
+                        .disabled(!model.canStart)
+                    }
                 }
                 if items.isEmpty {
                     Text(AppModel.localTests
-                         ? "The test compresses a few representative videos and saves them in the \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test. Click \"Test\" in the toolbar."
+                         ? "The test compresses a few representative videos and saves them in the \"\(CompressionPipeline.currentLanguageTestFolder.lastPathComponent)\" folder in Movies, next to the originals: nothing goes into Photos or iCloud. The folder is emptied at every new test."
                          : "The test compresses a few representative videos and puts them in the album \"\(AppModel.testAlbumDisplayTitle)\", without deleting anything.")
                         .foregroundStyle(.secondary)
                 } else {
@@ -138,7 +151,8 @@ struct TestSection: View {
                     }
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
     }
 }
@@ -152,7 +166,9 @@ struct CompletedSection: View {
         let groups = model.completedGroups
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Completed", subtitle: groups.isEmpty ? LocalizedStringKey("No videos compressed in Photos yet.") : nil)
+                if groups.isEmpty {
+                    ContentUnavailableView("No videos compressed in Photos yet.", systemImage: "film")
+                }
                 if let n = model.lastDeletedCount, n > 0 {
                     // never an invitation to empty "Recently Deleted": it may hold the only copy of a video
                     VStack(alignment: .leading, spacing: 8) {
@@ -214,7 +230,8 @@ struct CompletedSection: View {
                 }
                 .padding(.top, 8)
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
     }
 }
@@ -227,13 +244,17 @@ struct ReviewSection: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Originals to Review")
+                SectionHeader("Originals to Review", font: .title2)
                 VStack(alignment: .leading, spacing: 10) {
+                    Text("Videos").font(.headline)
                     Text("Originals in the album \"\(OriginalsCleaner.reviewAlbumDisplayTitle)\": \(model.reviewAlbumCount)").font(.title3.bold())
                     if model.reviewAlbumCheckFailed {
                         Label("The last check of the album failed: don't delete its videos until another scan (\"Rescan\") succeeds.",
                               systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
+                        Button { Task { await model.scan() } } label: { Label("Rescan", systemImage: "arrow.clockwise") }
+                            .glassButton()
+                            .disabled(!model.canRescan)
                     }
                     Text("With \"Collect them in an album, I'll delete them myself\", the originals of the compressed and verified videos go into this album. Check the compressed copies in Photos, then delete the originals from the album whenever you like.")
                     SpaceWarning()
@@ -241,10 +262,30 @@ struct ReviewSection: View {
                         .glassButton(prominent: true)
                 }
                 .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassSurface()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Photos").font(.headline)
+                    if model.photoJobsLoaded {
+                        let count = model.photoJobs.filter { $0.status == .verified }.count
+                        Text("\(count) photos verified at import").monospacedDigit()
+                        Button { Task { await model.reviewPhotoOriginals() } } label: {
+                            Label("Review Originals in Photos", systemImage: "rectangle.stack.badge.person.crop")
+                        }
+                        .glassButton(prominent: true)
+                        .disabled(count == 0 || !model.canUsePhotos)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .glassSurface()
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
+        .task { await model.refreshPhotoJobs() }
     }
 }
 
@@ -257,7 +298,7 @@ struct RecoverySection: View {
         let jobs = model.originalsToRecover
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader("Originals to Recover")
+                SectionHeader("Originals to Recover", font: .title2)
                 if jobs.isEmpty {
                     Text("No originals to recover.").foregroundStyle(.secondary)
                 } else {
@@ -282,7 +323,8 @@ struct RecoverySection: View {
                         .textSelection(.enabled)
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

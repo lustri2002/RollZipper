@@ -18,9 +18,9 @@ In our tests the verified copies were **~79 % smaller** (1.97 GB → 0.41 GB on 
 
 ## Photo compression
 
-Use **Photo Compression** to select JPEG and PNG originals. The selection shows estimated savings and compares current and projected sizes. If Photos does not provide an original size, the estimate uses the file format and pixel dimensions. RollZipper makes HEIC copies and checks visual quality, dimensions, orientation, transparency, supported metadata and at least 15% savings. It rechecks each imported copy in Photos before offering its original for review.
+Open **Photos** to select JPEG and PNG originals. The selection shows estimated savings and compares current and projected sizes. If Photos does not provide an original size, the estimate uses the file format and pixel dimensions. RollZipper makes HEIC copies and checks visual quality, dimensions, orientation, transparency, supported metadata and at least 15% savings. It rechecks each imported copy in Photos before offering its original for review.
 
-**Review Originals in Photos** refreshes a separate album of photo originals that still have a verified copy. Inspect the copies in Photos before deciding whether to remove any originals. Photo compression keeps the originals in your library.
+In **Activity**, use **Photo Results** to see verified copies and **Review Originals in Photos** to refresh a separate album of photo originals that still have a verified copy. Inspect the copies in Photos before deciding whether to remove any originals. Photo compression keeps the originals in your library.
 
 ## Privacy
 
