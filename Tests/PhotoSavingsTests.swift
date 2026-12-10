@@ -57,6 +57,32 @@ final class PhotoSavingsTests: XCTestCase {
         XCTAssertEqual(index.byDate.map(\.id), ["b", "a", "c"])
     }
 
+    func testOverviewEstimatesOnlyPhotosThatStillNeedVerification() {
+        let scanned = photo("scanned", bytes: 4_000_000)
+        let verified = photo("verified", .png, bytes: 8_000_000)
+        let finished = PhotoJob(candidate: verified, status: .verified)
+
+        let summary = PhotoOverviewSummary(library: PhotoLibraryIndex([scanned, verified]), jobs: [finished])
+
+        XCTAssertEqual(summary.count, 1)
+        XCTAssertEqual(summary.estimate.originalBytes, 4_000_000)
+        XCTAssertEqual(summary.estimatedSavings, 1_200_000)
+    }
+
+    func testOverviewDistinguishesUnavailableEstimateFromZeroSavings() {
+        let unknown = photo("unknown", width: 0, height: 0)
+        let compact = photo("compact", bytes: 1_000_000)
+
+        let unavailable = PhotoOverviewSummary(library: PhotoLibraryIndex([unknown]), jobs: [])
+        let measured = PhotoOverviewSummary(library: PhotoLibraryIndex([unknown, compact]), jobs: [])
+        let empty = PhotoOverviewSummary(library: PhotoLibraryIndex([]), jobs: [])
+
+        XCTAssertNil(unavailable.estimatedSavings)
+        XCTAssertEqual(measured.estimatedSavings, 0)
+        XCTAssertEqual(measured.estimate.unmeasuredCount, 1)
+        XCTAssertEqual(empty.estimatedSavings, 0)
+    }
+
     func testOldRegistryCandidateDecodesWithoutTheNewMetadata() throws {
         let data = Data(#"{"id":"a","filename":"a.JPG","format":"JPEG","width":4000,"height":3000}"#.utf8)
         let candidate = try JSONDecoder().decode(PhotoCandidate.self, from: data)

@@ -36,7 +36,7 @@ struct MainSplitView: View {
         .toolbar {
             if model.navigation.area == .video { videoToolbar }
             if model.navigation.area == .overview {
-                ToolbarItem(placement: .primaryAction) { rescanButton }
+                ToolbarItem(placement: .primaryAction) { rescanButton("Rescan Videos") }
             }
             if let progress = model.inlineScanProgress {
                 ToolbarItem(placement: .status) {
@@ -67,7 +67,7 @@ struct MainSplitView: View {
             .help("Quality of the compressed copies. Balanced is recommended.")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            rescanButton
+            rescanButton("Rescan")
             Button { showCompress = true } label: { Label("Compress…", systemImage: "arrow.down.right.and.arrow.up.left") }
                 .labelStyle(.titleAndIcon)
                 .glassButton(prominent: true)
@@ -75,10 +75,10 @@ struct MainSplitView: View {
         }
     }
 
-    private var rescanButton: some View {
-        Button { Task { await model.scan() } } label: { Label("Rescan", systemImage: "arrow.clockwise") }
+    private func rescanButton(_ title: LocalizedStringKey) -> some View {
+        Button { Task { await model.scan() } } label: { Label(title, systemImage: "arrow.clockwise") }
             .disabled(!model.canRescan)
-            .help("Scan the library again")
+            .help("Scan the video library again")
     }
 
     @ViewBuilder

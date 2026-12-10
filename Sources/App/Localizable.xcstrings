@@ -951,22 +951,6 @@
         }
       }
     },
-    "Largest videos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Largest videos"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I video più pesanti"
-          }
-        }
-      }
-    },
     "Maximum" : {
       "localizations" : {
         "en" : {
@@ -1603,22 +1587,6 @@
         }
       }
     },
-    "Scan the library again" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan the library again"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Analizza di nuovo la libreria"
-          }
-        }
-      }
-    },
     "Scanning %lld%%" : {
       "localizations" : {
         "en" : {
@@ -2051,22 +2019,6 @@
         }
       }
     },
-    "Videos in the library" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos in the library"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video nella libreria"
-          }
-        }
-      }
-    },
     "Videos the app doesn't compress, and why." : {
       "localizations" : {
         "en" : {
@@ -2319,22 +2271,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "saltato"
-          }
-        }
-      }
-    },
-    "−%lld%% on the compressed videos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "−%lld%% on the compressed videos"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "−%lld %% sui video compressi"
           }
         }
       }
@@ -3639,6 +3575,326 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La prova comprime pochi video rappresentativi e li salva nella cartella \"%@\" in Filmati, accanto agli originali: niente entra in Foto né in iCloud. La cartella si svuota a ogni nuova prova."
+          }
+        }
+      }
+    },
+    "%@ → about %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → about %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → circa %@"
+          }
+        }
+      }
+    },
+    "Estimate for videos and scanned JPEG and PNG photos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimate for videos and scanned JPEG and PNG photos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stima per video e foto JPEG e PNG analizzate."
+          }
+        }
+      }
+    },
+    "Estimate for scanned JPEG and PNG photos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimate for scanned JPEG and PNG photos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stima per le foto JPEG e PNG analizzate."
+          }
+        }
+      }
+    },
+    "Video estimate. Photo sizes are unavailable." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video estimate. Photo sizes are unavailable."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stima video. Le dimensioni delle foto non sono disponibili."
+          }
+        }
+      }
+    },
+    "Video estimate. Scan Photos to include photo savings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video estimate. Scan Photos to include photo savings."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stima video. Analizza Foto per includere il risparmio delle immagini."
+          }
+        }
+      }
+    },
+    "Analyze media to estimate recoverable space." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyze media to estimate recoverable space."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizza la libreria per stimare lo spazio recuperabile."
+          }
+        }
+      }
+    },
+    "%lld videos in the library · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld videos in the library · %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld video nella libreria · %@"
+          }
+        }
+      }
+    },
+    "%lld videos to compress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld videos to compress"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld video da comprimere"
+          }
+        }
+      }
+    },
+    "Estimated savings: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated savings: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmio stimato: %@"
+          }
+        }
+      }
+    },
+    "View Videos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Videos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vedi video"
+          }
+        }
+      }
+    },
+    "%lld JPEG and PNG photos to compress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld JPEG and PNG photos to compress"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld foto JPEG e PNG da comprimere"
+          }
+        }
+      }
+    },
+    "Size unavailable for %lld photos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Size unavailable for %lld photos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dimensione non disponibile per %lld foto."
+          }
+        }
+      }
+    },
+    "Scan JPEG and PNG originals to estimate photo savings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan JPEG and PNG originals to estimate photo savings."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizza gli originali JPEG e PNG per stimare il risparmio."
+          }
+        }
+      }
+    },
+    "Choose Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Photos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli foto"
+          }
+        }
+      }
+    },
+    "Review Originals" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review Originals"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rivedi originali"
+          }
+        }
+      }
+    },
+    "Open Activity" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Activity"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Attività"
+          }
+        }
+      }
+    },
+    "Video job in progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video job in progress"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lavoro video in corso"
+          }
+        }
+      }
+    },
+    "No video analysis yet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No video analysis yet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi dei video in attesa."
+          }
+        }
+      }
+    },
+    "Rescan Videos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rescan Videos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rianalizza video"
+          }
+        }
+      }
+    },
+    "Scan the video library again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the video library again"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizza di nuovo i video della libreria"
           }
         }
       }

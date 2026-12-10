@@ -56,9 +56,10 @@ final class AppModel: ObservableObject {
     private var pauseRequested = false
     private var scanning = false
 
-    @Published private(set) var photoLibrary = PhotoLibraryIndex([])
+    @Published private(set) var photoLibrary = PhotoLibraryIndex([]) { didSet { updatePhotoOverview() } }
     @Published var selectedPhotoIDs = Set<String>()
-    @Published private(set) var photoJobs: [PhotoJob] = []
+    @Published private(set) var photoJobs: [PhotoJob] = [] { didSet { updatePhotoOverview() } }
+    private(set) var photoOverview = PhotoOverviewSummary(library: PhotoLibraryIndex([]), jobs: [])
     @Published private(set) var photoJobsLoaded = false
     @Published private(set) var photoScanComplete = false
     @Published private(set) var photoReview: PhotoReview?
@@ -162,7 +163,6 @@ final class AppModel: ObservableObject {
     private var appliedSkips: [String: SkipReason] = [:]
 
     var eligible: [VideoCandidate] { candidates.filter(\.isEligible) }
-    var topVideos: [VideoCandidate] { Array(eligibleBySize.prefix(15)) }
 
     // MARK: - window state
 
@@ -451,6 +451,10 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Photo compression
+
+    private func updatePhotoOverview() {
+        photoOverview = PhotoOverviewSummary(library: photoLibrary, jobs: photoJobs)
+    }
 
     var canUsePhotos: Bool {
         guard !isPhotoBusy, !cleaning, !scanning else { return false }

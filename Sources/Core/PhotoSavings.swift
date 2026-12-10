@@ -9,6 +9,24 @@ struct PhotoSavingsEstimate: Equatable, Sendable {
     var savedBytes: Int64 { originalBytes - outputBytes }
 }
 
+/// The same JPEG and PNG originals that are available in the Photos area.
+struct PhotoOverviewSummary {
+    let count: Int
+    let estimate: PhotoSavingsEstimate
+
+    init(library: PhotoLibraryIndex, jobs: [PhotoJob]) {
+        let verified = Set(jobs.lazy.filter { $0.status == .verified }.map(\.id))
+        let available = library.bySize.filter { !verified.contains($0.id) }
+        count = available.count
+        estimate = library.estimate(for: available)
+    }
+
+    var estimatedSavings: Int64? {
+        if count > 0, count == estimate.unmeasuredCount { return nil }
+        return estimate.savedBytes
+    }
+}
+
 /// Build once per Photos scan so changing the selection never needs a PhotoKit request or a sort.
 struct PhotoLibraryIndex: Sendable {
     let bySize: [PhotoCandidate]
